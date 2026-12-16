@@ -1,85 +1,49 @@
-# Codegeist 2026 — Atlassian Forge App
+# Codegeist 2026 Forge App
 
-Repository for **Atlassian Codegeist 2026** (`https://codegeist2026.devpost.com/`).
+Repository for the Atlassian Codegeist 2026 hackathon (`https://codegeist2026.devpost.com/`).
 
-> **Status:** Initialized with an officially registered Atlassian Forge `blank` app scaffold (`manifest.yml` + `src/index.js`). Feature modules, React UI, and final product concept are still to be defined and built.
+Currently initialized from the Forge `blank` template (`manifest.yml` and `src/index.js`). Feature modules, React UI, and final product scope will be added once the concept is locked in.
 
----
+## Hackathon Rules & Constraints
 
-## 1. Hackathon Context (For Developers & AI Assistants)
+- **Theme:** "Build with context. Ship with confidence."
+- **Deadline:** Dec 22, 2026 at 12:00 PM PT (Dec 23, 2026 at 03:00 WIB)
+- **Judging:** Jan 5 - Feb 3, 2027
+- **Categories (pick one):** Apps for Software Teams, Apps for Business Teams, Apps for Specialized Industries
+- **Bonus categories ($1,500 each):**
+  - Best Agents: uses `rovo:agent`, `rovo:agentConnector`, or reusable `rovo:skill` / `rovo:action`
+  - Best app with Atlassian MCP: exposes tools via `rovo:mcp` (can pair with `skill.md`)
+  - Best Teamwork Graph integration: ingests or queries data via the Teamwork Graph API
+  - Best Marketplace published app: published listing or active review ticket
+- **Deliverables:** working Forge installation link, public YouTube demo video under 5 minutes, and English documentation/testing instructions.
+- **Note on LLMs:** Forge LLMs API is paid with no free hackathon credits. Use Rovo modules (`rovo:agent`, `rovo:mcp`) for AI features instead.
 
-* **Theme:** *"Build with context. Ship with confidence."* — Build context-aware applications inside Atlassian that turn fragmented team signals into confident decisions and actions.
-* **Submission Deadline:** **December 22, 2026, 12:00 PM PT** (~Dec 23, 03:00 WIB).
-* **Judging Window:** January 5 – February 3, 2027.
-* **Tracks (pick one):**
-  1. `Apps for Software Teams`
-  2. `Apps for Business Teams`
-  3. `Apps for Specialized Industries`
-* **Bonus Tracks ($1,500 each):** Best Agents (Rovo / Assignable Agents), Best App with Atlassian MCP (`rovo:mcp`), Best Teamwork Graph Integration, Best Marketplace Published App.
-* **Required Deliverables:**
-  * Working Forge **Installation Link** (judges must be able to install and test end-to-end).
-  * Public YouTube demo video (**under 5 minutes**).
-  * Project description & technical documentation on Devpost.
-* **Judging Criteria (Stage 2, equal weight):** Technological Implementation (genuine, non-trivial, not hardcoded/thin wrapper), Design, Potential Impact, Innovation/Idea, Presentation.
+## Architecture Notes
 
----
+- **Platform:** Atlassian Forge (`nodejs26.x`, app ID registered in [manifest.yml](manifest.yml)).
+- **UI:** React via Forge UI Kit (`@forge/react`) or Custom UI (`@forge/bridge`). Follow [AGENTS.md](AGENTS.md) if using UI Kit (only `@forge/react` components, use `DynamicTable` instead of `Table`, never `@forge/ui`).
+- **Data & Storage:**
+  - Read/write Jira, Confluence, JSM, Bitbucket, and Teamwork Graph data directly via `@forge/api` (prefer `.asUser()` with minimal scopes).
+  - Store app state, configs, and caches in Forge storage (`@forge/kvs` or `@forge/sql`).
+  - Avoid external fetch egress (`permissions.external`) unless required so the app keeps "Runs on Atlassian" status and does not depend on external servers during judging.
 
-## 2. Technical Architecture & Guardrails
+## Project Files
 
-* **Platform:** Atlassian Forge (`nodejs26.x`, registered `app.id` in [manifest.yml](manifest.yml)).
-* **Frontend:** React via Forge **UI Kit (`@forge/react`)** or **Custom UI** (`@forge/bridge`). See [AGENTS.md](AGENTS.md) for strict UI Kit rules (never use raw HTML tags like `<div>` or deprecated `@forge/ui` in UI Kit; use `DynamicTable` instead of `Table`).
-* **Data & Storage Strategy ("Runs on Atlassian"):**
-  * Consume native Atlassian data directly via `@forge/api` (Jira, Confluence, JSM, Bitbucket, Teamwork Graph) using `.asUser()` where appropriate, with least-privilege scopes in `manifest.yml`.
-  * Store app-specific state/config/cache in Forge-managed storage (`@forge/kvs` or `@forge/sql`).
-  * Avoid unnecessary external backends or `permissions.external.fetch` egress so the app retains **Runs on Atlassian** eligibility and requires zero external server maintenance during judging.
-* **AI Capabilities (Native Forge):** Prefer `rovo:agent`, `rovo:skill`, and `rovo:mcp` modules over external LLM API wrappers.
+- [AGENTS.md](AGENTS.md) - Forge development rules and UI Kit component constraints
+- [manifest.yml](manifest.yml) - App ID, runtime config, modules, and permission scopes
+- [src/index.js](src/index.js) - Starter Forge function handler
+- [.gitignore](.gitignore) - Ignores `node_modules/`, `.idea/`, `/.forge/`, `.env`, and `.env.*`
 
----
+## Local Setup
 
-## 3. Current Repository Structure
+Requires Node.js (v22.23.4+, v24.22.1+, or v26.12.1+) and `@forge/cli`.
 
-```text
-.
-├── AGENTS.md       # Forge engineering rules & UI Kit constraints for AI agents
-├── README.md       # Hackathon & architecture context
-├── manifest.yml    # Forge app manifest (registered app.id, runtime, modules, scopes)
-├── src/
-│   └── index.js    # Starter Forge function handler (blank template)
-└── .gitignore      # Excludes node_modules, .idea, .forge, and .env files
+```powershell
+forge login
+forge lint
+forge deploy --non-interactive -e development
+forge install --non-interactive --site <site>.atlassian.net --product jira --environment development
+forge tunnel
 ```
 
----
-
-## 4. Local Setup & Forge CLI Workflow
-
-Prerequisites: **Node.js** (v22.23.4+, v24.22.1+, or v26.12.1+) and `@forge/cli` (`npm install -g @forge/cli`).
-
-1. **Authenticate Forge CLI** (using an Atlassian API scoped token):
-   ```powershell
-   forge login
-   ```
-2. **Provision a free Atlassian Cloud Developer Site** (Jira / Confluence / JSM / Rovo test instance) in the Atlassian Developer Console.
-3. **Validate manifest & code before deploying:**
-   ```powershell
-   forge lint
-   ```
-4. **Deploy & install to your dev site:**
-   ```powershell
-   forge deploy --non-interactive -e development
-   forge install --non-interactive --site <your-site>.atlassian.net --product jira --environment development
-   ```
-   *(Use `--upgrade` on `forge install` whenever scopes or permissions in `manifest.yml` change.)*
-5. **Live local debugging:**
-   ```powershell
-   forge tunnel
-   ```
-
----
-
-## 5. Next Steps for Team / AI
-
-- [ ] Lock in the hackathon track & multi-module app concept.
-- [ ] Initialize `package.json` and install required Forge packages (`@forge/api`, `@forge/react` / `@forge/bridge`, `@forge/kvs`, etc.).
-- [ ] Add product/AI modules (`jira:issuePanel`, `jira:projectPage`, `confluence:*`, `rovo:agent`, `rovo:mcp`) and minimal scopes to `manifest.yml`.
-- [ ] Build end-to-end MVP, validate with `forge lint`, deploy, and verify on dev site.
-- [ ] Generate shareable Installation Link and record `< 5 min` YouTube demo before Dec 22, 2026.
+Use `forge install --upgrade` after changing scopes or permissions in `manifest.yml`.
