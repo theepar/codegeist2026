@@ -20,8 +20,9 @@
 2. Review the Jira project context and requirement counts.
 3. Open a requirement from the list to inspect its source issue.
 4. Follow linked delivery issues and compare their Jira status.
-5. Add or remove an issue link in Jira, then select **Refresh Jira data**.
-6. Confirm the linked-work and missing-link counts update.
+5. Select **Missing links** to focus on requirements without delivery work.
+6. Add or remove an issue link in Jira, then select **Refresh**.
+7. Confirm the linked-work and missing-link counts update.
 
 ## Current Scope
 
