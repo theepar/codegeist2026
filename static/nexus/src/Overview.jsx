@@ -29,7 +29,6 @@ export function Overview({ rows, more, select, goto, ask }) {
   return (
     <div className="bento">
       <section className="tile tile-blue t-hero">
-        <button type="button" className="tile-arrow" onClick={() => goto('requirements')} aria-label="Open requirements"><Icon name="arrow" /></button>
         <h2 className="display">Verification <span>overview</span></h2>
         <p className="tile-sub">Which requirements have proof you can open and a decision someone signed.</p>
         <dl className="trio">
