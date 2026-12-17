@@ -4,3 +4,4 @@ node_modules/
 /.forge/
 .env
 .env.*
+.memory.md

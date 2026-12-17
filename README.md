@@ -2,7 +2,32 @@
 
 Repository for the Atlassian Codegeist 2026 hackathon (`https://codegeist2026.devpost.com/`).
 
-Currently initialized from the Forge `blank` template (`manifest.yml` and `src/index.js`). Feature modules, React UI, and final product scope will be added once the concept is locked in.
+NEXUS is an Atlassian-first delivery assurance app. It traces a requirement from its source through Jira work and Bitbucket implementation evidence, then surfaces uncovered requirements before release. Atlassian integrations form the core experience; non-Atlassian tools can contribute evidence through explicit connectors where they improve the same workflow.
+
+## Product Promise
+
+> NEXUS shows which requirements a change affects, what implementation evidence supports each requirement, and which gaps still block a confident release.
+
+## End-to-End Workflow
+
+1. Capture requirements from Jira, with Confluence as an optional specification source.
+2. Link requirements to Jira work and acceptance criteria.
+3. Collect implementation evidence from Bitbucket pull requests and commits.
+4. Verify evidence against acceptance criteria and surface unverified or stale links.
+5. Review gaps and record human decisions with source links.
+6. Carry verified coverage and unresolved gaps into release readiness; connect JSM incidents to affected requirements for feedback.
+
+## Product Boundaries
+
+- Jira is the project and workflow home.
+- Confluence, Bitbucket, and JSM are connected evidence sources, added only where they support the demonstrated workflow.
+- Rovo and Atlassian MCP are interaction surfaces for the same evidence and actions, not separate products.
+- Non-Atlassian users can understand shared project evidence and contribute through connected tools; standalone identity and project hosting are out of scope for the Forge submission.
+- AI may suggest evidence links or gaps. NEXUS must show source evidence and preserve human review; it must not claim code correctness from issue text alone.
+
+## Competition Focus
+
+Build one polished, judge-installable Forge workflow before expanding integrations. The demo should show a requirement change, affected work, implementation evidence, a surfaced gap, and a release-readiness decision. See [docs/DESIGN.md](docs/DESIGN.md) for the product plan.
 
 ## Hackathon Rules & Constraints
 
