@@ -2,45 +2,41 @@ import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Badge,
   Box,
+  Button,
   Heading,
   Inline,
+  Link,
   SectionMessage,
   Stack,
   Text,
 } from '@forge/react';
 import { requestJira } from '@forge/bridge';
 
-const sampleRequirements = [
-  {
-    key: 'NEXUS-12',
-    title: 'Show requirement changes before release',
-    status: 'Evidence gap',
-    evidence: 'No linked pull request',
-  },
-  {
-    key: 'NEXUS-18',
-    title: 'Keep a traceable review decision',
-    status: 'Evidence linked',
-    evidence: 'Pull request evidence linked',
-  },
-  {
-    key: 'NEXUS-24',
-    title: 'Surface stale evidence after changes',
-    status: 'Needs review',
-    evidence: 'Requirement changed after last check',
-  },
-];
-
 function RequirementRow({ requirement }) {
+  const linkedIssues = (requirement.fields.issuelinks ?? []).flatMap((link) => [
+    link.inwardIssue,
+    link.outwardIssue,
+  ]).filter(Boolean);
+
   return (
     <Box padding="space.150" backgroundColor="color.background.neutral.subtle">
       <Stack space="space.100">
         <Inline space="space.100" alignBlock="center">
-          <Text weight="bold">{requirement.key}</Text>
-          <Badge>{requirement.status}</Badge>
+          <Link href={`/browse/${requirement.key}`}>{requirement.key}</Link>
+          <Badge>{linkedIssues.length ? 'Work linked' : 'No work linked'}</Badge>
         </Inline>
-        <Text>{requirement.title}</Text>
-        <Text>{requirement.evidence}</Text>
+        <Text>{requirement.fields.summary}</Text>
+        {linkedIssues.length ? (
+          <Stack space="space.050">
+            {linkedIssues.map((issue) => (
+              <Link key={issue.key} href={`/browse/${issue.key}`}>
+                {issue.key}: {issue.fields.summary} ({issue.fields.status?.name ?? 'Unknown'})
+              </Link>
+            ))}
+          </Stack>
+        ) : (
+          <Text>Gap: link this requirement to its delivery issue in Jira.</Text>
+        )}
       </Stack>
     </Box>
   );
@@ -48,34 +44,62 @@ function RequirementRow({ requirement }) {
 
 function App() {
   const [projectCount, setProjectCount] = useState(null);
+  const [requirements, setRequirements] = useState([]);
   const [loadError, setLoadError] = useState('');
+  const [refreshCount, setRefreshCount] = useState(0);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
 
-    async function loadProjects() {
+    async function loadJiraData() {
+      setLoading(true);
+      setLoadError('');
+
       try {
-        const response = await requestJira('/rest/api/3/project/search?maxResults=1');
-        if (!response.ok) {
-          throw new Error(`Jira returned ${response.status}`);
+        const [projectResponse, requirementResponse] = await Promise.all([
+          requestJira('/rest/api/3/project/search?maxResults=1'),
+          requestJira(
+            `/rest/api/3/search/jql?jql=${encodeURIComponent('labels = "nexus-requirement" ORDER BY updated DESC')}&maxResults=50&fields=summary,status,updated,issuelinks`,
+          ),
+        ]);
+
+        if (!projectResponse.ok || !requirementResponse.ok) {
+          throw new Error(
+            `Jira returned ${projectResponse.status} for projects and ${requirementResponse.status} for requirements.`,
+          );
         }
 
-        const result = await response.json();
+        const [projectResult, requirementResult] = await Promise.all([
+          projectResponse.json(),
+          requirementResponse.json(),
+        ]);
+
         if (active) {
-          setProjectCount(result.total ?? result.values?.length ?? 0);
+          setProjectCount(projectResult.total ?? projectResult.values?.length ?? 0);
+          setRequirements(requirementResult.issues ?? []);
         }
       } catch (error) {
         if (active) {
-          setLoadError(error.message || 'Could not load Jira project context.');
+          setLoadError(error.message || 'Could not load Jira project data.');
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
         }
       }
     }
 
-    loadProjects();
+    loadJiraData();
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshCount]);
+
+  const linkedRequirementCount = requirements.filter((requirement) =>
+    (requirement.fields.issuelinks ?? []).some((link) => link.inwardIssue || link.outwardIssue),
+  ).length;
+  const gapCount = requirements.length - linkedRequirementCount;
 
   return (
     <Box padding="space.300">
@@ -86,14 +110,14 @@ function App() {
         </Stack>
 
         {loadError ? (
-          <SectionMessage appearance="warning" title="Jira context unavailable">
+          <SectionMessage appearance="warning" title="Jira data unavailable">
             <Text>{loadError}</Text>
           </SectionMessage>
         ) : (
           <SectionMessage appearance="information" title="Connected to Jira">
             <Text>
               {projectCount === null
-                ? 'Loading project context…'
+                ? 'Loading Jira project context…'
                 : `${projectCount} Jira projects are available to your account.`}
             </Text>
           </SectionMessage>
@@ -102,22 +126,34 @@ function App() {
         <Stack space="space.100">
           <Heading size="large">Release readiness</Heading>
           <Inline space="space.200">
-            <Text>1 evidence gap</Text>
-            <Text>1 linked</Text>
-            <Text>1 needs review</Text>
+            <Text>{requirements.length} tracked requirements</Text>
+            <Text>{linkedRequirementCount} with linked work</Text>
+            <Text>{gapCount} missing work links</Text>
           </Inline>
         </Stack>
 
         <Stack space="space.150">
-          <Heading size="medium">Sample traceability view</Heading>
-          <SectionMessage appearance="warning" title="Illustrative sample data">
-            <Text>These example requirements are not loaded from Jira.</Text>
-          </SectionMessage>
-          {sampleRequirements.map((requirement) => (
-            <RequirementRow key={requirement.key} requirement={requirement} />
-          ))}
+          <Heading size="medium">Requirement traceability</Heading>
+          <Text>Track Jira issues with the nexus-requirement label.</Text>
+          {loading ? (
+            <Text>Loading requirements from Jira…</Text>
+          ) : loadError ? null : requirements.length ? (
+            requirements.map((requirement) => (
+              <RequirementRow key={requirement.key} requirement={requirement} />
+            ))
+          ) : (
+            <SectionMessage appearance="information" title="No tracked requirements yet">
+              <Text>
+                Add the nexus-requirement label to a Jira issue. Link it to delivery work to
+                surface missing traceability.
+              </Text>
+            </SectionMessage>
+          )}
         </Stack>
 
+        <Button appearance="subtle" onClick={() => setRefreshCount((count) => count + 1)}>
+          Refresh Jira data
+        </Button>
       </Stack>
     </Box>
   );

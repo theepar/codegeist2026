@@ -79,4 +79,4 @@ The demo must use working app behavior and judge-accessible sample data. Avoid s
 
 ## Current Implementation State
 
-The repository is still a Forge starter. The workflow above is product scope, not implemented functionality. Track implementation progress in the ignored local `.memory.md` file.
+The first working slice reads Jira projects and issues labeled `nexus-requirement`, then shows linked delivery issues and missing-work gaps. Bitbucket evidence, stale-change detection, release records, and incident links remain unimplemented. Track implementation progress in the ignored local `.memory.md` file.

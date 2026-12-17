@@ -60,7 +60,7 @@ Build one polished, judge-installable Forge workflow before expanding integratio
 - **Platform:** Atlassian Forge (`nodejs26.x`, app ID registered in [manifest.yml](manifest.yml)).
 - **UI:** React via Forge UI Kit (`@forge/react`) or Custom UI (`@forge/bridge`). Follow [AGENTS.md](AGENTS.md) if using UI Kit (only `@forge/react` components, use `DynamicTable` instead of `Table`, never `@forge/ui`).
 - **Current Jira integration:** The global page reads the caller-visible Jira project count through `@forge/bridge` and the `read:jira-work` scope.
-- **Current sample content:** The requirement traceability rows are illustrative and explicitly labeled. They are not loaded from Jira yet.
+- **Current requirement flow:** Issues labeled `nexus-requirement` are loaded from Jira. Linked delivery issues and missing links appear with source links.
 - **Future data and storage:** Add each Atlassian integration and Forge storage only when the end-to-end demo needs it. Prefer `.asUser()` for product APIs and keep scopes minimal.
 - Avoid external fetch egress unless required so the app keeps "Runs on Atlassian" status and does not depend on external servers during judging.
 
@@ -69,6 +69,8 @@ Build one polished, judge-installable Forge workflow before expanding integratio
 - [AGENTS.md](AGENTS.md) - Forge development rules and UI Kit component constraints
 - [manifest.yml](manifest.yml) - App ID, runtime config, modules, and permission scopes
 - [src/frontend/index.jsx](src/frontend/index.jsx) - NEXUS Jira global page
+- [docs/JUDGE-GUIDE.md](docs/JUDGE-GUIDE.md) - Judge setup and test steps
+- [docs/DEVPOST-SUBMISSION.md](docs/DEVPOST-SUBMISSION.md) - English submission draft
 - [.gitignore](.gitignore) - Ignores `node_modules/`, `.idea/`, `/.forge/`, `.env`, and `.env.*`
 
 ## Local Setup
