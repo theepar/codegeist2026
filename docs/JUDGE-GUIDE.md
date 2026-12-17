@@ -26,4 +26,4 @@
 
 ## Current Scope
 
-NEXUS currently reads Jira project and issue data as the signed-in user. It tracks the latest 50 requirement issues by label, reports missing Jira work links, and flags requirements updated after linked work. The timestamp comparison is a review signal, not proof that implementation evidence is stale. Bitbucket pull-request verification, release records, and incident linking are planned and are not part of this build yet.
+NEXUS currently reads Jira project and issue data as the signed-in user. It tracks the latest 50 requirement issues by label, reports missing Jira work links, and flags requirements updated more than one minute after linked work. The timestamp comparison is a review signal, not proof that implementation evidence is stale. Bitbucket pull-request verification, release records, and incident linking are planned and are not part of this build yet.

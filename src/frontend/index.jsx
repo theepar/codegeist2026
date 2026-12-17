@@ -12,6 +12,8 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { requestJira } from '@forge/bridge';
 
+const UPDATE_GRACE_PERIOD_MS = 60_000;
+
 function getLinkedIssues(requirement) {
   return requirement.linkedIssues ?? [];
 }
@@ -30,7 +32,8 @@ function isRequirementStale(requirement) {
   const latestLinkedUpdate = Math.max(
     ...linkedIssues.map((issue) => Date.parse(issue.fields.updated ?? '') || 0),
   );
-  return Date.parse(requirement.fields.updated ?? '') > latestLinkedUpdate;
+  // A short grace period avoids flagging near-simultaneous Jira link updates as stale changes.
+  return Date.parse(requirement.fields.updated ?? '') > latestLinkedUpdate + UPDATE_GRACE_PERIOD_MS;
 }
 
 function RequirementRow({ requirement }) {
