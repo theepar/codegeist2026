@@ -14,8 +14,9 @@
     "url": "https://github.com/theepar/codegeist2026/issues"
   },
   "homepage": "https://github.com/theepar/codegeist2026#readme",
-  "dependencies": {
-    "@forge/bridge": "^7.5.1",
-    "@forge/react": "^12.6.2"
+  "dependencies": {},
+  "scripts": {
+    "build": "npm --prefix static/nexus run build",
+    "deploy": "npm run build && forge deploy --non-interactive -e development"
   }
 }

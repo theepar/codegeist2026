@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import ForgeReconciler, { Box, Button, Inline, SectionMessage, Spinner, Stack, Text } from '@forge/react';
-import { Actions } from './actions';
-import { Dashboard } from './dashboard';
-import { Detail } from './detail';
-import { dashboard, detail, projects } from './jira';
+import { Dashboard } from './Dashboard.jsx';
+import { Detail } from './Detail.jsx';
+import { Dialog } from './Dialog.jsx';
+import { Logo } from './ui.jsx';
+import { dashboard, detail, projects } from './lib/jira.js';
 
+// Message shown after each successful action.
 const notices = {
   new: 'Requirement created in Jira.',
   track: 'Issue tracked.',
@@ -15,7 +16,7 @@ const notices = {
   transition: 'Jira status updated.',
 };
 
-function App() {
+export function App() {
   const [project, setProject] = useState('');
   const [key, setKey] = useState('');
   const [tick, setTick] = useState(0);
@@ -23,6 +24,7 @@ function App() {
   const [action, open] = useState(null);
   const [notice, setNotice] = useState('');
 
+  // Reload from Jira whenever the project filter, selected issue or refresh counter changes.
   useEffect(() => {
     let active = true;
     setState({});
@@ -50,36 +52,44 @@ function App() {
     if (kind === 'track') setProject('');
     select(next, next + ' · ' + notices[kind]);
   };
+
   return (
-    <Box padding="space.250">
-      <Stack space="space.200">
-        {notice && <SectionMessage appearance="success"><Text>{notice}</Text></SectionMessage>}
+    <div className="shell">
+      <header className="topbar">
+        <button type="button" className="brand" onClick={back} aria-label="NEXUS home">
+          <Logo /><span className="brand-name">NEXUS</span>
+          <span className="brand-tag">Requirement to evidence</span>
+        </button>
+      </header>
+      <main className="page">
+        {notice && (
+          <div className="banner banner-ok" role="status">
+            <span>{notice}</span>
+            <button type="button" className="banner-close" onClick={() => setNotice('')} aria-label="Dismiss">×</button>
+          </div>
+        )}
         {state.error ? (
-          <Stack space="space.150">
-            <SectionMessage appearance="warning" title="Could not refresh Jira">
-              <Text>{state.error}</Text>
-            </SectionMessage>
-            <Inline space="space.100">
-              <Button onClick={refresh}>Try again</Button>
-              {key && <Button onClick={back}>All requirements</Button>}
-            </Inline>
-          </Stack>
+          <div className="banner banner-warn" role="alert">
+            <div><strong>Could not refresh Jira.</strong> {state.error}</div>
+            <div className="row">
+              <button type="button" className="btn" onClick={refresh}>Try again</button>
+              {key && <button type="button" className="btn btn-ghost" onClick={back}>All requirements</button>}
+            </div>
+          </div>
         ) : state.row ? (
           <Detail row={state.row} open={open} back={back} refresh={refresh} select={select} />
         ) : state.data ? (
           <Dashboard data={state.data} projects={state.choices} project={project}
             changeProject={setProject} open={open} select={select} refresh={refresh} />
         ) : (
-          <Inline alignBlock="center" space="space.100">
-            <Spinner size="small" label="Loading Jira" />
-            <Text>Loading Jira issues…</Text>
-          </Inline>
+          <div className="loading" role="status"><span className="spinner" aria-hidden="true" />Loading Jira issues…</div>
         )}
-      </Stack>
-      <Actions action={action} row={state.row} project={project} projects={state.choices}
-        close={() => open(null)} saved={saved} />
-    </Box>
+      </main>
+      {action && (
+        <Dialog key={action.kind + (action.index ?? '') + (action.issue?.key ?? '')} action={action}
+          row={state.row} project={project} projects={state.choices ?? []}
+          close={() => open(null)} saved={saved} />
+      )}
+    </div>
   );
 }
-
-ForgeReconciler.render(<App />);

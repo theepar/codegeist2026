@@ -2,11 +2,10 @@ modules:
   jira:globalPage:
     - key: nexus-home
       resource: main
-      render: native
       title: NEXUS
 resources:
   - key: main
-    path: src/frontend/index.jsx
+    path: static/nexus/build
 permissions:
   scopes:
     - read:jira-work

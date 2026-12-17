@@ -1,0 +1,174 @@
+import React from 'react';
+import { Ext, Pill, Segments, Tracker, toneFor } from './ui.jsx';
+import { isDone, LABEL, legacyReviews, outcomes } from './lib/trace.js';
+
+const when = value => new Date(value).toLocaleString();
+
+function nextStep(row) {
+  if (!row.criteria.length) return 'Define the acceptance criteria to start tracking results.';
+  if (!row.keys.length) return 'Link the Jira issue that delivers this requirement.';
+  if (row.keys.length !== row.work.length) return 'Open Jira to check the missing work, then refresh.';
+  if (row.openWork.length) return 'Finish the linked work and update its Jira status before recording final evidence.';
+  if (row.stale) return 'Replace evidence affected by changes before verifying again.';
+  if (!row.complete) return 'Record an observed result for each uncovered criterion.';
+  if (!row.verified) return 'Check each source, then record your decision.';
+  if (!isDone(row.issue)) return 'The review passed. You can now move the requirement to Done in Jira.';
+  return 'Review complete. Changes to this requirement or its work may reopen the review.';
+}
+
+function Section({ title, count, action, children }) {
+  return (
+    <section className="panel">
+      <header className="panel-head">
+        <h2>{title}{count !== undefined && <span className="count">{count}</span>}</h2>
+        {action}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function Criteria({ row, open }) {
+  return (
+    <Section title="Acceptance criteria" action={
+      <button type="button" className="btn" onClick={() => open({ kind: 'criteria' })}>
+        {row.criteria.length ? 'Edit criteria' : 'Set criteria'}
+      </button>
+    }>
+      {!row.criteria.length && <p className="muted">Describe what someone must be able to do before this requirement can pass.</p>}
+      <ul className="list">
+        {row.criteria.map(({ text, status, proof }, index) => (
+          <li key={index} className={'card crit crit-' + status.toLowerCase().replace(' ', '-')}>
+            <div className="row row-between">
+              <Pill tone={status === 'Current' ? 'ok' : 'warn'}>{status}</Pill>
+              <button type="button" className="btn btn-small" disabled={!row.work.length}
+                onClick={() => open({ kind: 'proof', index })}>
+                {proof ? 'Replace evidence' : 'Add evidence'}
+              </button>
+            </div>
+            <p className="crit-text">{text}</p>
+            {proof && (
+              <div className="proof">
+                {proof.original && proof.original !== text && <p className="muted">Previous criterion · {proof.original}</p>}
+                <p>{proof.note}</p>
+                <div className="row muted small">
+                  <Ext href={'/browse/' + proof.work}>{proof.work}</Ext>
+                  {proof.url && <Ext href={proof.url}>{proof.url.split('/')[2]} · Open evidence</Ext>}
+                  <span>Recorded {when(proof.at)}</span>
+                </div>
+              </div>
+            )}
+            {status === 'Recheck' && (
+              <p className="note-warn">The requirement, criterion or linked work changed. Check the result again and replace the earlier evidence.</p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+function Work({ row, open, select }) {
+  return (
+    <Section title="Delivery work" count={row.work.length} action={
+      <button type="button" className="btn" onClick={() => open({ kind: 'work' })}>Link work</button>
+    }>
+      {!row.keys.length && <p className="muted">Create a delivery task or link an existing Jira issue to this requirement.</p>}
+      {row.keys.length !== row.work.length && (
+        <p className="note-warn">Some links could not be loaded. Check access in Jira and refresh before verification.</p>
+      )}
+      <ul className="list">
+        {row.work.map(w => (
+          <li key={w.key} className="card work">
+            <div>
+              <Ext href={'/browse/' + w.key}>{w.key} · {w.fields.summary}</Ext>
+              <div><Pill tone={isDone(w) ? 'ok' : 'neutral'}>{w.fields.status.name}</Pill></div>
+            </div>
+            {w.fields.labels?.includes(LABEL)
+              ? <button type="button" className="btn btn-small" onClick={() => select(w.key)}>Open requirement</button>
+              : <button type="button" className="btn btn-small" onClick={() => open({ kind: 'transition', issue: w })}>Change status</button>}
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+function History({ row, open }) {
+  const history = [...legacyReviews(row.issue), ...row.trace.reviews].reverse().slice(0, 20);
+  return (
+    <Section title="Review history" count={history.length} action={
+      <button type="button" className={'btn' + (row.complete && !row.verified ? ' btn-primary' : '')}
+        onClick={() => open({ kind: 'review' })}>Record decision</button>
+    }>
+      {!history.length && <p className="muted">Record follow-up, accept risk or explain why no action is needed. Only verification counts toward coverage.</p>}
+      <ol className="timeline">
+        {history.map((item, index) => (
+          <li key={index} className={'tl tl-' + item.decision}>
+            <div className="row">
+              <strong>{outcomes[item.decision]}</strong>
+              {item.decision === 'verified' && !(index === 0 && row.verified) && <Pill>Previous version</Pill>}
+            </div>
+            <span className="muted small">{item.coverage} · {when(item.at)}</span>
+            <p>{item.reason}</p>
+          </li>
+        ))}
+      </ol>
+    </Section>
+  );
+}
+
+export function Detail({ row, open, back, refresh, select }) {
+  const { issue, criteria, covered } = row;
+  return (
+    <div className="stack">
+      <div className="row row-between">
+        <button type="button" className="btn btn-ghost" onClick={back}>← All requirements</button>
+        <button type="button" className="btn btn-ghost" onClick={refresh}>Refresh</button>
+      </div>
+
+      <section className="detail-hero">
+        <div className="row">
+          <Ext href={'/browse/' + issue.key} className="key key-light">{issue.key}</Ext>
+          <Pill tone="neutral">{issue.fields.status.name}</Pill>
+          <Pill tone={toneFor(row)}>{row.stage}</Pill>
+        </div>
+        <h1>{issue.fields.summary}</h1>
+        <Tracker row={row} large />
+        {criteria.length > 0 && (
+          <div className="coverage">
+            <Segments done={covered} total={criteria.length} />
+            <span>{covered} of {criteria.length} criteria with current evidence</span>
+          </div>
+        )}
+      </section>
+
+      {row.invalid ? (
+        <div className="banner banner-warn" role="alert">
+          <div><strong>Cannot read the saved criteria.</strong> The issue contains an unsupported record. Ask the project owner to check it before making changes.</div>
+        </div>
+      ) : (
+        <>
+          <aside className={'next' + (row.verified ? ' next-ok' : '')}>
+            <strong>{row.verified ? 'Verified' : 'Next step'}</strong>
+            <p>{nextStep(row)}</p>
+            {row.changed && <p>This requirement was updated after the linked work. Compare the Jira issues before signing off.</p>}
+            {row.latest && !row.current && <p>The last decision applies to an earlier version.</p>}
+            {row.verified && !isDone(issue) && (
+              <button type="button" className="btn btn-primary" onClick={() => open({ kind: 'transition', issue })}>
+                Update requirement status
+              </button>
+            )}
+          </aside>
+          <div className="columns">
+            <Criteria row={row} open={open} />
+            <div className="stack">
+              <Work row={row} open={open} select={select} />
+              <History row={row} open={open} />
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

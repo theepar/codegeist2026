@@ -1,10 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import {
-  Button, Label, Link, LoadingButton, Modal, ModalBody, ModalFooter, ModalTransition,
-  RadioGroup, SectionMessage, Select, Stack, Text, TextArea, Textfield,
-} from '@forge/react';
-import * as jira from './jira';
-import { attachProof, decide, outcomes, parseCriteria } from './trace';
+import React, { useEffect, useRef, useState } from 'react';
+import * as jira from './lib/jira.js';
+import { attachProof, decide, outcomes, parseCriteria } from './lib/trace.js';
+import { Ext } from './ui.jsx';
 
 const titles = {
   new: 'New requirement', track: 'Track a Jira issue', criteria: 'Acceptance criteria',
@@ -17,28 +14,42 @@ const buttons = {
   work: 'Link issue', proof: 'Save evidence', review: 'Save decision', transition: 'Change status',
 };
 
+// Labelled native <select>. Options are { label, value } pairs.
 function Choice({ name, label, value, options, change, disabled }) {
   return (
-    <Stack space="space.050">
-      <Label labelFor={name}>{label}</Label>
-      <Select inputId={name} name={name} options={options} isDisabled={disabled}
-        value={options.find(item => item.value === value) ?? null}
-        onChange={option => change(option?.value ?? '')} />
-    </Stack>
+    <label className="field" htmlFor={name}>
+      <span className="field-label">{label}</span>
+      <select id={name} name={name} value={value} disabled={disabled} onChange={event => change(event.target.value)}>
+        <option value="" disabled>Select…</option>
+        {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+    </label>
   );
 }
 
+// Labelled text input, or a textarea when `rows` is given.
 function Field({ name, label, value, change, limit = 240, rows, hint, disabled }) {
-  const props = {
-    id: name, name, value, maxLength: limit, isDisabled: disabled,
-    onChange: event => change(event.target.value),
-  };
+  const props = { id: name, name, value, maxLength: limit, disabled, onChange: event => change(event.target.value) };
   return (
-    <Stack space="space.050">
-      <Label labelFor={name}>{label}</Label>
-      {rows ? <TextArea {...props} minimumRows={rows} /> : <Textfield {...props} />}
-      {hint && <Text size="small">{hint}</Text>}
-    </Stack>
+    <label className="field" htmlFor={name}>
+      <span className="field-label">{label}</span>
+      {rows ? <textarea {...props} rows={rows} /> : <input type="text" {...props} />}
+      {hint && <span className="hint">{hint}</span>}
+    </label>
+  );
+}
+
+function Radios({ name, value, options, change, disabled }) {
+  return (
+    <div className="radios" role="radiogroup">
+      {options.map(option => (
+        <label key={option.value} className={'radio' + (value === option.value ? ' radio-on' : '')}>
+          <input type="radio" name={name} value={option.value} checked={value === option.value}
+            disabled={disabled} onChange={() => change(option.value)} />
+          {option.label}
+        </label>
+      ))}
+    </div>
   );
 }
 
@@ -54,6 +65,7 @@ function initialForm(action, row, project) {
   };
 }
 
+// Loads the Jira-provided option lists (issue types, link types, transitions) an action needs.
 function useChoices(kind, project, creating, issue, update) {
   const [types, setTypes] = useState([]);
   const [relations, setRelations] = useState([]);
@@ -134,8 +146,9 @@ function canSave(kind, f, creating) {
   return Boolean(f.criteria.trim());
 }
 
-function Dialog({ action, row, projects, project, close, saved }) {
+export function Dialog({ action, row, projects, project, close, saved }) {
   const { kind, issue, index } = action;
+  const ref = useRef(null);
   const [form, update] = useState(() => initialForm(action, row, project));
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState('');
@@ -143,6 +156,14 @@ function Dialog({ action, row, projects, project, close, saved }) {
   const [error, setError] = useState('');
   const creating = kind === 'new' || (kind === 'work' && form.mode === 'new');
   const { types, relations, moves, loading, loadError } = useChoices(kind, form.project, creating, issue, update);
+
+  // The native <dialog> gives us a focus trap, Escape to close, and a backdrop for free.
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => dialog?.close();
+  }, []);
+
   const field = name => ({
     name, value: form[name], disabled: saving,
     change: value => update(old => ({ ...old, [name]: value, ...(name === 'project' && { type: '' }) })),
@@ -151,11 +172,13 @@ function Dialog({ action, row, projects, project, close, saved }) {
     setCreated(key);
     update(old => ({ ...old, key, mode: 'existing' }));
   };
-  const submit = async () => {
+  const submit = async event => {
+    event.preventDefault();
     if (saving) return;
     setSaving(true);
     setError('');
     try {
+      // Editing criteria can orphan saved evidence. Ask once before discarding it.
       if (kind === 'criteria' && pendingRemoval !== form.criteria) {
         const next = parseCriteria(form.criteria, row.trace.criteria);
         const lost = row.trace.criteria.filter(c => c.proof).length - next.filter(c => c.proof).length;
@@ -177,95 +200,83 @@ function Dialog({ action, row, projects, project, close, saved }) {
   const label = removing ? 'Remove evidence and save' : kind === 'work' && creating ? 'Create and link' : buttons[kind];
 
   return (
-    <Modal title={titles[kind]} width="medium" onClose={() => { if (!saving) close(); }}>
-      <ModalBody>
-        <Stack space="space.200">
-          {row && issue?.key !== row.issue.key && <Text weight="bold">{row.issue.key} · {row.issue.fields.summary}</Text>}
-          {kind === 'new' && (
-            <Choice {...field('project')} options={projects} label="Jira project" />
-          )}
-          {kind === 'track' && (
-            <Text>Enter an existing issue key. NEXUS adds the nexus-requirement label and keeps its other labels.</Text>
-          )}
+    <dialog ref={ref} className="modal" aria-labelledby="dialog-title"
+      onCancel={event => { event.preventDefault(); if (!saving) close(); }}>
+      <form onSubmit={submit} noValidate>
+        <header className="modal-head">
+          <h2 id="dialog-title">{titles[kind]}</h2>
+          <button type="button" className="banner-close" onClick={close} disabled={saving} aria-label="Close">×</button>
+        </header>
+        <div className="modal-body">
+          {row && issue?.key !== row.issue.key && <p className="modal-ref">{row.issue.key} · {row.issue.fields.summary}</p>}
+          {kind === 'new' && <Choice {...field('project')} options={projects} label="Jira project" />}
+          {kind === 'track' && <p className="muted">Enter an existing issue key. NEXUS adds the nexus-requirement label and keeps its other labels.</p>}
           {kind === 'work' && (
-            <Stack space="space.150">
-              <RadioGroup name="mode" value={form.mode} isDisabled={saving}
-                onChange={event => field('mode').change(event.target.value)}
+            <>
+              <Radios name="mode" value={form.mode} disabled={saving} change={field('mode').change}
                 options={[{ label: 'Link an existing issue', value: 'existing' }, { label: 'Create a new issue', value: 'new' }]} />
               <Choice {...field('relation')} options={relations} label="Jira link type" />
-              {created && <Text>Created {created}. Retry the link with this key if needed.</Text>}
-            </Stack>
+              {created && <p className="note-warn">Created {created}. Retry the link with this key if needed.</p>}
+            </>
           )}
           {(kind === 'track' || (kind === 'work' && !creating)) && (
             <Field {...field('key')} label="Jira issue key" limit={64} hint="For example, APP-42" />
           )}
           {creating && (
-            <Stack space="space.150">
-              {kind === 'work' && <Text>New work will be created in {form.project}.</Text>}
+            <>
+              {kind === 'work' && <p className="muted">New work will be created in {form.project}.</p>}
               <Choice {...field('type')} options={types} label="Issue type" />
               <Field {...field('summary')} label="Summary" />
-              <Text size="small">If the project requires other fields, create the issue in Jira and use its key here.</Text>
-            </Stack>
+              <p className="hint">If the project requires other fields, create the issue in Jira and use its key here.</p>
+            </>
           )}
           {(kind === 'new' || kind === 'criteria') && (
-            <Field {...field('criteria')} label="Acceptance criteria" rows={4} limit={2410}
+            <Field {...field('criteria')} label="Acceptance criteria" rows={5} limit={2410}
               hint="Enter one result per line, up to 10. Edited criteria need fresh evidence. Removing a line removes its evidence." />
           )}
-
           {removing && (
-            <SectionMessage appearance="warning" title="This edit removes saved evidence">
-              <Text>Some results no longer match a line. To keep the earlier evidence, edit wording first and add or remove lines in a separate save.</Text>
-            </SectionMessage>
+            <div className="banner banner-warn" role="alert">
+              <div><strong>This edit removes saved evidence.</strong> Some results no longer match a line. To keep the earlier evidence, edit wording first and add or remove lines in a separate save.</div>
+            </div>
           )}
           {kind === 'proof' && (
-            <Stack space="space.150">
-              <Text>{row.criteria[index].text}</Text>
+            <>
+              <p className="modal-ref">{row.criteria[index].text}</p>
               <Choice {...field('source')} label="Linked Jira issue"
                 options={row.work.map(w => ({ label: w.key + ' · ' + w.fields.summary, value: w.key }))} />
               <Field {...field('note')} label="Observed result" rows={3} limit={400}
                 hint="Describe what you checked in at least 10 characters. Keep personal data and secrets out." />
               <Field {...field('url')} label="Pull request or test report URL (optional)" limit={600}
                 hint="Use HTTPS. Reviewers open this link themselves. NEXUS does not fetch its contents." />
-            </Stack>
+            </>
           )}
           {kind === 'review' && (
-            <Stack space="space.150">
-              {row.criteria.length > 0 && <Text>{row.covered} of {row.criteria.length} criteria have current evidence.</Text>}
-              {!row.complete && <Text>Verification unlocks after all linked work is Done and each criterion has current evidence.</Text>}
-              <RadioGroup name="decision" value={form.decision} isDisabled={saving}
-                onChange={event => field('decision').change(event.target.value)}
+            <>
+              {row.criteria.length > 0 && <p className="muted">{row.covered} of {row.criteria.length} criteria have current evidence.</p>}
+              {!row.complete && <p className="note-warn">Verification unlocks after all linked work is Done and each criterion has current evidence.</p>}
+              <Radios name="decision" value={form.decision} disabled={saving} change={field('decision').change}
                 options={Object.entries(outcomes).filter(([key]) => key !== 'verified' || row.complete)
                   .map(([value, text]) => ({ label: value === 'verified' ? 'Verify requirement' : text, value }))} />
               <Field {...field('reason')} label="Reason" rows={3} limit={400}
                 hint="Enter at least 10 characters. This decision and its reason are visible to people who can see the issue." />
-            </Stack>
+            </>
           )}
           {kind === 'transition' && (
-            <Stack space="space.150">
-              <Link href={'/browse/' + issue.key} openNewTab>{issue.key} · {issue.fields.summary}</Link>
-              <Text>Current status is {issue.fields.status.name}. This action changes the issue in Jira.</Text>
+            <>
+              <Ext href={'/browse/' + issue.key}>{issue.key} · {issue.fields.summary}</Ext>
+              <p className="muted">Current status is {issue.fields.status.name}. This action changes the issue in Jira.</p>
               {moves.length > 0 && <Choice {...field('transition')} options={moves} label="Available transition" />}
-              {!loading && <Text size="small">For other transitions or required fields, open the issue in Jira.</Text>}
-            </Stack>
+              {!loading && <p className="hint">For other transitions or required fields, open the issue in Jira.</p>}
+            </>
           )}
-          {loading && <Text>Checking Jira options…</Text>}
-          {(error || loadError) && (
-            <SectionMessage appearance="warning" title="Action incomplete"><Text>{error || loadError}</Text></SectionMessage>
-          )}
-        </Stack>
-      </ModalBody>
-      <ModalFooter>
-        <Button appearance="subtle" onClick={close} isDisabled={saving}>Cancel</Button>
-        <LoadingButton appearance="primary" isLoading={saving} isDisabled={disabled} onClick={submit}>{label}</LoadingButton>
-      </ModalFooter>
-    </Modal>
-  );
-}
-
-export function Actions(props) {
-  return (
-    <ModalTransition>
-      {props.action && <Dialog {...props} />}
-    </ModalTransition>
+          {loading && <p className="muted" role="status">Checking Jira options…</p>}
+          {(error || loadError) && <div className="banner banner-warn" role="alert"><div><strong>Action incomplete.</strong> {error || loadError}</div></div>}
+        </div>
+        <footer className="modal-foot">
+          <button type="button" className="btn btn-ghost" onClick={close} disabled={saving}>Cancel</button>
+          <button type="submit" className="btn btn-primary" disabled={disabled}>{saving ? 'Saving…' : label}</button>
+        </footer>
+      </form>
+    </dialog>
   );
 }
