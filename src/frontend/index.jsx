@@ -32,12 +32,10 @@ function isRequirementStale(requirement) {
   const latestLinkedUpdate = Math.max(
     ...linkedIssues.map((issue) => Date.parse(issue.fields.updated ?? '') || 0),
   );
-  // A short grace period avoids flagging near-simultaneous Jira link updates as stale changes.
   return Date.parse(requirement.fields.updated ?? '') > latestLinkedUpdate + UPDATE_GRACE_PERIOD_MS;
 }
 
 function RequirementRow({ requirement }) {
-  // Jira issue links show traceability, not proof that code satisfies a requirement.
   const linkedIssues = getLinkedIssues(requirement);
   const linkedIssueKeys = getLinkedIssueKeys(requirement);
   const stale = linkedIssues.length > 0 && isRequirementStale(requirement);
@@ -97,7 +95,6 @@ function App() {
   const [needsAttentionOnly, setNeedsAttentionOnly] = useState(false);
 
   useEffect(() => {
-    // Ignore late responses after refresh or unmount so old requests cannot replace current data.
     let active = true;
 
     async function loadJiraData() {
@@ -107,7 +104,6 @@ function App() {
       try {
         const [projectResponse, requirementResponse] = await Promise.all([
           requestJira('/rest/api/3/project/search?maxResults=1'),
-          // Jira applies the signed-in user's browse permissions to this bounded label search.
           requestJira(
             `/rest/api/3/search/jql?jql=${encodeURIComponent('labels = "nexus-requirement" ORDER BY updated DESC')}&maxResults=50&fields=summary,status,updated,issuelinks`,
           ),
@@ -175,7 +171,6 @@ function App() {
     };
   }, [refreshCount]);
 
-  // The app uses Jira issue state as an inspectable signal, never as a code-quality verdict.
   const linkedRequirementCount = requirements.filter(
     (requirement) => getLinkedIssueKeys(requirement).length > 0,
   ).length;
