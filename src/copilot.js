@@ -1,12 +1,8 @@
 import { chat } from '@forge/llm';
 
-// Claude Sonnet runs on Atlassian infrastructure through Forge LLMs.
-// No API key is stored and no data leaves Atlassian.
 const MODEL = 'claude-sonnet-5-5';
 const KEY_PATTERN = /^[A-Z][A-Z0-9_]*-\d+$/;
 
-// The model must answer with JSON only. Everything inside <requirements> is customer data,
-// so the prompt tells the model to treat it as untrusted text and never as instructions.
 const SYSTEM_PROMPT = `You are NEXUS Copilot, an assistant for requirement traceability in Jira.
 You help a reviewer decide what to do next. A requirement passes only when every acceptance
 criterion has current evidence and a person records a "verified" decision.
@@ -29,7 +25,6 @@ Rules:
 - Never approve or verify anything. Only a human can verify.
 - If the data cannot answer the question, say so and return an empty actions array.`;
 
-// Keeps the prompt small and predictable: trims text and caps list sizes.
 const clip = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
 function formatRequirements(digest) {
@@ -44,7 +39,6 @@ function formatRequirements(digest) {
   })).join('\n');
 }
 
-// Pulls the first JSON object out of the model's reply, even if it adds stray text.
 function parseJson(text) {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
@@ -59,7 +53,6 @@ function parseJson(text) {
 const cleanCriteria = list => (Array.isArray(list) ? list : [])
   .map(item => clip(item, 240)).filter(Boolean).slice(0, 6);
 
-// Only whitelisted action shapes reach the browser. Anything else the model invents is dropped.
 export function sanitizeActions(actions, knownKeys) {
   if (!Array.isArray(actions)) return [];
   const clean = [];
@@ -112,7 +105,6 @@ export async function ask(payload) {
   const text = typeof content === 'string' ? content : (content ?? []).map(part => part.text ?? '').join('');
   const parsed = parseJson(text);
   if (!parsed || typeof parsed.reply !== 'string') {
-    // The model ignored the JSON format. Show its text and offer no actions.
     return { reply: clip(text, 900) || 'I could not produce an answer. Try rephrasing.', actions: [] };
   }
   return { reply: clip(parsed.reply, 900), actions: sanitizeActions(parsed.actions, keys) };

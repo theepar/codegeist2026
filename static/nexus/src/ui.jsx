@@ -1,9 +1,8 @@
 import React from 'react';
 import { router } from '@forge/bridge';
-import { ArrowUpRight, ArrowsClockwise, ListChecks, PaperPlaneTilt, Plus, Sparkle, SquaresFour } from '@phosphor-icons/react';
+import { ArrowUpRight, ArrowsClockwise, Compass, ListChecks, PaperPlaneTilt, Plus, SquaresFour } from '@phosphor-icons/react';
+import { initials } from './lib/format.js';
 
-// Opens a Jira page or an external HTTPS address in a new browser tab.
-// A plain <a href> does not work inside the Forge iframe, so we use the bridge router.
 export function Ext({ href, children, className = 'link' }) {
   const open = event => {
     event.preventDefault();
@@ -23,12 +22,10 @@ export function Pill({ tone = 'neutral', children }) {
   return <span className={'pill pill-' + tone}>{children}</span>;
 }
 
-// Two-tone numeral: the main figure is dark and the unit or total is grey.
-export function Num({ main, rest }) {
-  return <span className="num"><b>{main}</b>{rest && <i>{rest}</i>}</span>;
+export function Num({ main, rest, unit }) {
+  return <span className="num"><b>{main}</b>{rest && <i>{rest}</i>}{unit && <small>{unit}</small>}</span>;
 }
 
-// The four checkpoints every requirement must pass: criteria -> work -> evidence -> review.
 export function steps(row) {
   const workLoaded = row.keys.length > 0 && row.keys.length === row.work.length;
   return [
@@ -52,48 +49,52 @@ export function Tracker({ row, large = false }) {
   );
 }
 
-// Half-circle gauge. pathLength=100 lets us draw any percentage with one dash value,
-// and SVG attributes (not inline styles) stay compatible with Forge's CSP.
 export function Gauge({ percent, label, tone = 'light' }) {
   const safe = Math.max(0, Math.min(100, percent));
   return (
     <svg className={'gauge gauge-' + tone} viewBox="0 0 200 108" role="img" aria-label={label}>
       <path d="M 12 100 A 88 88 0 0 1 188 100" pathLength="100" className="gauge-track" />
-      <path d="M 12 100 A 88 88 0 0 1 188 100" pathLength="100" className="gauge-fill"
-        strokeDasharray={safe + ' 100'} />
+      {safe > 0 && (
+        <path d="M 12 100 A 88 88 0 0 1 188 100" pathLength="100" className="gauge-fill"
+          strokeDasharray={safe + ' 100'} />
+      )}
     </svg>
   );
 }
 
-// Bars drawn as SVG rects so heights come from attributes. A grey track shows the full
-// target and the blue fill shows how much of it has current evidence.
-export function Bars({ items, onPick }) {
-  const width = 100 / Math.max(items.length, 1);
+export function Coverage({ items, onPick }) {
   return (
-    <div className="bars-wrap">
-      <svg className="bars" viewBox="0 0 100 60" preserveAspectRatio="none" role="img" aria-label="Evidence coverage by requirement">
-        {items.map((item, i) => {
-          const x = i * width + width * 0.14;
-          const fill = item.value * 56;
-          return (
-            <g key={item.key} className="bar-group" onClick={() => onPick(item.key)}>
-              <rect x={x} y={2} width={width * 0.72} height={56} rx="1.4" className="bar-track" />
-              {fill > 0 && <rect x={x} y={58 - fill} width={width * 0.72} height={fill} rx="1.4" className="bar" />}
-              <title>{item.key} · {item.caption}</title>
-            </g>
-          );
-        })}
-      </svg>
-      <ol className="bar-labels">
-        {items.map(item => <li key={item.key}><button type="button" onClick={() => onPick(item.key)}>{item.key.split('-')[1]}</button></li>)}
-      </ol>
+    <div className="coverage-list">
+      <ul>
+        {items.map(item => (
+          <li key={item.key}>
+            <button type="button" onClick={() => onPick(item.key)} aria-label={item.key + ': ' + item.caption}>
+              <span className="cov-key">{item.key}</span>
+              <span className="cov-title">{item.title}</span>
+              <svg className="cov-bar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+                <rect width="100" height="8" rx="4" className="cov-track" />
+                {item.value > 0 && <rect width={Math.max(item.value * 100, 6)} height="8" rx="4" className="cov-fill" />}
+              </svg>
+              <span className="cov-value">{item.label}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <table className="sr">
+        <caption>Criteria with current evidence per requirement</caption>
+        <thead><tr><th>Requirement</th><th>Evidence</th></tr></thead>
+        <tbody>{items.map(item => <tr key={item.key}><td>{item.key}</td><td>{item.caption}</td></tr>)}</tbody>
+      </table>
     </div>
   );
 }
 
-// Phosphor duotone icons (MIT, bundled, no CDN). Each name maps to one icon component.
+export function Avatar({ name, large = false }) {
+  return <span className={'avatar' + (large ? ' avatar-lg' : '')} title={name} role="img" aria-label={name}>{initials(name)}</span>;
+}
+
 const icons = {
-  grid: SquaresFour, list: ListChecks, spark: Sparkle, arrow: ArrowUpRight,
+  grid: SquaresFour, list: ListChecks, compass: Compass, arrow: ArrowUpRight,
   plus: Plus, refresh: ArrowsClockwise, send: PaperPlaneTilt,
 };
 
@@ -112,7 +113,6 @@ export const Logo = () => (
 
 export const plural = (count, one, many) => count + ' ' + (count === 1 ? one : many);
 
-// Row of small blocks showing covered criteria without needing inline width styles.
 export function Segments({ done, total }) {
   if (!total) return null;
   return (

@@ -7,7 +7,7 @@ You are building apps designed to be installed into a single customer site. The 
 # Code Style
 
 You should write apps using vanilla, idiomatic JavaScript.
-You should use verbose commentary in the code. Your comments should be such that an intermediate level JavaScript developers with limited Forge experience to understand.
+Do NOT write comments in code (JavaScript, JSX, CSS). The owner overrides the earlier verbose-commentary rule: keep names and structure self-explanatory instead.
 
 # Imports & Libraries
 

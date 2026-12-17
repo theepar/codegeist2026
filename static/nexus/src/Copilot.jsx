@@ -8,8 +8,6 @@ const starters = [
   'Draft acceptance criteria for a password reset flow',
 ];
 
-// Chat with an AI that only suggests. Each suggested action is a button, and clicking it
-// opens the normal NEXUS form pre-filled so the person reviews it before anything is saved.
 export function Copilot({ chat, busy, send, run, hasData }) {
   const [text, setText] = useState('');
   const end = useRef(null);
@@ -26,7 +24,7 @@ export function Copilot({ chat, busy, send, run, hasData }) {
   return (
     <div className="copilot tile">
       <header className="copilot-head">
-        <span className="ai-badge"><Icon name="spark" size={16} /></span>
+        <span className="ai-badge"><Icon name="compass" size={16} /></span>
         <div><h2>NEXUS Copilot</h2>
           <p className="muted small">Powered by Claude on Atlassian. It suggests, you decide. It never verifies or saves on its own.</p></div>
       </header>

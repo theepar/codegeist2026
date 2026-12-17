@@ -1,7 +1,7 @@
 import { requestJira } from '@forge/bridge';
 import { LABEL, LEGACY_KEY, TRACE_KEY, inspect, linkedKeys, newTrace, validKey } from './trace.js';
 
-const fields = ['summary', 'status', 'updated', 'issuelinks', 'project', 'description', 'labels'];
+const fields = ['summary', 'status', 'updated', 'issuelinks', 'project', 'description', 'labels', 'assignee', 'priority'];
 const properties = [TRACE_KEY, LEGACY_KEY];
 const workFields = ['summary', 'status', 'updated', 'labels'];
 

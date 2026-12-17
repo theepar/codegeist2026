@@ -8,7 +8,6 @@ import { Icon, Logo } from './ui.jsx';
 import { askCopilot } from './lib/ai.js';
 import { dashboard, detail, projects } from './lib/jira.js';
 
-// Message shown after each successful action.
 const notices = {
   new: 'Requirement created in Jira.',
   track: 'Issue tracked.',
@@ -22,7 +21,7 @@ const notices = {
 const views = [
   { id: 'overview', label: 'Overview', icon: 'grid' },
   { id: 'requirements', label: 'Requirements', icon: 'list' },
-  { id: 'copilot', label: 'Copilot', icon: 'spark' },
+  { id: 'copilot', label: 'Copilot', icon: 'compass' },
 ];
 
 export function App() {
@@ -38,7 +37,6 @@ export function App() {
   const [chat, setChat] = useState([]);
   const [busy, setBusy] = useState(false);
 
-  // Reload from Jira whenever the project filter, selected issue or refresh counter changes.
   useEffect(() => {
     let active = true;
     setState({});
@@ -54,7 +52,6 @@ export function App() {
     return () => { active = false; };
   }, [project, key, tick]);
 
-  // A Copilot suggestion may need a requirement open first. Once it loads, show the pre-filled form.
   useEffect(() => {
     if (pending && state.row?.issue.key === pending.key) {
       open(pending.action);
@@ -80,7 +77,6 @@ export function App() {
     select(next, next + ' · ' + notices[kind]);
   };
 
-  // Sends a question to the Forge resolver. Previous turns give the AI conversation context.
   const send = async question => {
     const history = chat.filter(m => !m.error).map(m => ({ role: m.role, text: m.text }));
     setView('copilot');
@@ -98,7 +94,6 @@ export function App() {
     }
   };
 
-  // Turns a clicked suggestion into the normal, pre-filled NEXUS form. The user still confirms.
   const run = suggestion => {
     if (suggestion.type === 'open') select(suggestion.key);
     if (suggestion.type === 'create_requirement') {
@@ -173,7 +168,7 @@ export function App() {
             <Detail row={state.row} open={open} back={() => goto(view)} refresh={refresh} select={select} />
           ) : data ? (
             view === 'overview'
-              ? <Overview rows={data.rows} more={data.more} select={select} goto={goto} ask={send} />
+              ? <Overview rows={data.rows} more={data.more} select={select} goto={goto} ask={send} open={open} />
               : <Requirements rows={data.rows} more={data.more} select={select} open={open} />
           ) : (
             <div className="loading" role="status"><span className="spinner" aria-hidden="true" />Loading Jira issues…</div>

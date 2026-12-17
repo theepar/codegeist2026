@@ -1,0 +1,22 @@
+export function initials(name) {
+  const parts = String(name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  return (parts[0][0] + (parts.length > 1 ? parts.at(-1)[0] : '')).toUpperCase();
+}
+
+export function ago(value, now = Date.now()) {
+  const minutes = Math.max(0, Math.round((now - Date.parse(value)) / 60000));
+  if (!Number.isFinite(minutes)) return '';
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return minutes + ' min ago';
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return hours + ' h ago';
+  const days = Math.round(hours / 24);
+  if (days < 30) return days + ' d ago';
+  return new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+export function person(issue) {
+  const user = issue.fields.assignee;
+  return user ? { name: user.displayName, short: user.displayName.split(' ')[0] } : null;
+}

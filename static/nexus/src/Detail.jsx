@@ -1,5 +1,6 @@
 import React from 'react';
-import { Ext, Pill, Segments, Tracker, toneFor } from './ui.jsx';
+import { Avatar, Ext, Pill, Segments, Tracker, toneFor } from './ui.jsx';
+import { ago, person } from './lib/format.js';
 import { isDone, LABEL, legacyReviews, outcomes } from './lib/trace.js';
 
 const when = value => new Date(value).toLocaleString();
@@ -120,6 +121,7 @@ function History({ row, open }) {
 
 export function Detail({ row, open, back, refresh, select }) {
   const { issue, criteria, covered } = row;
+  const owner = person(issue);
   return (
     <div className="stack">
       <div className="row row-between">
@@ -134,6 +136,11 @@ export function Detail({ row, open, back, refresh, select }) {
           <Pill tone={toneFor(row)}>{row.stage}</Pill>
         </div>
         <h1>{issue.fields.summary}</h1>
+        <p className="detail-meta">
+          {owner ? <><Avatar name={owner.name} large />{owner.name}</> : 'Unassigned'}
+          {issue.fields.priority?.name && <span> · {issue.fields.priority.name} priority</span>}
+          <span> · updated {ago(issue.fields.updated)}</span>
+        </p>
         <Tracker row={row} large />
         {criteria.length > 0 && (
           <div className="coverage">

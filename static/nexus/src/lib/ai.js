@@ -1,7 +1,5 @@
 import { invoke } from '@forge/bridge';
 
-// Reduces each requirement to the few facts the AI needs. Descriptions and evidence notes
-// are not sent, which keeps the prompt small and limits what leaves the browser.
 export function digest(rows) {
   return rows.slice(0, 40).map(row => ({
     key: row.issue.key,
@@ -14,7 +12,6 @@ export function digest(rows) {
   }));
 }
 
-// Calls the Forge resolver in src/index.js, which talks to Claude through Forge LLMs.
 export async function askCopilot(question, history, rows) {
   const result = await invoke('copilot', { question, history, digest: digest(rows) });
   return { reply: result.reply, actions: result.actions ?? [] };

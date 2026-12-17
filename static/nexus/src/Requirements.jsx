@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
-import { Ext, Pill, Tracker, plural, toneFor } from './ui.jsx';
+import { Avatar, Ext, Pill, Tracker, plural, toneFor } from './ui.jsx';
+import { ago, person } from './lib/format.js';
 import { outcomes } from './lib/trace.js';
 
 function Row({ row, select }) {
+  const owner = person(row.issue);
+  const priority = row.issue.fields.priority?.name;
   const progress = row.criteria.length ? row.covered + '/' + row.criteria.length + ' covered' : 'Criteria needed';
   return (
     <li className="tile req">
@@ -16,6 +19,11 @@ function Row({ row, select }) {
         <span className="req-meta">
           {plural(row.work.length, 'linked issue', 'linked issues')} · {progress}
           {row.latest && ' · ' + (row.current ? 'Latest' : 'Earlier') + ': ' + outcomes[row.latest.decision]}
+        </span>
+        <span className="req-owner">
+          {owner ? <><Avatar name={owner.name} />{owner.name}</> : 'Unassigned'}
+          {priority && <span className="muted"> · {priority}</span>}
+          <span className="muted"> · updated {ago(row.issue.fields.updated)}</span>
         </span>
       </button>
       <div className="req-side">
@@ -75,8 +83,12 @@ export function Requirements({ rows, more, select, open }) {
         </ol>
       )}
       {!rows.length ? (
-        <div className="empty tile"><h2>No tracked requirements yet</h2>
-          <p>Create one, track an existing Jira issue, or ask Copilot to draft one.</p></div>
+        <div className="empty tile"><h2>No requirement is tracked in this scope</h2>
+          <p>Only issues with the nexus-requirement label appear here. Create one or track an issue you already have.</p>
+          <div className="row row-center">
+            <button type="button" className="btn btn-blue" onClick={() => open({ kind: 'new' })}>Create a requirement</button>
+            <button type="button" className="btn" onClick={() => open({ kind: 'track' })}>Track an existing issue</button>
+          </div></div>
       ) : groups[filter].length ? (
         <ul className="list">{groups[filter].map(row => <Row key={row.issue.key} row={row} select={select} />)}</ul>
       ) : <div className="empty tile"><p>No requirements match this filter.</p></div>}

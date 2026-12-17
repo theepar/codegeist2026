@@ -14,7 +14,6 @@ const buttons = {
   work: 'Link issue', proof: 'Save evidence', review: 'Save decision', transition: 'Change status',
 };
 
-// Labelled native <select>. Options are { label, value } pairs.
 function Choice({ name, label, value, options, change, disabled }) {
   return (
     <label className="field" htmlFor={name}>
@@ -27,7 +26,6 @@ function Choice({ name, label, value, options, change, disabled }) {
   );
 }
 
-// Labelled text input, or a textarea when `rows` is given.
 function Field({ name, label, value, change, limit = 240, rows, hint, disabled }) {
   const props = { id: name, name, value, maxLength: limit, disabled, onChange: event => change(event.target.value) };
   return (
@@ -56,7 +54,6 @@ function Radios({ name, value, options, change, disabled }) {
 function initialForm(action, row, project) {
   const item = row?.criteria[action.index];
   const chosen = row?.work.find(work => item?.proof?.work === work.key) ?? row?.work[0];
-  // An AI suggestion can pre-fill the form. The person still reviews and saves it.
   const prefill = action.prefill ?? {};
   const existing = row?.criteria.map(c => c.text) ?? [];
   const merged = [...new Set([...existing, ...(prefill.criteria ?? [])])].slice(0, 10);
@@ -69,7 +66,6 @@ function initialForm(action, row, project) {
   };
 }
 
-// Loads the Jira-provided option lists (issue types, link types, transitions) an action needs.
 function useChoices(kind, project, creating, issue, update) {
   const [types, setTypes] = useState([]);
   const [relations, setRelations] = useState([]);
@@ -161,7 +157,6 @@ export function Dialog({ action, row, projects, project, close, saved }) {
   const creating = kind === 'new' || (kind === 'work' && form.mode === 'new');
   const { types, relations, moves, loading, loadError } = useChoices(kind, form.project, creating, issue, update);
 
-  // The native <dialog> gives us a focus trap, Escape to close, and a backdrop for free.
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
@@ -182,7 +177,6 @@ export function Dialog({ action, row, projects, project, close, saved }) {
     setSaving(true);
     setError('');
     try {
-      // Editing criteria can orphan saved evidence. Ask once before discarding it.
       if (kind === 'criteria' && pendingRemoval !== form.criteria) {
         const next = parseCriteria(form.criteria, row.trace.criteria);
         const lost = row.trace.criteria.filter(c => c.proof).length - next.filter(c => c.proof).length;
