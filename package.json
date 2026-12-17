@@ -14,7 +14,10 @@
     "url": "https://github.com/theepar/codegeist2026/issues"
   },
   "homepage": "https://github.com/theepar/codegeist2026#readme",
-  "dependencies": {},
+  "dependencies": {
+    "@forge/llm": "^1.1.2",
+    "@forge/resolver": "^2.0.2"
+  },
   "scripts": {
     "build": "npm --prefix static/nexus run build",
     "deploy": "npm run build && forge deploy --non-interactive -e development"

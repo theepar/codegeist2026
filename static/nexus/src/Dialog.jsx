@@ -56,9 +56,13 @@ function Radios({ name, value, options, change, disabled }) {
 function initialForm(action, row, project) {
   const item = row?.criteria[action.index];
   const chosen = row?.work.find(work => item?.proof?.work === work.key) ?? row?.work[0];
+  // An AI suggestion can pre-fill the form. The person still reviews and saves it.
+  const prefill = action.prefill ?? {};
+  const existing = row?.criteria.map(c => c.text) ?? [];
+  const merged = [...new Set([...existing, ...(prefill.criteria ?? [])])].slice(0, 10);
   return {
-    project: row?.issue.fields.project.key ?? project, type: '', summary: '', key: '',
-    criteria: row?.criteria.map(c => c.text).join('\n') ?? '',
+    project: row?.issue.fields.project.key ?? project, type: '', summary: prefill.summary ?? '', key: '',
+    criteria: merged.join('\n'),
     relation: '', mode: 'existing', transition: '', source: chosen?.key ?? '',
     note: item?.status === 'Current' ? item.proof.note : '', url: item?.proof?.url ?? '',
     reason: '', decision: '',

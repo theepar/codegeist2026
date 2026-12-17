@@ -2,7 +2,16 @@ modules:
   jira:globalPage:
     - key: nexus-home
       resource: main
+      resolver:
+        function: resolver
       title: NEXUS
+  function:
+    - key: resolver
+      handler: index.handler
+  llm:
+    - key: nexus-llm
+      model:
+        - claude
 resources:
   - key: main
     path: static/nexus/build
