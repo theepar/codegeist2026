@@ -73,6 +73,18 @@ function RequirementRow({ requirement }) {
   );
 }
 
+function MetricCard({ label, value, detail }) {
+  return (
+    <Box padding="space.200" backgroundColor="color.background.neutral.subtle">
+      <Stack space="space.050">
+        <Text weight="bold">{label}</Text>
+        <Heading size="large">{value}</Heading>
+        <Text>{detail}</Text>
+      </Stack>
+    </Box>
+  );
+}
+
 function App() {
   const [projectCount, setProjectCount] = useState(null);
   const [requirements, setRequirements] = useState([]);
@@ -202,12 +214,27 @@ function App() {
 
         <Stack space="space.100">
           <Heading size="large">Release readiness</Heading>
-          <Inline space="space.200">
-            <Text>{requirements.length} tracked requirements</Text>
-            <Text>{linkedRequirementCount} with linked work</Text>
-            <Text>{gapCount} missing links</Text>
-            <Text>{staleCount} changed since work update</Text>
-            <Text>{inaccessibleCount} links hidden by permissions</Text>
+          <Inline space="space.150" shouldWrap>
+            <MetricCard
+              label="Requirements"
+              value={loading ? '—' : requirements.length}
+              detail="Latest 50 with the NEXUS label"
+            />
+            <MetricCard
+              label="Linked work"
+              value={loading ? '—' : linkedRequirementCount}
+              detail="Requirement issues with Jira links"
+            />
+            <MetricCard
+              label="Missing links"
+              value={loading ? '—' : gapCount}
+              detail="Requirements with no linked issue"
+            />
+            <MetricCard
+              label="Needs review"
+              value={loading ? '—' : staleCount + inaccessibleCount}
+              detail="Changed requirement or hidden linked work"
+            />
           </Inline>
         </Stack>
 
