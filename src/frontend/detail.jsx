@@ -53,6 +53,7 @@ function Evidence({ row, open }) {
             </Inline>
             {proof && (
               <Stack space="space.050">
+                {proof.original && proof.original !== text && <Text>Previous criterion · {proof.original}</Text>}
                 <Text>{proof.note}</Text>
                 <Inline space="space.150" alignBlock="center" shouldWrap>
                   <Link href={'/browse/' + proof.work} openNewTab>{proof.work}</Link>
@@ -85,7 +86,8 @@ function History({ row, open }) {
           <Heading size="medium">3. Review history</Heading>
           <Badge>{history.length}</Badge>
         </Inline>
-        <Button isDisabled={!row.criteria.length} onClick={() => open({ kind: 'review' })}>Record decision</Button>
+        <Button appearance={row.complete && !row.verified ? 'primary' : 'default'}
+          onClick={() => open({ kind: 'review' })}>Record decision</Button>
       </Inline>
       {!history.length && <Text>Record follow-up, accept risk or explain why no action is needed. Only verification counts toward coverage.</Text>}
       {history.map((item, index) => (
@@ -131,8 +133,12 @@ export function Detail({ row, open, back, refresh }) {
           <Status row={row} />
         </Inline>
         <Heading size="large">{issue.fields.summary}</Heading>
-        <Text>{covered} of {criteria.length} criteria with current evidence</Text>
-        <ProgressBar value={criteria.length ? covered / criteria.length : 0} ariaLabel="Evidence coverage" />
+        {criteria.length > 0 && (
+          <Stack space="space.050">
+            <Text>{covered} of {criteria.length} criteria with current evidence</Text>
+            <ProgressBar value={covered / criteria.length} ariaLabel="Evidence coverage" />
+          </Stack>
+        )}
       </Stack>
       {row.invalid ? (
         <SectionMessage appearance="warning" title="Cannot read the saved criteria">

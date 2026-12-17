@@ -171,7 +171,7 @@ function Dialog({ action, row, projects, project, close, saved }) {
     <Modal title={titles[kind]} width="medium" onClose={() => { if (!saving) close(); }}>
       <ModalBody>
         <Stack space="space.200">
-          {row && <Text weight="bold">{row.issue.key} · {row.issue.fields.summary}</Text>}
+          {row && issue?.key !== row.issue.key && <Text weight="bold">{row.issue.key} · {row.issue.fields.summary}</Text>}
           {kind === 'new' && (
             <Choice {...field('project')} options={projects} label="Jira project" />
           )}
@@ -216,7 +216,7 @@ function Dialog({ action, row, projects, project, close, saved }) {
           )}
           {kind === 'review' && (
             <Stack space="space.150">
-              <Text>{row.covered} of {row.criteria.length} criteria have current evidence.</Text>
+              {row.criteria.length > 0 && <Text>{row.covered} of {row.criteria.length} criteria have current evidence.</Text>}
               {!row.complete && <Text>Verification unlocks after all linked work is Done and each criterion has current evidence.</Text>}
               <RadioGroup name="decision" value={form.decision} isDisabled={saving}
                 onChange={event => field('decision').change(event.target.value)}

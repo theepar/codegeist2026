@@ -53,23 +53,25 @@ export function parseCriteria(input, current = []) {
     const same = current.find(item => item.text === text);
     if (same) return same;
     const previous = current[index];
-    const proof = previous && !lines.includes(previous.text) ? previous.proof : null;
-    return { text, proof: proof ?? null };
+    const proof = previous && lines.length === current.length && !lines.includes(previous.text)
+      ? previous.proof : null;
+    return { text, proof: proof ? { ...proof, original: proof.original ?? previous.text } : null };
   });
 }
 
 const validProof = proof => proof === null || (
   validKey(proof?.work) && validText(proof.note, 400, 10) && validateUrl(proof.url) &&
-  validDate(proof.at) && validText(proof.basis, 16, 16)
+  validDate(proof.at) && validText(proof.basis, 16, 16) &&
+  (proof.original === undefined || validText(proof.original, 240))
 );
 
-const validReview = item => item && Object.hasOwn(outcomes, item.decision) &&
+const validReview = item => typeof item?.decision === 'string' && Object.hasOwn(outcomes, item.decision) &&
   validText(item.reason, 900, 10) && validDate(item.at) && validText(item.basis, 16, 16) &&
   validText(item.coverage, 24);
 
 function validTrace(value) {
   return value?.version === 1 && Array.isArray(value.criteria) &&
-    value.criteria.length > 0 && value.criteria.length <= MAX_CRITERIA &&
+    value.criteria.length <= MAX_CRITERIA &&
     value.criteria.every(c => validText(c?.text, 240) && validProof(c.proof)) &&
     new Set(value.criteria.map(c => c.text)).size === value.criteria.length &&
     Array.isArray(value.reviews) && value.reviews.length <= 20 && value.reviews.every(validReview);
@@ -141,7 +143,6 @@ export function inspect(issue, issues) {
 }
 
 export function decide(row, decision, reason) {
-  if (!row.criteria.length) throw new Error('Set acceptance criteria before recording a decision.');
   if (!Object.hasOwn(outcomes, decision) || !validText(reason, 400, 10)) {
     throw new Error('Select a decision and enter a reason of 10 to 400 characters.');
   }
@@ -150,7 +151,7 @@ export function decide(row, decision, reason) {
   }
   const record = {
     decision, reason, at: new Date().toISOString(), basis: row.basis,
-    coverage: [row.covered, row.criteria.length].join('/') + ' covered',
+    coverage: row.criteria.length ? [row.covered, row.criteria.length].join('/') + ' covered' : 'No criteria yet',
   };
   return { ...row.trace, reviews: [...row.trace.reviews, record].slice(-20) };
 }

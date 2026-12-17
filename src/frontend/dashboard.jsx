@@ -5,6 +5,10 @@ import {
 import { Status } from './detail';
 import { outcomes } from './trace';
 
+function countLabel(count, singular, plural) {
+  return count + ' ' + (count === 1 ? singular : plural);
+}
+
 function Summary({ rows }) {
   const verified = rows.filter(row => row.verified).length;
   const current = rows.reduce((count, row) => count + row.covered, 0);
@@ -18,10 +22,10 @@ function Summary({ rows }) {
           <Text weight="bold">{verified} of {rows.length} verified</Text>
         </Inline>
         <ProgressBar value={verified / rows.length} ariaLabel="Verified requirements" />
-        <Inline space="space.300" shouldWrap>
-          <Text>{rows.filter(row => !row.keys.length).length} missing work links</Text>
-          <Text>{current} of {total} criteria covered</Text>
-          <Text>{stale} results to recheck</Text>
+        <Inline space="space.300" alignBlock="center" shouldWrap>
+          <Text>{countLabel(rows.filter(row => !row.keys.length).length, 'missing work link', 'missing work links')}</Text>
+          <Text>{total ? current + ' of ' + total + ' criteria covered' : 'No criteria defined yet'}</Text>
+          <Text>{countLabel(stale, 'result to recheck', 'results to recheck')}</Text>
         </Inline>
       </Stack>
     </Box>
@@ -29,6 +33,7 @@ function Summary({ rows }) {
 }
 
 function Requirement({ row, select }) {
+  const progress = row.criteria.length ? row.covered + '/' + row.criteria.length + ' covered' : 'Criteria needed';
   return (
     <Box padding="space.150" backgroundColor="color.background.neutral.subtle">
       <Stack space="space.100">
@@ -43,7 +48,7 @@ function Requirement({ row, select }) {
         </Inline>
         <Text weight="bold">{row.issue.fields.summary}</Text>
         <Inline space="space.200" alignBlock="center" shouldWrap>
-          <Text>{row.work.length} linked issues · {row.covered}/{row.criteria.length} criteria covered</Text>
+          <Text>{countLabel(row.work.length, 'linked issue', 'linked issues')} · {progress}</Text>
           {row.latest && <Text>{row.current ? 'Latest' : 'Earlier'} decision · {outcomes[row.latest.decision]}</Text>}
         </Inline>
         {row.work.slice(0, 2).map(w => (
@@ -56,8 +61,8 @@ function Requirement({ row, select }) {
 
 export function Dashboard({ data, projects, project, changeProject, open, select, refresh }) {
   const [filter, setFilter] = useState('All');
-  const [guide, setGuide] = useState(false);
   const { rows, more } = data;
+  const [guide, setGuide] = useState(() => rows.every(row => !row.criteria.length));
   const groups = {
     All: rows,
     'Needs attention': rows.filter(row => !row.verified && row.stage !== 'Ready for review'),
@@ -75,7 +80,7 @@ export function Dashboard({ data, projects, project, changeProject, open, select
           <Button appearance="primary" onClick={() => open({ kind: 'new' })}>New requirement</Button>
         </Inline>
       </Inline>
-      {(guide || !rows.length) && (
+      {guide && (
         <SectionMessage appearance="information" title="From requirement to review">
           <Text>1. Create a requirement or track an existing Jira issue. Add one acceptance criterion per line.</Text>
           <Text>2. Link a delivery task. Complete the work and move the task to Done.</Text>
