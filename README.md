@@ -71,6 +71,7 @@ Build one polished, judge-installable Forge workflow before expanding integratio
 - [src/frontend/index.jsx](src/frontend/index.jsx) - NEXUS Jira global page
 - [docs/JUDGE-GUIDE.md](docs/JUDGE-GUIDE.md) - Judge setup and test steps
 - [docs/DEVPOST-SUBMISSION.md](docs/DEVPOST-SUBMISSION.md) - English submission draft
+- [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md) - Under-five-minute video plan
 - [.gitignore](.gitignore) - Ignores `node_modules/`, `.idea/`, `/.forge/`, `.env`, and `.env.*`
 
 ## Local Setup
