@@ -84,3 +84,5 @@ forge tunnel
 ```
 
 Use `forge install --upgrade` after changing scopes or permissions in `manifest.yml`.
+
+Logo-focused Devpost thumbnail: [assets/devpost/nexus-logo-lockup.png](assets/devpost/nexus-logo-lockup.png).
