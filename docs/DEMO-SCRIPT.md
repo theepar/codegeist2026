@@ -18,13 +18,13 @@ Open a labeled requirement. Show its linked delivery issue and current Jira stat
 
 Show a second labeled requirement without linked work. Explain that NEXUS reports the missing Jira relationship; it does not claim the code is correct or verified.
 
-## 1:55–2:15 — Update and refresh
+## 1:55–2:15 — Record a decision
 
-Add an issue link in Jira. Return to NEXUS, select **Refresh Jira data**, and show the requirement move from missing to linked.
+Open a requirement review. Choose an outcome, add a reason, and save. Reopen the dialog to show the decision history persisted on the Jira issue.
 
 ## 2:15–2:30 — Close
 
-“NEXUS gives software teams a clear starting point for requirement traceability in Jira. Next, we are extending the same evidence trail to code changes and release decisions.”
+“NEXUS gives software teams a traceable Jira review trail, with source links and recorded human decisions. Next, we are extending it to code changes and release context.”
 
 ## Recording Checklist
 

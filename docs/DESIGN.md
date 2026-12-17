@@ -79,4 +79,6 @@ The demo must use working app behavior and judge-accessible sample data. Avoid s
 
 ## Current Implementation State
 
-The first working slice reads Jira projects and issues labeled `nexus-requirement`, then shows linked delivery issues and missing-work gaps. Bitbucket evidence, stale-change detection, release records, and incident links remain unimplemented. Track implementation progress in the ignored local `.memory.md` file.
+The working Jira flow reads issues labeled `nexus-requirement`, shows linked delivery work, missing links, and a timestamp-based review signal. Reviewers can save a decision and reason to the requirement issue; the latest 20 entries remain visible in the review dialog. These decisions do not change Jira status or hide signals.
+
+Bitbucket evidence, Confluence requirements, release records, JSM incidents, and Rovo/MCP surfaces remain unimplemented. The timestamp comparison is not code verification. Track implementation progress in the ignored local `.memory.md` file.

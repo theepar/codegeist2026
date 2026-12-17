@@ -23,7 +23,9 @@
 5. Select **Needs attention** to focus on missing links and requirements changed after linked work.
 6. Add or remove an issue link in Jira, then select **Refresh**.
 7. Confirm the linked-work and attention counts update.
+8. Select **Review** on a requirement. Choose an outcome, enter a reason, and save it.
+9. Close and reopen the review dialog. Confirm the decision appears in the issue's review history.
 
 ## Current Scope
 
-NEXUS currently reads Jira project and issue data as the signed-in user. It tracks the latest 50 requirement issues by label, reports missing Jira work links, and flags requirements updated more than one minute after linked work. The timestamp comparison is a review signal, not proof that implementation evidence is stale. Bitbucket pull-request verification, release records, and incident linking are planned and are not part of this build yet.
+NEXUS reads Jira issues as the signed-in user. It tracks the latest 50 requirement issues by label, reports missing Jira work links, and flags requirements updated more than one minute after linked work. Review decisions, reasons, timestamps, and reviewer account IDs are stored on each Jira requirement issue, with the latest 20 entries retained. Reviewers need Jira's Edit Issues permission to save decisions. The timestamp comparison is a review signal, not proof that implementation evidence is stale. NEXUS does not inspect code or Bitbucket pull requests, and does not verify release readiness.

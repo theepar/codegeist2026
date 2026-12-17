@@ -6,16 +6,46 @@ import ForgeReconciler, {
   Heading,
   Inline,
   Link,
+  LoadingButton,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalTransition,
+  RadioGroup,
   SectionMessage,
   Stack,
   Text,
+  TextArea,
 } from '@forge/react';
-import { requestJira } from '@forge/bridge';
+import { requestJira, view } from '@forge/bridge';
 
 const UPDATE_GRACE_PERIOD_MS = 60_000;
+const REVIEW_PROPERTY_KEY = 'com.codegeist.nexus.review-history';
+const MAX_REVIEW_HISTORY = 20;
+const MAX_REVIEW_REASON_LENGTH = 900;
 
 function getLinkedIssues(requirement) {
   return requirement.linkedIssues ?? [];
+}
+
+function sanitizeReviewHistory(history) {
+  if (!Array.isArray(history)) return [];
+  return history.filter((entry) =>
+    entry &&
+    ['needs-follow-up', 'accepted-risk', 'no-action'].includes(entry.decision) &&
+    typeof entry.reason === 'string' &&
+    typeof entry.recordedAt === 'string' &&
+    !Number.isNaN(Date.parse(entry.recordedAt)) &&
+    ['missing-link', 'changed-after-linked-work', 'traceability-reviewed'].includes(entry.signal),
+  ).slice(-MAX_REVIEW_HISTORY).map((entry) => ({
+    decision: entry.decision,
+    reason: entry.reason.slice(0, MAX_REVIEW_REASON_LENGTH),
+    recordedAt: entry.recordedAt,
+    reviewerAccountId: typeof entry.reviewerAccountId === 'string'
+      ? entry.reviewerAccountId.slice(0, 255)
+      : null,
+    signal: entry.signal,
+  }));
 }
 
 function getLinkedIssueKeys(requirement) {
@@ -35,7 +65,7 @@ function isRequirementStale(requirement) {
   return Date.parse(requirement.fields.updated ?? '') > latestLinkedUpdate + UPDATE_GRACE_PERIOD_MS;
 }
 
-function RequirementRow({ requirement }) {
+function RequirementRow({ requirement, onReview }) {
   const linkedIssues = getLinkedIssues(requirement);
   const linkedIssueKeys = getLinkedIssueKeys(requirement);
   const stale = linkedIssues.length > 0 && isRequirementStale(requirement);
@@ -69,6 +99,9 @@ function RequirementRow({ requirement }) {
             {issue.key}: {issue.fields.summary} ({issue.fields.status?.name ?? 'Unknown'})
           </Link>
         ))}
+        <Button appearance="subtle" onClick={() => onReview(requirement)}>
+          Review {requirement.key}
+        </Button>
       </Stack>
     </Box>
   );
@@ -93,6 +126,13 @@ function App() {
   const [refreshCount, setRefreshCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [needsAttentionOnly, setNeedsAttentionOnly] = useState(false);
+  const [selectedRequirement, setSelectedRequirement] = useState(null);
+  const [reviewHistory, setReviewHistory] = useState([]);
+  const [reviewDecision, setReviewDecision] = useState('needs-follow-up');
+  const [reviewReason, setReviewReason] = useState('');
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewSaving, setReviewSaving] = useState(false);
+  const [reviewError, setReviewError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -188,6 +228,75 @@ function App() {
       : true,
   );
 
+  async function openReview(requirement) {
+    setSelectedRequirement(requirement);
+    setReviewHistory([]);
+    setReviewDecision('needs-follow-up');
+    setReviewReason('');
+    setReviewError('');
+    setReviewLoading(true);
+
+    try {
+      const response = await requestJira(
+        `/rest/api/3/issue/${encodeURIComponent(requirement.key)}/properties/${encodeURIComponent(REVIEW_PROPERTY_KEY)}`,
+      );
+      if (response.ok) {
+        const property = await response.json();
+        setReviewHistory(sanitizeReviewHistory(property.value?.history));
+      } else if (response.status !== 404) {
+        throw new Error(`Jira returned ${response.status} while loading review history.`);
+      }
+    } catch (error) {
+      setReviewError(error.message || 'Could not load this issue review history.');
+    } finally {
+      setReviewLoading(false);
+    }
+  }
+
+  async function saveReview() {
+    const reason = reviewReason.trim();
+    if (!selectedRequirement || reason.length < 10) {
+      setReviewError('Enter a review reason with at least 10 characters.');
+      return;
+    }
+
+    setReviewSaving(true);
+    setReviewError('');
+    const context = await view.getContext().catch(() => ({}));
+    const entry = {
+      decision: reviewDecision,
+      reason: reason.slice(0, MAX_REVIEW_REASON_LENGTH),
+      recordedAt: new Date().toISOString(),
+      reviewerAccountId: context.accountId ?? null,
+      signal: getLinkedIssueKeys(selectedRequirement).length === 0
+        ? 'missing-link'
+        : isRequirementStale(selectedRequirement)
+          ? 'changed-after-linked-work'
+          : 'traceability-reviewed',
+    };
+    const history = [...reviewHistory, entry].slice(-MAX_REVIEW_HISTORY);
+
+    try {
+      const response = await requestJira(
+        `/rest/api/3/issue/${encodeURIComponent(selectedRequirement.key)}/properties/${encodeURIComponent(REVIEW_PROPERTY_KEY)}`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ schemaVersion: 1, history }),
+        },
+      );
+      if (!response.ok) {
+        throw new Error(`Jira returned ${response.status} while saving this review decision.`);
+      }
+      setReviewHistory(history);
+      setReviewReason('');
+    } catch (error) {
+      setReviewError(error.message || 'Could not save this review decision.');
+    } finally {
+      setReviewSaving(false);
+    }
+  }
+
   return (
     <Box padding="space.300">
       <Stack space="space.300">
@@ -211,7 +320,7 @@ function App() {
         )}
 
         <Stack space="space.100">
-          <Heading size="large">Release readiness</Heading>
+          <Heading size="large">Delivery traceability</Heading>
           <Inline space="space.150" shouldWrap>
             <MetricCard
               label="Requirements"
@@ -254,10 +363,10 @@ function App() {
             <Text>Loading requirements from Jira…</Text>
           ) : loadError ? null : requirements.length ? (
             visibleRequirements.length ? visibleRequirements.map((requirement) => (
-              <RequirementRow key={requirement.key} requirement={requirement} />
+              <RequirementRow key={requirement.key} requirement={requirement} onReview={openReview} />
             )) : (
               <SectionMessage appearance="success" title="No requirements need attention">
-                <Text>Every tracked requirement has linked work updated after the requirement.</Text>
+                <Text>No missing-link or timestamp-based review signals found.</Text>
               </SectionMessage>
             )
           ) : (
@@ -270,6 +379,80 @@ function App() {
           )}
         </Stack>
       </Stack>
+      <ModalTransition>
+        {selectedRequirement ? (
+        <Modal
+          title={`Review ${selectedRequirement.key}`}
+          width="medium"
+          onClose={() => setSelectedRequirement(null)}
+        >
+          <ModalBody>
+            <Stack space="space.200">
+              <Text>{selectedRequirement.fields.summary}</Text>
+              <Text>
+                Record a human decision for this traceability signal. The signal stays visible
+                until the Jira source data changes.
+              </Text>
+              {reviewError ? (
+                <SectionMessage appearance="warning" title="Review action failed">
+                  <Text>{reviewError}</Text>
+                </SectionMessage>
+              ) : null}
+              {reviewLoading ? <Text>Loading review history…</Text> : null}
+              <Text weight="bold">Decision</Text>
+              <RadioGroup
+                name="nexus-review-decision"
+                value={reviewDecision}
+                isDisabled={reviewLoading || reviewSaving}
+                onChange={(event) => setReviewDecision(event.target.value)}
+                options={[
+                  { name: 'nexus-follow-up', value: 'needs-follow-up', label: 'Needs follow-up' },
+                  { name: 'nexus-accepted-risk', value: 'accepted-risk', label: 'Accepted risk' },
+                  { name: 'nexus-no-action', value: 'no-action', label: 'No action needed' },
+                ]}
+              />
+              <Text weight="bold">Reason</Text>
+              <TextArea
+                value={reviewReason}
+                maxLength={MAX_REVIEW_REASON_LENGTH}
+                minimumRows={3}
+                placeholder="Explain why this decision was made."
+                isDisabled={reviewLoading || reviewSaving}
+                onChange={(event) => setReviewReason(event.target.value)}
+              />
+              <Text>Review history ({reviewHistory.length}, latest {MAX_REVIEW_HISTORY} kept)</Text>
+              {reviewHistory.slice().reverse().slice(0, 5).map((entry, index) => (
+                <Box key={`${entry.recordedAt}-${index}`} padding="space.100" backgroundColor="color.background.neutral.subtle">
+                  <Stack space="space.050">
+                    <Text weight="bold">{entry.decision.replaceAll('-', ' ')}</Text>
+                    <Text>{entry.reason}</Text>
+                    {entry.reviewerAccountId ? (
+                      <Text>Reviewer account: {entry.reviewerAccountId}</Text>
+                    ) : null}
+                    <Text>{new Date(entry.recordedAt).toLocaleString()}</Text>
+                  </Stack>
+                </Box>
+              ))}
+            </Stack>
+          </ModalBody>
+          <ModalFooter>
+            <Inline space="space.100" alignBlock="center">
+              <Button appearance="subtle" onClick={() => setSelectedRequirement(null)}>
+                Close
+              </Button>
+              <LoadingButton
+                appearance="primary"
+                isLoading={reviewSaving}
+                isDisabled={reviewLoading || reviewReason.trim().length < 10}
+                onClick={saveReview}
+              >
+                Save decision
+              </LoadingButton>
+            </Inline>
+          </ModalFooter>
+        </Modal>
+        ) : null}
+      </ModalTransition>
     </Box>
   );
 }

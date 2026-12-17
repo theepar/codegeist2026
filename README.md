@@ -2,7 +2,7 @@
 
 Repository for the Atlassian Codegeist 2026 hackathon (`https://codegeist2026.devpost.com/`).
 
-NEXUS is an Atlassian-first delivery assurance app. It traces a requirement from its source through Jira work and Bitbucket implementation evidence, then surfaces uncovered requirements before release. Atlassian integrations form the core experience; non-Atlassian tools can contribute evidence through explicit connectors where they improve the same workflow.
+NEXUS is a Jira app for requirement traceability and human review. It finds Jira requirements, shows linked delivery work, flags timestamp-based review signals, and records reviewer decisions with a reason on the source issue. The current build does not inspect code or Bitbucket pull requests.
 
 **Elevator pitch:** Trace every requirement to evidence. Ship with confidence.
 
@@ -10,16 +10,15 @@ Devpost thumbnail: [assets/devpost/nexus-cover.png](assets/devpost/nexus-cover.p
 
 ## Product Promise
 
-> NEXUS shows which requirements a change affects, what implementation evidence supports each requirement, and which gaps still block a confident release.
+NEXUS helps teams inspect Jira requirement-to-work links, see missing relationships, and record a human decision with its reason.
 
-## End-to-End Workflow
+## Working Workflow
 
-1. Capture requirements from Jira, with Confluence as an optional specification source.
-2. Link requirements to Jira work and acceptance criteria.
-3. Collect implementation evidence from Bitbucket pull requests and commits.
-4. Verify evidence against acceptance criteria and surface unverified or stale links.
-5. Review gaps and record human decisions with source links.
-6. Carry verified coverage and unresolved gaps into release readiness; connect JSM incidents to affected requirements for feedback.
+1. Add the `nexus-requirement` label to Jira requirement issues.
+2. Link each requirement to its delivery issues in Jira.
+3. Open **Apps > NEXUS** to inspect linked work, missing links, and timestamp-based review signals.
+4. Record a human decision and reason on a requirement. NEXUS stores up to 20 decisions, timestamps, and reviewer account IDs in a Jira issue property.
+5. Open the source issues and review history in Jira. Jira permissions control access.
 
 ## Product Boundaries
 
@@ -31,7 +30,7 @@ Devpost thumbnail: [assets/devpost/nexus-cover.png](assets/devpost/nexus-cover.p
 
 ## Competition Focus
 
-Build one polished, judge-installable Forge workflow before expanding integrations. The demo should show a requirement change, affected work, implementation evidence, a surfaced gap, and a release-readiness decision. See [docs/DESIGN.md](docs/DESIGN.md) for the product plan.
+Build one polished, judge-installable Forge workflow before expanding integrations. The demo shows live Jira requirements, linked work, a missing-link signal, a changed-requirement signal, and a saved human decision. See [docs/DESIGN.md](docs/DESIGN.md) for the product plan.
 
 ## Submission Plan
 
@@ -59,8 +58,8 @@ Build one polished, judge-installable Forge workflow before expanding integratio
 
 - **Platform:** Atlassian Forge (`nodejs26.x`, app ID registered in [manifest.yml](manifest.yml)).
 - **UI:** React via Forge UI Kit (`@forge/react`) or Custom UI (`@forge/bridge`). Follow [AGENTS.md](AGENTS.md) if using UI Kit (only `@forge/react` components, use `DynamicTable` instead of `Table`, never `@forge/ui`).
-- **Current Jira integration:** The global page reads the caller-visible Jira project count through `@forge/bridge` and the `read:jira-work` scope.
-- **Current requirement flow:** The 50 latest issues labeled `nexus-requirement` load from Jira. Linked delivery issues, missing links, and requirement changes more than one minute later than linked work appear with source links. Change timestamps are review signals, not code-verification results.
+- **Current Jira integration:** The global page reads Jira as the signed-in user. It requests `read:jira-work` to find and display issues, and `write:jira-work` to save reviewer decisions to the selected issue.
+- **Current requirement flow:** The 50 latest issues labeled `nexus-requirement` load from Jira. Linked delivery issues, missing links, and requirement changes more than one minute later than linked work appear with source links. Decisions are human review records; they do not clear signals or verify code.
 - **Future data and storage:** Add each Atlassian integration and Forge storage only when the end-to-end demo needs it. Prefer `.asUser()` for product APIs and keep scopes minimal.
 - Avoid external fetch egress unless required so the app keeps "Runs on Atlassian" status and does not depend on external servers during judging.
 
