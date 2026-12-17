@@ -20,10 +20,10 @@
 2. Review the Jira project context and requirement counts.
 3. Open a requirement from the list to inspect its source issue.
 4. Follow linked delivery issues and compare their Jira status.
-5. Select **Missing links** to focus on requirements without delivery work.
+5. Select **Needs attention** to focus on missing links and requirements changed after linked work.
 6. Add or remove an issue link in Jira, then select **Refresh**.
-7. Confirm the linked-work and missing-link counts update.
+7. Confirm the linked-work and attention counts update.
 
 ## Current Scope
 
-NEXUS currently reads Jira project and issue data as the signed-in user. It tracks requirement issues by label and reports whether each has linked Jira work. Bitbucket pull-request verification, release records, incident linking, and automated stale-evidence detection are planned and are not part of this build yet.
+NEXUS currently reads Jira project and issue data as the signed-in user. It tracks the latest 50 requirement issues by label, reports missing Jira work links, and flags requirements updated after linked work. The timestamp comparison is a review signal, not proof that implementation evidence is stale. Bitbucket pull-request verification, release records, and incident linking are planned and are not part of this build yet.

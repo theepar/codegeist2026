@@ -12,32 +12,62 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { requestJira } from '@forge/bridge';
 
-function RequirementRow({ requirement }) {
-  // Jira issue links are the traceability relationship this first app slice can verify directly.
-  const linkedIssues = (requirement.fields.issuelinks ?? []).flatMap((link) => [
-    link.inwardIssue,
-    link.outwardIssue,
+function getLinkedIssues(requirement) {
+  return requirement.linkedIssues ?? [];
+}
+
+function getLinkedIssueKeys(requirement) {
+  return (requirement.fields.issuelinks ?? []).flatMap((link) => [
+    link.inwardIssue?.key,
+    link.outwardIssue?.key,
   ]).filter(Boolean);
+}
+
+function isRequirementStale(requirement) {
+  const linkedIssues = getLinkedIssues(requirement);
+  if (!linkedIssues.length) return false;
+
+  const latestLinkedUpdate = Math.max(
+    ...linkedIssues.map((issue) => Date.parse(issue.fields.updated ?? '') || 0),
+  );
+  return Date.parse(requirement.fields.updated ?? '') > latestLinkedUpdate;
+}
+
+function RequirementRow({ requirement }) {
+  // Jira issue links show traceability, not proof that code satisfies a requirement.
+  const linkedIssues = getLinkedIssues(requirement);
+  const linkedIssueKeys = getLinkedIssueKeys(requirement);
+  const stale = linkedIssues.length > 0 && isRequirementStale(requirement);
+  const status = !linkedIssueKeys.length
+    ? 'No work linked'
+    : !linkedIssues.length
+      ? 'Linked work not visible'
+    : stale
+      ? 'Review changed requirement'
+      : 'Work linked';
 
   return (
     <Box padding="space.150" backgroundColor="color.background.neutral.subtle">
       <Stack space="space.100">
         <Inline space="space.100" alignBlock="center">
           <Link href={`/browse/${requirement.key}`}>{requirement.key}</Link>
-          <Badge>{linkedIssues.length ? 'Work linked' : 'No work linked'}</Badge>
+          <Badge>{status}</Badge>
         </Inline>
         <Text>{requirement.fields.summary}</Text>
-        {linkedIssues.length ? (
-          <Stack space="space.050">
-            {linkedIssues.map((issue) => (
-              <Link key={issue.key} href={`/browse/${issue.key}`}>
-                {issue.key}: {issue.fields.summary} ({issue.fields.status?.name ?? 'Unknown'})
-              </Link>
-            ))}
-          </Stack>
-        ) : (
+        {!linkedIssueKeys.length ? (
           <Text>Gap: link this requirement to its delivery issue in Jira.</Text>
+        ) : !linkedIssues.length ? (
+          <Text>Jira hides linked delivery issues from your current account permissions.</Text>
+        ) : stale ? (
+          <Text>Review: this requirement changed after its latest linked issue update.</Text>
+        ) : (
+          <Text>Linked work was updated after this requirement.</Text>
         )}
+        {linkedIssues.map((issue) => (
+          <Link key={issue.key} href={`/browse/${issue.key}`}>
+            {issue.key}: {issue.fields.summary} ({issue.fields.status?.name ?? 'Unknown'})
+          </Link>
+        ))}
       </Stack>
     </Box>
   );
@@ -49,10 +79,10 @@ function App() {
   const [loadError, setLoadError] = useState('');
   const [refreshCount, setRefreshCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [gapsOnly, setGapsOnly] = useState(false);
+  const [needsAttentionOnly, setNeedsAttentionOnly] = useState(false);
 
   useEffect(() => {
-    // Ignore late responses after refresh or unmount so older requests cannot replace newer state.
+    // Ignore late responses after refresh or unmount so old requests cannot replace current data.
     let active = true;
 
     async function loadJiraData() {
@@ -62,7 +92,7 @@ function App() {
       try {
         const [projectResponse, requirementResponse] = await Promise.all([
           requestJira('/rest/api/3/project/search?maxResults=1'),
-          // Keep the search bounded and let Jira enforce the current user's browse permissions.
+          // Jira applies the signed-in user's browse permissions to this bounded label search.
           requestJira(
             `/rest/api/3/search/jql?jql=${encodeURIComponent('labels = "nexus-requirement" ORDER BY updated DESC')}&maxResults=50&fields=summary,status,updated,issuelinks`,
           ),
@@ -78,10 +108,40 @@ function App() {
           projectResponse.json(),
           requirementResponse.json(),
         ]);
+        const rawRequirements = requirementResult.issues ?? [];
+        const linkedIssueKeys = [...new Set(
+          rawRequirements.flatMap((requirement) =>
+            (requirement.fields.issuelinks ?? []).flatMap((link) => [
+              link.inwardIssue?.key,
+              link.outwardIssue?.key,
+            ]).filter((key) => typeof key === 'string' && /^[A-Z][A-Z0-9]+-\d+$/.test(key)),
+          ),
+        )].slice(0, 100);
+
+        let linkedIssues = [];
+        if (linkedIssueKeys.length) {
+          const linkedIssueJql = `key in (${linkedIssueKeys.map((key) => `"${key}"`).join(',')})`;
+          const linkedIssueResponse = await requestJira(
+            `/rest/api/3/search/jql?jql=${encodeURIComponent(linkedIssueJql)}&maxResults=100&fields=summary,status,updated`,
+          );
+          if (!linkedIssueResponse.ok) {
+            throw new Error(`Jira returned ${linkedIssueResponse.status} for linked delivery issues.`);
+          }
+          linkedIssues = (await linkedIssueResponse.json()).issues ?? [];
+        }
+
+        const linkedIssueMap = new Map(linkedIssues.map((issue) => [issue.key, issue]));
+        const enrichedRequirements = rawRequirements.map((requirement) => ({
+          ...requirement,
+          linkedIssues: (requirement.fields.issuelinks ?? []).flatMap((link) => [
+            link.inwardIssue?.key,
+            link.outwardIssue?.key,
+          ]).map((key) => linkedIssueMap.get(key)).filter(Boolean),
+        }));
 
         if (active) {
           setProjectCount(projectResult.total ?? projectResult.values?.length ?? 0);
-          setRequirements(requirementResult.issues ?? []);
+          setRequirements(enrichedRequirements);
         }
       } catch (error) {
         if (active) {
@@ -100,17 +160,23 @@ function App() {
     };
   }, [refreshCount]);
 
-  // Count only issue links; a Jira link is not proof that code satisfies its requirement.
-  const linkedRequirementCount = requirements.filter((requirement) =>
-    (requirement.fields.issuelinks ?? []).some((link) => link.inwardIssue || link.outwardIssue),
+  // The app uses Jira issue state as an inspectable signal, never as a code-quality verdict.
+  const linkedRequirementCount = requirements.filter(
+    (requirement) => getLinkedIssueKeys(requirement).length > 0,
   ).length;
   const gapCount = requirements.length - linkedRequirementCount;
-  const visibleRequirements = requirements.filter((requirement) => {
-    const hasLinkedWork = (requirement.fields.issuelinks ?? []).some(
-      (link) => link.inwardIssue || link.outwardIssue,
-    );
-    return gapsOnly ? !hasLinkedWork : true;
-  });
+  const staleCount = requirements.filter(isRequirementStale).length;
+  const inaccessibleCount = requirements.filter((requirement) =>
+    getLinkedIssueKeys(requirement).length > 0 && getLinkedIssues(requirement).length === 0,
+  ).length;
+  const attentionCount = gapCount + staleCount + inaccessibleCount;
+  const visibleRequirements = requirements.filter((requirement) =>
+    needsAttentionOnly
+      ? getLinkedIssueKeys(requirement).length === 0 ||
+        getLinkedIssues(requirement).length < getLinkedIssueKeys(requirement).length ||
+        isRequirementStale(requirement)
+      : true,
+  );
 
   return (
     <Box padding="space.300">
@@ -139,19 +205,21 @@ function App() {
           <Inline space="space.200">
             <Text>{requirements.length} tracked requirements</Text>
             <Text>{linkedRequirementCount} with linked work</Text>
-            <Text>{gapCount} missing work links</Text>
+            <Text>{gapCount} missing links</Text>
+            <Text>{staleCount} changed since work update</Text>
+            <Text>{inaccessibleCount} links hidden by permissions</Text>
           </Inline>
         </Stack>
 
         <Stack space="space.150">
           <Heading size="medium">Requirement traceability</Heading>
-          <Text>Track Jira issues with the nexus-requirement label.</Text>
+          <Text>Track Jira issues with the nexus-requirement label. Latest 50 shown.</Text>
           <Inline space="space.100">
-            <Button appearance={gapsOnly ? 'default' : 'subtle'} onClick={() => setGapsOnly(false)}>
+            <Button appearance={needsAttentionOnly ? 'subtle' : 'default'} onClick={() => setNeedsAttentionOnly(false)}>
               All ({requirements.length})
             </Button>
-            <Button appearance={gapsOnly ? 'default' : 'subtle'} onClick={() => setGapsOnly(true)}>
-              Missing links ({gapCount})
+            <Button appearance={needsAttentionOnly ? 'default' : 'subtle'} onClick={() => setNeedsAttentionOnly(true)}>
+              Needs attention ({attentionCount})
             </Button>
             <Button appearance="subtle" onClick={() => setRefreshCount((count) => count + 1)}>
               Refresh
@@ -163,20 +231,19 @@ function App() {
             visibleRequirements.length ? visibleRequirements.map((requirement) => (
               <RequirementRow key={requirement.key} requirement={requirement} />
             )) : (
-              <SectionMessage appearance="success" title="No missing work links">
-                <Text>Every tracked requirement currently has at least one linked Jira issue.</Text>
+              <SectionMessage appearance="success" title="No requirements need attention">
+                <Text>Every tracked requirement has linked work updated after the requirement.</Text>
               </SectionMessage>
             )
           ) : (
             <SectionMessage appearance="information" title="No tracked requirements yet">
               <Text>
                 Add the nexus-requirement label to a Jira issue. Link it to delivery work to
-                surface missing traceability.
+                surface missing or stale relationships.
               </Text>
             </SectionMessage>
           )}
         </Stack>
-
       </Stack>
     </Box>
   );
