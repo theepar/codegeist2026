@@ -1,10 +1,10 @@
 # NEXUS Evaluation Terms
 
-Last updated: December 17, 2026
+Last updated December 18, 2026
 
 NEXUS is an experimental Atlassian Forge app built for Codegeist 2026 evaluation.
 
-NEXUS reports Jira issue relationships and timestamp-based review signals. These signals are not proof of code correctness, implementation completeness, or release readiness. Review decisions are user-entered records and do not change Jira workflow status.
+NEXUS tracks Jira issue relationships, user-provided evidence and review decisions. Verification reflects the reviewer's assessment of the recorded evidence. It does not establish code correctness or authorize a release. Review decisions do not automatically change Jira workflow status. Creating issues, adding links, tracking existing work and confirming transitions make real changes in Jira.
 
 Use NEXUS only with Jira projects and issues that you are authorized to access. Reviewers need Jira's Edit Issues permission to save a decision. The app stores review history on the Jira requirement issue and does not remove that history when uninstalled.
 

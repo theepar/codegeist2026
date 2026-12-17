@@ -1,31 +1,33 @@
-# Judge Test Guide
+# Review a requirement in NEXUS
 
-## Prerequisites
+A Jira Cloud site administrator can [install NEXUS](https://developer.atlassian.com/console/install/45fc02eb-9f48-45e9-9847-2920dae717b1?signature=AYABeHG5%2FS9jvgOl2accBCKBx0EAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucByZzfVs0pxRzHMLiaLnUG5QAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDENHCd%2By1OIfliWjfgIBEIA7sX7EZrGOl%2BturzbMxykl2Ku%2Fz8GNo8%2BUXCKoNkzAXAC%2BhjmYEtBaxUa6FchM7cAHUjaPptATk5AAafgAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFg23A8a%2F6KR1zu9nd2SThLAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMLBArhP60KC%2BIcEo9AgEQgDtS0QtHWpp23ZT5jcin03zf72C8O6n2YJt1SHtt%2BzGMiATEqpLqfCTsv1v8ZCfuCmoQraQR0rpCU2XbngAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAXRV4p6gecmj6ngkHjDZz6sAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzvrQZopfGd%2BDuxAAACARCAOxfGFxybrQI2zog4FtxZMGqD9rU%2BKTZxOVZnxj8KzYhxYc6qde8VtNcsij9AG0zv2%2Fsuf1LNI0l%2FubgcAgAAAAAMAAAQAAAAAAAAAAAAAAAAAN6wvyb%2Bf2IjNlHi2C8h%2FaD%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADIJbDXeCaM%2F1nYr5zmH%2Bu%2BwMwde2KLzdu6vLA85DSlhYWKbu6hJ8JfoPTAMCTGNlVFXm27vAFDDVXo1xtL23N%2FHxv8%3D&product=jira). Use a Jira project with issue linking enabled and permission to browse, create, edit, link and transition issues. No external account or API key is needed.
 
-- An Atlassian Cloud site with Jira Software.
-- Permission to browse the project and its issues.
-- A Jira site administrator to install NEXUS from the [public Forge installation link](https://developer.atlassian.com/console/install/45fc02eb-9f48-45e9-9847-2920dae717b1?signature=AYABeHG5%2FS9jvgOl2accBCKBx0EAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucByZzfVs0pxRzHMLiaLnUG5QAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDENHCd%2By1OIfliWjfgIBEIA7sX7EZrGOl%2BturzbMxykl2Ku%2Fz8GNo8%2BUXCKoNkzAXAC%2BhjmYEtBaxUa6FchM7cAHUjaPptATk5AAafgAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFg23A8a%2F6KR1zu9nd2SThLAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMLBArhP60KC%2BIcEo9AgEQgDtS0QtHWpp23ZT5jcin03zf72C8O6n2YJt1SHtt%2BzGMiATEqpLqfCTsv1v8ZCfuCmoQraQR0rpCU2XbngAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAXRV4p6gecmj6ngkHjDZz6sAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzvrQZopfGd%2BDuxAAACARCAOxfGFxybrQI2zog4FtxZMGqD9rU%2BKTZxOVZnxj8KzYhxYc6qde8VtNcsij9AG0zv2%2Fsuf1LNI0l%2FubgcAgAAAAAMAAAQAAAAAAAAAAAAAAAAAN6wvyb%2Bf2IjNlHi2C8h%2FaD%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADIJbDXeCaM%2F1nYr5zmH%2Bu%2BwMwde2KLzdu6vLA85DSlhYWKbu6hJ8JfoPTAMCTGNlVFXm27vAFDDVXo1xtL23N%2FHxv8%3D&product=jira).
+## Try it on a project you control
 
-## Prepare Jira Data
+These steps create two Jira issues. Use a project where you can safely create and transition work.
 
-1. Create or choose a Jira project.
-2. Create one issue for a requirement and add the `nexus-requirement` label.
-3. Create a delivery issue in the same project.
-4. Link the delivery issue to the requirement using any Jira issue link type.
-5. Optionally create another labeled requirement without a linked issue to see the traceability gap.
+1. Open **Apps > NEXUS > New requirement**. Choose a project and a standard issue type such as Story.
+2. Set the summary to **Export a filtered report**. Enter these two criteria on separate lines and select **Create requirement**.
 
-## Try NEXUS
+   ```text
+   The export contains only the selected project.
+   The file includes a date column.
+   ```
 
-1. Open Jira and select **Apps > NEXUS**.
-2. Review the Jira project context and requirement counts.
-3. Open a requirement from the list to inspect its source issue.
-4. Follow linked delivery issues and compare their Jira status.
-5. Select **Needs attention** to focus on missing links and requirements changed after linked work.
-6. Add or remove an issue link in Jira, then select **Refresh**.
-7. Confirm the linked-work and attention counts update.
-8. Select **Review** on a requirement. Choose an outcome, enter a reason, and save it.
-9. Close and reopen the review dialog. Confirm the decision appears in the issue's review history.
+3. Select **Link work > Create a new issue**. Choose a Task, select a link type such as Relates and name the task **Implement report export**. Select **Create and link**.
+4. Open **Record decision**. Verification is unavailable while work or evidence is missing. Select **Cancel**.
+5. In your evaluation project, simulate the completed work by selecting **Change status**, choosing a Done transition and confirming. If Jira requires another field or an intermediate transition, open the task in Jira, complete those steps and refresh NEXUS.
+6. For each criterion select **Add evidence**. Choose the linked task and enter a result of at least ten characters. For this exercise label the results as simulated. An HTTPS report link is optional.
+7. Select **Record decision > Verify requirement**. Enter your reason and select **Save decision**. Open **All requirements > Verified** and reopen the requirement.
+8. Select **Edit criteria**. Change only the second line to **The file includes a UTC timestamp**. Save. Coverage drops to 1 of 2. The previous decision stays visible and verification becomes unavailable.
+9. Use **Replace evidence** after checking the new criterion. Verify again, then use **Update requirement status** to move the requirement to Done.
 
-## Current Scope
+## Existing issues
 
-NEXUS reads Jira issues as the signed-in user. It tracks the latest 50 requirement issues by label, reports missing Jira work links, and flags requirements updated more than one minute after linked work. Review decisions, reasons, timestamps, and reviewer account IDs are stored on each Jira requirement issue, with the latest 20 entries retained. Reviewers need Jira's Edit Issues permission to save decisions. The timestamp comparison is a review signal, not proof that implementation evidence is stale. NEXUS does not inspect code or Bitbucket pull requests, and does not verify release readiness.
+Choose **Track existing issue**, enter a Jira key and select **Track requirement**. NEXUS adds the `nexus-requirement` label. Select **Set criteria** and link the work. If your project has required custom fields, create issues in Jira first and use this path.
+
+## Reading the dashboard
+
+**Needs attention** includes missing criteria, missing work, incomplete work, missing or outdated evidence and follow-up decisions. **Ready for review** means all work is Done and the evidence is current. **Verified** requires a saved verification decision against the current version. A recorded risk or a Jira status alone cannot verify a requirement.
+
+Only the latest 50 matching issues in the current selection contribute to the counts. Use **Refresh** after changes made in Jira.

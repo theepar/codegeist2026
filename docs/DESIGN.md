@@ -79,6 +79,8 @@ The demo must use working app behavior and judge-accessible sample data. Avoid s
 
 ## Current Implementation State
 
-The working Jira flow reads issues labeled `nexus-requirement`, shows linked delivery work, missing links, and a timestamp-based review signal. Reviewers can save a decision and reason to the requirement issue; the latest 20 entries remain visible in the review dialog. These decisions do not change Jira status or hide signals.
+The working Jira flow creates or tracks a requirement, links existing or new work, offers available Jira transitions and records an observed result per criterion. Each result has a linked Jira issue and an optional HTTPS reference. The dashboard reports coverage and human decisions for up to 50 matching requirements. The detail view displays up to 20 decisions including earlier reviews.
 
-Bitbucket evidence, Confluence requirements, release records, JSM incidents, and Rovo/MCP surfaces remain unimplemented. The timestamp comparison is not code verification. Track implementation progress in the ignored local `.memory.md` file.
+Verification requires current evidence for every criterion, visible linked work in the Done category and a matching reviewer decision. A fingerprint compares the requirement's summary and description, criterion wording and the referenced work's identity, status, summary and update timestamp. The reviewer must check changed results again. NEXUS does not enforce transitions made directly in Jira.
+
+The broader journey above describes the product direction. Direct Bitbucket inspection, Confluence import, release records, JSM incidents and Rovo or MCP tools remain future work.

@@ -1,25 +1,25 @@
 # NEXUS Privacy Notice
 
-Last updated: December 17, 2026
+Last updated December 18, 2026
 
-## Data NEXUS reads
+## Jira data
 
-NEXUS reads Jira project and issue data that the signed-in user is allowed to view. This includes issue keys, summaries, statuses, update timestamps, and issue links. NEXUS uses this data to display requirement traceability in Jira.
+NEXUS reads project names, issue types, available transitions, issue keys, labels, summaries, descriptions, status, update times, links and its own issue properties. The Forge bridge uses the signed-in user's Jira access.
 
-## Data NEXUS writes
+A user can create issues, add a tracking label, link issues and choose Jira transitions. Jira records those changes according to the site's configuration.
 
-When a reviewer saves a decision, NEXUS writes a Jira issue property on the selected requirement. The property contains the decision, the review reason entered by the user, the timestamp, the review signal, and the reviewer's Atlassian account ID. NEXUS retains the latest 20 decisions on each issue. Saving a new decision replaces older entries beyond that limit.
+## Review data
 
-The property remains in the customer's Jira site if NEXUS is uninstalled. The site administrator controls access to the issue and its properties. To remove a property, an administrator can delete `com.codegeist.nexus.review-history` from the Jira issue using Jira's issue property REST API.
+NEXUS writes the `com.codegeist.nexus.trace` property on the requirement. It contains acceptance criteria, observed results, optional HTTPS source links, referenced Jira keys, dates, change fingerprints and up to 20 recent review decisions with reasons and coverage counts. Editing criteria can retain prior wording alongside evidence that requires another check. Replacing evidence overwrites the earlier result. Removing a criterion removes its evidence from the active record.
 
-## Storage and sharing
+Earlier versions used `com.codegeist.nexus.review-history`, which can contain reviewer account IDs. NEXUS reads those earlier decisions without displaying the IDs. It leaves the earlier property in place. New review records do not store reviewer account IDs.
 
-NEXUS does not send Jira data to an external service or store it in a NEXUS-operated database. Jira data remains in the customer's Atlassian Cloud site. Atlassian processes data under its own privacy terms.
+Anyone who can read the issue may be able to read its properties through Jira. Users with permission to edit the issue may change them. Do not include personal data, credentials, confidential test output or signed access links. The history is editable and is not an immutable audit log.
 
-## Permissions
+## Storage and deletion
 
-Jira permissions control which issue data a user can read. A reviewer needs Jira's Edit Issues permission on the requirement to save a decision. NEXUS does not use account IDs for authentication or authorization.
+NEXUS uses Jira Cloud and has no separate project database. It does not send the issue contents to another service. An external evidence link opens its destination when a user follows it. NEXUS does not fetch or validate the target content.
 
-## Contact
+Issue properties remain in Jira after uninstallation. An authorized Jira user can remove the properties using the Jira issue property REST API. Removing them deletes the saved review data for that issue. Jira issues, labels, transitions and links are managed separately in Jira.
 
-For questions or support, open an issue in the [NEXUS GitHub repository](https://github.com/theepar/codegeist2026/issues).
+For support, open a [GitHub issue](https://github.com/theepar/codegeist2026/issues) without including private project data.

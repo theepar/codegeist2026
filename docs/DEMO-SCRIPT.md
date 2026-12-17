@@ -1,34 +1,25 @@
-# NEXUS Demo Script
+# NEXUS demo
 
-Target runtime: 2 minutes 30 seconds. Record only after the judge install and live Jira flow have been verified.
+Show the working Jira app in a dedicated project. Use the report export scenario from the [judge guide](JUDGE-GUIDE.md). Keep personal information out of the recording.
 
-## 0:00–0:20 — Problem
+## 0:00 to 0:15 | The change
 
-“Teams track requirements and delivery work in Jira, but a requirement can lose its connection to the work meant to deliver it. NEXUS makes those missing links visible.”
+“The team delivered a filtered export. The ticket says Done. Now the customer needs a UTC timestamp instead of a date. Which part of our review still holds?”
 
-## 0:20–0:45 — Jira context
+## 0:15 to 0:45 | Create the trace
 
-Open **Apps > NEXUS**. Show that the page loads data through the signed-in Jira user and explains the `nexus-requirement` label convention.
+Open NEXUS. Create the requirement with two acceptance criteria. Link a delivery task. Show the Jira source and move the completed example work to Done.
 
-## 0:45–1:25 — Trace a requirement
+## 0:45 to 1:15 | Review the evidence
 
-Open a labeled requirement. Show its linked delivery issue and current Jira status. Open the source issue so the relationship is inspectable.
+Show that the review dialog does not yet offer verification. Enter a result for each criterion, identifying simulated results clearly. Open the decision dialog again, verify with a reason and reopen the requirement from the Verified filter.
 
-## 1:25–1:55 — Surface a gap
+## 1:15 to 1:45 | Change one criterion
 
-Show a second labeled requirement without linked work. Explain that NEXUS reports the missing Jira relationship; it does not claim the code is correct or verified.
+Change the second line to require a UTC timestamp. Show coverage at 1 of 2, the first result still current, the earlier wording on the affected result and the prior decision in history.
 
-## 1:55–2:15 — Record a decision
+## 1:45 to 2:15 | Close the review
 
-Open a requirement review. Choose an outcome, add a reason, and save. Reopen the dialog to show the decision history persisted on the Jira issue.
+Replace the affected evidence after a new check. Verify again and move the requirement to Done. Show the dashboard and the two review decisions.
 
-## 2:15–2:30 — Close
-
-“NEXUS gives software teams a traceable Jira review trail, with source links and recorded human decisions. Next, we are extending it to code changes and release context.”
-
-## Recording Checklist
-
-- Keep the video public on YouTube and under five minutes.
-- Show actual app behavior; do not simulate unimplemented Bitbucket or release features.
-- Hide personal and customer data.
-- Include readable captions or narration and keep the install/test path in the Devpost description.
+“NEXUS keeps each result next to the Jira work behind it. When the requirement changes, the reviewer knows what to check again.”
