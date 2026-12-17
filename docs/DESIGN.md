@@ -4,6 +4,8 @@
 
 NEXUS shows which requirements a change affects, what implementation evidence supports each requirement, and which gaps still block a confident release.
 
+**Elevator pitch:** Trace every requirement to evidence. Ship with confidence.
+
 ## Audience
 
 Software teams that deliver against changing requirements across Atlassian and development tools. Jira users are the primary operators. Teammates who use non-Atlassian tools should still recognize familiar concepts and inspect shared evidence without learning Atlassian-specific jargon.
@@ -50,6 +52,14 @@ Show one realistic change from beginning to end:
 5. Record a reviewer decision and show the updated release-readiness summary and activity record.
 
 The demo must use working app behavior and judge-accessible sample data. Avoid slides that imply unimplemented integrations are already available.
+
+## Codegeist Submission
+
+- Primary category: Apps for Software Teams.
+- Required judge path: installation link plus concise instructions to test the complete workflow.
+- Required video: public YouTube demo under five minutes.
+- Bonus categories are targets only when the shipped app contains the relevant working Forge module: Rovo/Assignable Agents, Atlassian MCP, Teamwork Graph, or Marketplace publication.
+- Optimize the submission across all five equally weighted criteria: technological implementation, design, potential impact, innovation/idea, and presentation.
 
 ## Acceptance Criteria
 

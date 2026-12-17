@@ -1,0 +1,21 @@
+{
+  "name": "nexus-forge",
+  "version": "1.0.0",
+  "description": "Atlassian-first requirement traceability and release assurance.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/theepar/codegeist2026.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/theepar/codegeist2026/issues"
+  },
+  "homepage": "https://github.com/theepar/codegeist2026#readme",
+  "dependencies": {
+    "@forge/bridge": "^7.5.1",
+    "@forge/react": "^12.6.2"
+  }
+}

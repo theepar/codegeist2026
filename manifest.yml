@@ -1,7 +1,15 @@
 modules:
-  function:
-    - key: my-function
-      handler: index.run
+  jira:globalPage:
+    - key: nexus-home
+      resource: main
+      render: native
+      title: NEXUS
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+permissions:
+  scopes:
+    - read:jira-work
 app:
   runtime:
     name: nodejs26.x

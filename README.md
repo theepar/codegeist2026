@@ -4,6 +4,8 @@ Repository for the Atlassian Codegeist 2026 hackathon (`https://codegeist2026.de
 
 NEXUS is an Atlassian-first delivery assurance app. It traces a requirement from its source through Jira work and Bitbucket implementation evidence, then surfaces uncovered requirements before release. Atlassian integrations form the core experience; non-Atlassian tools can contribute evidence through explicit connectors where they improve the same workflow.
 
+**Elevator pitch:** Trace every requirement to evidence. Ship with confidence.
+
 ## Product Promise
 
 > NEXUS shows which requirements a change affects, what implementation evidence supports each requirement, and which gaps still block a confident release.
@@ -29,6 +31,14 @@ NEXUS is an Atlassian-first delivery assurance app. It traces a requirement from
 
 Build one polished, judge-installable Forge workflow before expanding integrations. The demo should show a requirement change, affected work, implementation evidence, a surfaced gap, and a release-readiness decision. See [docs/DESIGN.md](docs/DESIGN.md) for the product plan.
 
+## Submission Plan
+
+- **Category:** Apps for Software Teams.
+- **Demo:** Public YouTube video under five minutes showing the working workflow end to end.
+- **Judge access:** Forge installation link with clear setup and test instructions.
+- **Potential bonus:** Best Agents or Best app with Atlassian MCP only after the corresponding Forge module works in the judge-ready build.
+- **Judging focus:** Working non-trivial implementation, coherent design, specific impact, differentiated idea, and clear presentation.
+
 ## Hackathon Rules & Constraints
 
 - **Theme:** "Build with context. Ship with confidence."
@@ -47,16 +57,16 @@ Build one polished, judge-installable Forge workflow before expanding integratio
 
 - **Platform:** Atlassian Forge (`nodejs26.x`, app ID registered in [manifest.yml](manifest.yml)).
 - **UI:** React via Forge UI Kit (`@forge/react`) or Custom UI (`@forge/bridge`). Follow [AGENTS.md](AGENTS.md) if using UI Kit (only `@forge/react` components, use `DynamicTable` instead of `Table`, never `@forge/ui`).
-- **Data & Storage:**
-  - Read/write Jira, Confluence, JSM, Bitbucket, and Teamwork Graph data directly via `@forge/api` (prefer `.asUser()` with minimal scopes).
-  - Store app state, configs, and caches in Forge storage (`@forge/kvs` or `@forge/sql`).
-  - Avoid external fetch egress (`permissions.external`) unless required so the app keeps "Runs on Atlassian" status and does not depend on external servers during judging.
+- **Current Jira integration:** The global page reads the caller-visible Jira project count through `@forge/bridge` and the `read:jira-work` scope.
+- **Current sample content:** The requirement traceability rows are illustrative and explicitly labeled. They are not loaded from Jira yet.
+- **Future data and storage:** Add each Atlassian integration and Forge storage only when the end-to-end demo needs it. Prefer `.asUser()` for product APIs and keep scopes minimal.
+- Avoid external fetch egress unless required so the app keeps "Runs on Atlassian" status and does not depend on external servers during judging.
 
 ## Project Files
 
 - [AGENTS.md](AGENTS.md) - Forge development rules and UI Kit component constraints
 - [manifest.yml](manifest.yml) - App ID, runtime config, modules, and permission scopes
-- [src/index.js](src/index.js) - Starter Forge function handler
+- [src/frontend/index.jsx](src/frontend/index.jsx) - NEXUS Jira global page
 - [.gitignore](.gitignore) - Ignores `node_modules/`, `.idea/`, `/.forge/`, `.env`, and `.env.*`
 
 ## Local Setup
