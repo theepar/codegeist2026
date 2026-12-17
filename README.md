@@ -6,6 +6,8 @@ NEXUS is an Atlassian-first delivery assurance app. It traces a requirement from
 
 **Elevator pitch:** Trace every requirement to evidence. Ship with confidence.
 
+Devpost thumbnail: [assets/devpost/nexus-cover.png](assets/devpost/nexus-cover.png) (3:2 PNG).
+
 ## Product Promise
 
 > NEXUS shows which requirements a change affects, what implementation evidence supports each requirement, and which gaps still block a confident release.
