@@ -1,5 +1,6 @@
 import React from 'react';
 import { router } from '@forge/bridge';
+import { ArrowUpRight, ArrowsClockwise, ListChecks, PaperPlaneTilt, Plus, Sparkle, SquaresFour } from '@phosphor-icons/react';
 
 // Opens a Jira page or an external HTTPS address in a new browser tab.
 // A plain <a href> does not work inside the Forge iframe, so we use the bridge router.
@@ -90,23 +91,15 @@ export function Bars({ items, onPick }) {
   );
 }
 
-const paths = {
-  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
-  list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
-  spark: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z',
-  help: 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
-  arrow: 'M7 17L17 7M8 7h9v9',
-  plus: 'M12 5v14M5 12h14',
-  refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
-  send: 'M5 12l14-7-5 14-2.5-5.5z',
-  back: 'M15 6l-6 6 6 6',
+// Phosphor duotone icons (MIT, bundled, no CDN). Each name maps to one icon component.
+const icons = {
+  grid: SquaresFour, list: ListChecks, spark: Sparkle, arrow: ArrowUpRight,
+  plus: Plus, refresh: ArrowsClockwise, send: PaperPlaneTilt,
 };
 
-export function Icon({ name, size = 18 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>
-  );
+export function Icon({ name, size = 20, weight = 'duotone' }) {
+  const Glyph = icons[name];
+  return <Glyph className={'icon icon-' + name} size={size} weight={weight} aria-hidden="true" />;
 }
 
 export const Logo = () => (

@@ -111,6 +111,7 @@ export function App() {
   };
 
   const data = state.data;
+  const loading = !state.row && !state.data && !state.error;
   return (
     <div className="shell">
       <nav className="rail" aria-label="NEXUS sections">
@@ -118,11 +119,12 @@ export function App() {
         {views.map(item => (
           <button key={item.id} type="button" title={item.label} aria-label={item.label}
             className={'rail-btn' + (view === item.id && !key ? ' rail-on' : '')} onClick={() => goto(item.id)}>
-            <Icon name={item.icon} />
+            <Icon name={item.icon} /><span className="rail-label">{item.label}</span>
           </button>
         ))}
-        <button type="button" className="rail-btn rail-bottom" title="Refresh from Jira" aria-label="Refresh from Jira" onClick={refresh}>
-          <Icon name="refresh" />
+        <button type="button" className={'rail-btn rail-bottom' + (loading ? ' is-loading' : '')} title="Refresh from Jira"
+          aria-label="Refresh from Jira" onClick={refresh}>
+          <Icon name="refresh" /><span className="rail-label">Refresh</span>
         </button>
       </nav>
 
