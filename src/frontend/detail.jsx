@@ -3,14 +3,14 @@ import {
   Badge, Box, Button, Heading, Inline, Link, Lozenge, ProgressBar,
   SectionMessage, Stack, Text,
 } from '@forge/react';
-import { isDone, legacyReviews, outcomes } from './trace';
+import { isDone, LABEL, legacyReviews, outcomes } from './trace';
 
 export function Status({ row }) {
   const tone = row.verified ? 'success' : row.complete && row.stage === 'Ready for review' ? 'inprogress' : 'warning';
   return <Lozenge appearance={tone}>{row.stage}</Lozenge>;
 }
 
-function Work({ row, open }) {
+function Work({ row, open, select }) {
   return (
     <Stack space="space.150">
       <Inline spread="space-between" alignBlock="center" shouldWrap>
@@ -28,7 +28,9 @@ function Work({ row, open }) {
               <Link href={'/browse/' + w.key} openNewTab>{w.key} · {w.fields.summary}</Link>
               <Inline><Lozenge appearance={isDone(w) ? 'success' : 'default'}>{w.fields.status.name}</Lozenge></Inline>
             </Stack>
-            <Button onClick={() => open({ kind: 'transition', issue: w })}>Change status</Button>
+            {w.fields.labels?.includes(LABEL)
+              ? <Button onClick={() => select(w.key)}>Open requirement</Button>
+              : <Button onClick={() => open({ kind: 'transition', issue: w })}>Change status</Button>}
           </Inline>
         </Box>
       ))}
@@ -118,7 +120,7 @@ function nextStep(row) {
   return 'Review complete. Changes to this requirement or its work may reopen the review.';
 }
 
-export function Detail({ row, open, back, refresh }) {
+export function Detail({ row, open, back, refresh, select }) {
   const { issue, criteria, covered } = row;
   return (
     <Stack space="space.250">
@@ -154,7 +156,7 @@ export function Detail({ row, open, back, refresh }) {
           {row.verified && !isDone(issue) && (
             <Inline><Button appearance="primary" onClick={() => open({ kind: 'transition', issue })}>Update requirement status</Button></Inline>
           )}
-          <Work row={row} open={open} />
+          <Work row={row} open={open} select={select} />
           <Evidence row={row} open={open} />
           <History row={row} open={open} />
         </Stack>

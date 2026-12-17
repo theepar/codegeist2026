@@ -119,9 +119,7 @@ async function applyAction(action, row, form, rememberWork) {
     await jira.save(row, fresh => decide(fresh, form.decision, form.reason.trim()));
   }
   if (kind === 'transition') {
-    const latest = await jira.confirmCurrent(row);
-    if (issue.key === latest.issue.key && !latest.verified) throw new Error('Verify this requirement first.');
-    await jira.transition(issue, form.transition);
+    await jira.transition(row, issue, form.transition);
   }
   return row.issue.key;
 }
@@ -141,6 +139,7 @@ function Dialog({ action, row, projects, project, close, saved }) {
   const [form, update] = useState(() => initialForm(action, row, project));
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState('');
+  const [pendingRemoval, setPendingRemoval] = useState(null);
   const [error, setError] = useState('');
   const creating = kind === 'new' || (kind === 'work' && form.mode === 'new');
   const { types, relations, moves, loading, loadError } = useChoices(kind, form.project, creating, issue, update);
@@ -157,15 +156,25 @@ function Dialog({ action, row, projects, project, close, saved }) {
     setSaving(true);
     setError('');
     try {
+      if (kind === 'criteria' && pendingRemoval !== form.criteria) {
+        const next = parseCriteria(form.criteria, row.trace.criteria);
+        const lost = row.trace.criteria.filter(c => c.proof).length - next.filter(c => c.proof).length;
+        if (lost > 0) {
+          setPendingRemoval(form.criteria);
+          setSaving(false);
+          return;
+        }
+      }
       const key = await applyAction(action, row, form, rememberWork);
-      saved(key, kind);
+      saved(key, kind, form.project);
     } catch (err) {
       setError(err.message || 'Unable to save. Refresh and try again.');
       setSaving(false);
     }
   };
   const disabled = loading || saving || Boolean(loadError) || !canSave(kind, form, creating);
-  const label = kind === 'work' && creating ? 'Create and link' : buttons[kind];
+  const removing = kind === 'criteria' && pendingRemoval === form.criteria;
+  const label = removing ? 'Remove evidence and save' : kind === 'work' && creating ? 'Create and link' : buttons[kind];
 
   return (
     <Modal title={titles[kind]} width="medium" onClose={() => { if (!saving) close(); }}>
@@ -203,6 +212,11 @@ function Dialog({ action, row, projects, project, close, saved }) {
               hint="Enter one result per line, up to 10. Edited criteria need fresh evidence. Removing a line removes its evidence." />
           )}
 
+          {removing && (
+            <SectionMessage appearance="warning" title="This edit removes saved evidence">
+              <Text>Some results no longer match a line. To keep the earlier evidence, edit wording first and add or remove lines in a separate save.</Text>
+            </SectionMessage>
+          )}
           {kind === 'proof' && (
             <Stack space="space.150">
               <Text>{row.criteria[index].text}</Text>

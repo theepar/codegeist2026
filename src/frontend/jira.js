@@ -3,7 +3,7 @@ import { LABEL, LEGACY_KEY, TRACE_KEY, inspect, linkedKeys, newTrace, validKey }
 
 const fields = ['summary', 'status', 'updated', 'issuelinks', 'project', 'description', 'labels'];
 const properties = [TRACE_KEY, LEGACY_KEY];
-const workFields = ['summary', 'status', 'updated'];
+const workFields = ['summary', 'status', 'updated', 'labels'];
 
 async function jira(path, method = 'GET', data) {
   const response = await requestJira('/rest/api/3/' + path, {
@@ -129,8 +129,17 @@ export async function transitions(issue) {
     .map(t => ({ label: t.name + ' (' + t.to.name + ')', value: t.id }));
 }
 
-export async function transition(issue, id) {
+export async function transition(row, issue, id) {
   if (!id) throw new Error('Choose a Jira transition.');
+  const latest = await confirmCurrent(row);
+  if (issue.key === latest.issue.key) {
+    if (!latest.verified) throw new Error('Verify this requirement first.');
+  } else {
+    const target = latest.work.find(item => item.key === issue.key);
+    if (!target || !Array.isArray(target.fields.labels) || target.fields.labels.includes(LABEL)) {
+      throw new Error('Open the linked issue separately to check its requirements before changing status.');
+    }
+  }
   await jira('issue/' + issueKey(issue.key) + '/transitions', 'POST', { transition: { id } });
 }
 

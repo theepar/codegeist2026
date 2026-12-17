@@ -44,8 +44,9 @@ function App() {
   };
   const refresh = () => select(key);
   const back = () => select('');
-  const saved = (next, kind) => {
+  const saved = (next, kind, targetProject) => {
     open(null);
+    if (kind === 'new') setProject(targetProject);
     if (kind === 'track') setProject('');
     select(next, next + ' · ' + notices[kind]);
   };
@@ -64,7 +65,7 @@ function App() {
             </Inline>
           </Stack>
         ) : state.row ? (
-          <Detail row={state.row} open={open} back={back} refresh={refresh} />
+          <Detail row={state.row} open={open} back={back} refresh={refresh} select={select} />
         ) : state.data ? (
           <Dashboard data={state.data} projects={state.choices} project={project}
             changeProject={setProject} open={open} select={select} refresh={refresh} />
