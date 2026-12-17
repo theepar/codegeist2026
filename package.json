@@ -1,7 +1,7 @@
 {
   "name": "nexus-forge",
   "version": "1.0.0",
-  "description": "Atlassian-first requirement traceability and release assurance.",
+  "description": "Track Jira requirements, delivery work, evidence and review decisions on Atlassian Forge.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/theepar/codegeist2026.git"
@@ -9,7 +9,7 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
+  "type": "module",
   "bugs": {
     "url": "https://github.com/theepar/codegeist2026/issues"
   },
