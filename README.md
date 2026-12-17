@@ -71,6 +71,8 @@ Build one polished, judge-installable Forge workflow before expanding integratio
 - [docs/JUDGE-GUIDE.md](docs/JUDGE-GUIDE.md) - Judge setup and test steps
 - [docs/DEVPOST-SUBMISSION.md](docs/DEVPOST-SUBMISSION.md) - English submission draft
 - [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md) - Under-five-minute video plan
+- [docs/PRIVACY.md](docs/PRIVACY.md) - Jira data and reviewer history handling
+- [docs/TERMS.md](docs/TERMS.md) - Evaluation terms and product boundaries
 - [.gitignore](.gitignore) - Ignores `node_modules/`, `.idea/`, `/.forge/`, `.env`, and `.env.*`
 
 ## Local Setup
