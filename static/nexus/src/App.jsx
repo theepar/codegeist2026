@@ -125,14 +125,6 @@ export function App() {
 
       <div className="main">
         <header className="topbar">
-          <div className="pilltabs" role="tablist">
-            {views.map(item => (
-              <button key={item.id} type="button" role="tab" aria-selected={view === item.id && !key}
-                className={'pilltab' + (view === item.id && !key ? ' pilltab-on' : '')} onClick={() => goto(item.id)}>
-                {item.label}
-              </button>
-            ))}
-          </div>
           <div className="row">
             <label className="select-wrap">
               <span className="sr">Jira project</span>
