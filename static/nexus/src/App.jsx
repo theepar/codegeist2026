@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Dropdown } from './Dropdown.jsx';
 import { Copilot } from './Copilot.jsx';
 import { Detail } from './Detail.jsx';
 import { Dialog } from './Dialog.jsx';
@@ -126,13 +127,12 @@ export function App() {
       <div className="main">
         <header className="topbar">
           <div className="row">
-            <label className="select-wrap">
-              <span className="sr">Jira project</span>
-              <select value={project} onChange={event => { setProject(event.target.value); if (key) select(''); }}>
-                <option value="">All projects</option>
-                {(board?.choices ?? []).map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
-              </select>
-            </label>
+            <div className="select-wrap">
+              <span className="sr" id="project-picker-label">Jira project</span>
+              <Dropdown value={project} labelledBy="project-picker-label"
+                options={[{ value: '', label: 'All projects' }, ...(board?.choices ?? [])]}
+                onChange={value => { setProject(value); if (key) select(''); }} />
+            </div>
             <button type="button" className="btn btn-blue" onClick={() => open({ kind: 'new' })}>
               <Icon name="plus" size={16} /> New requirement
             </button>

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as jira from './lib/jira.js';
 import { attachProof, decide, outcomes, parseCriteria } from './lib/trace.js';
+import { Dropdown } from './Dropdown.jsx';
 import { Ext } from './ui.jsx';
 
 const titles = {
@@ -16,13 +17,11 @@ const buttons = {
 
 function Choice({ name, label, value, options, change, disabled }) {
   return (
-    <label className="field" htmlFor={name}>
-      <span className="field-label">{label}</span>
-      <select id={name} name={name} value={value} disabled={disabled} onChange={event => change(event.target.value)}>
-        <option value="" disabled>Select…</option>
-        {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-      </select>
-    </label>
+    <div className="field">
+      <span className="field-label" id={name + '-label'}>{label}</span>
+      <Dropdown value={value} options={options} placeholder="Select…" disabled={disabled}
+        labelledBy={name + '-label'} onChange={change} />
+    </div>
   );
 }
 
