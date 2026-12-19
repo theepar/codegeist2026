@@ -16,3 +16,26 @@ export async function askCopilot(question, history, rows) {
   const result = await invoke('copilot', { question, history, digest: digest(rows) });
   return { reply: result.reply, actions: result.actions ?? [] };
 }
+
+export function auditPayload(row) {
+  return {
+    key: row.issue.key,
+    summary: row.issue.fields.summary,
+    items: row.criteria.flatMap((criterion, index) => {
+      if (!criterion.proof) return [];
+      const work = row.work.find(item => item.key === criterion.proof.work);
+      return [{
+        index,
+        criterion: criterion.text,
+        note: criterion.proof.note,
+        linkHost: criterion.proof.url ? criterion.proof.url.split('/')[2] : null,
+        work: work ? { key: work.key, summary: work.fields.summary, status: work.fields.status.name } : null,
+      }];
+    }),
+  };
+}
+
+export async function auditEvidence(row) {
+  const result = await invoke('audit', auditPayload(row));
+  return result.verdicts ?? [];
+}

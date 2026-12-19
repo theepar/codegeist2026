@@ -199,12 +199,15 @@ a.key-light { background: rgba(255, 255, 255, .2); color: #fff; text-decoration:
 h2 { font-size: 17px; font-weight: 500; letter-spacing: -.01em; }
 h1 { font-weight: 400; }
 .panel { background: var(--tile); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: grid; gap: 14px; }
-.panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.panel-head h2 { white-space: nowrap; }
 .card { background: var(--white); border: 1px solid var(--line); border-radius: 12px; }
 .crit { padding: 14px; display: grid; gap: 8px; }
 .crit-recheck { background: #fffaf0; border-color: #f2d596; }
 .crit-text { font-weight: 600; }
 .proof { background: var(--tile); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; }
+.audit { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; padding: 2px 2px 0; }
+.audit p { flex: 1 1 220px; font-size: 13px; color: var(--ink-soft); }
 .work { padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .timeline { display: grid; border-left: 2px solid var(--line); margin-left: 6px; }
 .tl { position: relative; padding: 0 0 16px 18px; }

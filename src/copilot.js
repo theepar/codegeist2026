@@ -1,6 +1,5 @@
-import { chat } from '@forge/llm';
+import { clip, complete, parseJson } from './llm.js';
 
-const MODEL = 'claude-sonnet-5-5';
 const KEY_PATTERN = /^[A-Z][A-Z0-9_]*-\d+$/;
 
 const SYSTEM_PROMPT = `You are NEXUS Copilot, an assistant for requirement traceability in Jira.
@@ -25,8 +24,6 @@ Rules:
 - Never approve or verify anything. Only a human can verify.
 - If the data cannot answer the question, say so and return an empty actions array.`;
 
-const clip = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
-
 function formatRequirements(digest) {
   return digest.slice(0, 40).map(row => JSON.stringify({
     key: clip(row.key, 40),
@@ -37,17 +34,6 @@ function formatRequirements(digest) {
     work: (row.work ?? []).slice(0, 8).map(w => ({ key: clip(w.key, 40), summary: clip(w.summary, 100), status: clip(w.status, 30) })),
     latestDecision: row.latestDecision ? clip(row.latestDecision, 30) : null,
   })).join('\n');
-}
-
-function parseJson(text) {
-  const start = text.indexOf('{');
-  const end = text.lastIndexOf('}');
-  if (start < 0 || end <= start) return null;
-  try {
-    return JSON.parse(text.slice(start, end + 1));
-  } catch {
-    return null;
-  }
 }
 
 const cleanCriteria = list => (Array.isArray(list) ? list : [])
@@ -82,27 +68,15 @@ export function validate(payload) {
   return { question, digest, history };
 }
 
-export async function ask(payload) {
+export async function ask(payload, run = complete) {
   const { question, digest, history } = validate(payload);
   const keys = new Set(digest.map(row => row.key));
-  let response;
-  try {
-    response = await chat({
-      model: MODEL,
-      max_completion_tokens: 900,
-      messages: [
-        { role: 'system', content: SYSTEM_PROMPT + '\n\n<requirements>\n' +
-          (digest.length ? formatRequirements(digest) : '(no tracked requirements)') + '\n</requirements>' },
-        ...history,
-        { role: 'user', content: question },
-      ],
-    });
-  } catch (error) {
-    console.error('Forge LLM request failed', error?.context?.responseText ?? error?.message);
-    throw new Error('The AI service is unavailable right now. Try again in a moment.');
-  }
-  const content = response.choices?.[0]?.message?.content;
-  const text = typeof content === 'string' ? content : (content ?? []).map(part => part.text ?? '').join('');
+  const text = await run({
+    system: SYSTEM_PROMPT + '\n\n<requirements>\n' +
+      (digest.length ? formatRequirements(digest) : '(no tracked requirements)') + '\n</requirements>',
+    messages: [...history, { role: 'user', content: question }],
+    maxTokens: 900,
+  });
   const parsed = parseJson(text);
   if (!parsed || typeof parsed.reply !== 'string') {
     return { reply: clip(text, 900) || 'I could not produce an answer. Try rephrasing.', actions: [] };

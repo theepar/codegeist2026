@@ -1,9 +1,13 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Avatar, Ext, Pill, Segments, Tracker, toneFor } from './ui.jsx';
+import { auditEvidence } from './lib/ai.js';
 import { ago, person } from './lib/format.js';
 import { isDone, LABEL, legacyReviews, outcomes } from './lib/trace.js';
 
 const when = value => new Date(value).toLocaleString();
+
+const verdictLabel = { supported: 'Supports criterion', weak: 'Weak evidence', unclear: 'Unclear' };
+const verdictTone = { supported: 'ok', weak: 'warn', unclear: 'neutral' };
 
 function nextStep(row) {
   if (!row.criteria.length) return 'Define the acceptance criteria to start tracking results.';
@@ -30,40 +34,79 @@ function Section({ title, count, action, children }) {
 }
 
 function Criteria({ row, open }) {
+  const [audit, setAudit] = useState({ state: 'idle', verdicts: {} });
+  const hasEvidence = row.criteria.some(c => c.proof);
+
+  useEffect(() => {
+    setAudit({ state: 'idle', verdicts: {} });
+  }, [row.revision]);
+
+  const run = async () => {
+    setAudit({ state: 'busy', verdicts: {} });
+    try {
+      const verdicts = await auditEvidence(row);
+      setAudit({ state: 'done', verdicts: Object.fromEntries(verdicts.map(v => [v.index, v])) });
+    } catch (error) {
+      setAudit({ state: 'error', verdicts: {}, message: error.message || 'The audit failed.' });
+    }
+  };
+
   return (
     <Section title="Acceptance criteria" action={
-      <button type="button" className="btn" onClick={() => open({ kind: 'criteria' })}>
-        {row.criteria.length ? 'Edit criteria' : 'Set criteria'}
-      </button>
+      <div className="row">
+        {hasEvidence && (
+          <button type="button" className="btn" onClick={run} disabled={audit.state === 'busy'}>
+            {audit.state === 'busy' ? 'Auditing…' : audit.state === 'done' ? 'Audit again' : 'Audit evidence'}
+          </button>
+        )}
+        <button type="button" className="btn" onClick={() => open({ kind: 'criteria' })}>
+          {row.criteria.length ? 'Edit criteria' : 'Set criteria'}
+        </button>
+      </div>
     }>
       {!row.criteria.length && <p className="muted">Describe what someone must be able to do before this requirement can pass.</p>}
+      {audit.state === 'error' && <p className="note-warn" role="alert">{audit.message}</p>}
+      {audit.state === 'done' && (
+        <p className="muted small">
+          AI audit reads each note and its linked issue, not the evidence link. It is advice only and never changes a status.
+        </p>
+      )}
       <ul className="list">
-        {row.criteria.map(({ text, status, proof }, index) => (
-          <li key={index} className={'card crit crit-' + status.toLowerCase().replace(' ', '-')}>
-            <div className="row row-between">
-              <Pill tone={status === 'Current' ? 'ok' : 'warn'}>{status}</Pill>
-              <button type="button" className="btn btn-small" disabled={!row.work.length}
-                onClick={() => open({ kind: 'proof', index })}>
-                {proof ? 'Replace evidence' : 'Add evidence'}
-              </button>
-            </div>
-            <p className="crit-text">{text}</p>
-            {proof && (
-              <div className="proof">
-                {proof.original && proof.original !== text && <p className="muted">Previous criterion · {proof.original}</p>}
-                <p>{proof.note}</p>
-                <div className="row muted small">
-                  <Ext href={'/browse/' + proof.work}>{proof.work}</Ext>
-                  {proof.url && <Ext href={proof.url}>{proof.url.split('/')[2]} · Open evidence</Ext>}
-                  <span>Recorded {when(proof.at)}</span>
-                </div>
+        {row.criteria.map(({ text, status, proof }, index) => {
+          const verdict = audit.verdicts[index];
+          return (
+            <li key={index} className={'card crit crit-' + status.toLowerCase().replace(' ', '-')}>
+              <div className="row row-between">
+                <Pill tone={status === 'Current' ? 'ok' : 'warn'}>{status}</Pill>
+                <button type="button" className="btn btn-small" disabled={!row.work.length}
+                  onClick={() => open({ kind: 'proof', index })}>
+                  {proof ? 'Replace evidence' : 'Add evidence'}
+                </button>
               </div>
-            )}
-            {status === 'Recheck' && (
-              <p className="note-warn">The requirement, criterion or linked work changed. Check the result again and replace the earlier evidence.</p>
-            )}
-          </li>
-        ))}
+              <p className="crit-text">{text}</p>
+              {proof && (
+                <div className="proof">
+                  {proof.original && proof.original !== text && <p className="muted">Previous criterion · {proof.original}</p>}
+                  <p>{proof.note}</p>
+                  <div className="row muted small">
+                    <Ext href={'/browse/' + proof.work}>{proof.work}</Ext>
+                    {proof.url && <Ext href={proof.url}>{proof.url.split('/')[2]} · Open evidence</Ext>}
+                    <span>Recorded {when(proof.at)}</span>
+                  </div>
+                </div>
+              )}
+              {verdict && (
+                <div className="audit">
+                  <Pill tone={verdictTone[verdict.verdict]}>{verdictLabel[verdict.verdict]}</Pill>
+                  <p>{verdict.reason}</p>
+                </div>
+              )}
+              {status === 'Recheck' && (
+                <p className="note-warn">The requirement, criterion or linked work changed. Check the result again and replace the earlier evidence.</p>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </Section>
   );
