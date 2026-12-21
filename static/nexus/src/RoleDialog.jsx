@@ -149,8 +149,8 @@ export function RoleDialog({ state, accountId, change, close }) {
     try {
       done(await request());
     } catch (failure) {
-      setError(failure.message);
       await loadRoles().then(change).catch(problem => console.warn('Could not refresh the roles.', problem));
+      setError(failure.message);
     }
     setBusy(false);
   };
