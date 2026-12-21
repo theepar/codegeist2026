@@ -1,12 +1,14 @@
-# NEXUS
+# NEXUS — Requirement Trace for Jira
 
 ## Elevator pitch
 
-When a Jira requirement changes, NEXUS shows reviewers which results still hold and which checks to repeat.
+Know what still passes when Jira requirements change. Trace criteria, link tasks, catch stale evidence, and get AI review advice before sign-off.
 
 ## Category
 
 Apps for Software Teams
+
+*(Bonus prizes: none claimed unless a Marketplace listing or review ticket is added.)*
 
 ## Project story
 
@@ -17,26 +19,42 @@ A report export passed review yesterday. Today the requirement changes from “i
 
 ## What NEXUS does
 
-NEXUS gives a software team a way to answer that question in Jira. Create a requirement or track an existing ticket, link the work and record what you observed for each acceptance criterion. A reviewer can follow the source links, request follow-up or verify the result.
+NEXUS gives software teams requirement-to-evidence traceability directly inside Jira. Create a requirement or track an existing Jira issue, link delivery work, write acceptance criteria and record what you observed for each criterion.
 
-In the export example, the project filter still has current evidence. The timestamp needs another check. Coverage drops from two criteria to one. The earlier review stays visible, and the reviewer can see why the requirement needs attention.
+In the export example, the project filter still keeps its current evidence while the timestamp criterion moves to **Recheck**. Coverage drops from 2 of 2 to 1 of 2, the earlier decision stays in **Sign-off history**, and verification is locked until the updated criterion has fresh evidence and linked work is Done.
+
+NEXUS also uses Atlassian Forge's built-in LLM (`@forge/llm`, Claude) as an advisory reviewer:
+
+- **AI review of delivery work**: compares up to 12 linked tasks (in batches of 4) against the requirement and its acceptance criteria, labeling each task **Aligned**, **Needs check** or **Missing coverage** with gaps and one thing to verify.
+- **AI check of evidence**: evaluates each human-written note against the criterion and linked task (**Supports this**, **Weak evidence** or **Unclear**) with a suggested fix. Reviewers can rewrite the note or select **AI is wrong** to add context and recheck.
+- **Assistant chats & status queues**: a requirements-grounded assistant synced across tabs and devices to the user's Jira account, plus customizable status queues to slice requirements by trace step, Jira status and assignee.
+
+The AI never writes evidence, reads repositories, follows external links or approves a requirement. A human always records the final verification decision.
 
 ## How we built it
 
-The app runs on Atlassian Forge. A Jira global page uses UI Kit and the Forge bridge to work with issues the signed-in user can access. We use Jira issue links, workflow transitions and issue properties. Each result stores a fingerprint of the criterion, the requirement content and the linked work when the result was recorded.
+NEXUS runs on Atlassian Forge using a Jira global page with **Forge Custom UI** (React 18, Vite, `@forge/bridge`), a **Forge Resolver** backend (`@forge/resolver`) with three handlers (`assistant`, `checkEvidence`, `reviewTasks`), and the native **Forge LLM** module (`@forge/llm`, `claude-sonnet-5-5`).
+
+- Jira REST APIs run via `@forge/bridge` as the signed-in user with minimal scopes (`read:jira-work`, `read:jira-user`, `write:jira-work`). No external backend, database or API key is required.
+- Jira issue properties store criteria, current evidence, sign-off history (up to 20 recent decisions) and per-user state. Each evidence record stores a fingerprint of the criterion, requirement content and linked task at the time it was written.
+- A prompt-injection guard (`src/llm.js`) normalizes text and flags suspicious instructions or markup across Jira data before the model evaluates it, while schema validation and allowlists constrain every model reply.
 
 ## Challenges and lessons
 
-A Jira update can mean many things. We learned to separate a change signal from a human decision. NEXUS asks for a new check when the source changes. It only offers verification when every criterion has current evidence and the linked work is Done. The reviewer still decides whether the evidence is convincing.
+A Jira update can mean many things, and AI output can be wrong or manipulated by untrusted issue text. We learned to separate automated change signals and AI advice from human sign-off. Fingerprints decide when evidence becomes outdated; the AI only advises with strict JSON validation and injection checks; verification is offered only when every criterion has current evidence and every linked task is Done.
 
 ## What's next
 
-We want to read pull request details directly from Bitbucket. Today reviewers can attach an HTTPS link and inspect it themselves.
+We want to inspect pull request metadata and test results directly from Bitbucket, add optional Jira workflow validators so requirements cannot bypass verification, and keep expanding evaluation coverage for advisory reviews.
 ```
 
 ## Built with
 
-Atlassian Forge, Jira Cloud, Forge UI Kit, Forge Bridge, Jira REST API, JavaScript, React
+Atlassian Forge, Jira Cloud, Forge Custom UI, Forge Bridge, Forge Resolver, Forge LLM (`@forge/llm`, Claude), Jira REST API, React, Vite, JavaScript
+
+## Demo video
+
+- Public YouTube link (< 5 min): _Add before submitting on Devpost._
 
 ## Access
 
@@ -54,8 +72,8 @@ Atlassian Forge, Jira Cloud, Forge UI Kit, Forge Bridge, Jira REST API, JavaScri
 
 ## Technology and track
 
-NEXUS uses a Forge Jira global page, UI Kit and the Forge bridge. Jira Cloud supplies the project, requirements, delivery issues and available transitions. Issue properties keep acceptance evidence and decisions on each requirement. The app reads and writes as the current user.
+NEXUS runs on Atlassian Forge with a Jira global page built in **Forge Custom UI** (React + Vite + `@forge/bridge`), a **Forge Resolver** backend (`@forge/resolver`) and the native **Forge LLM** module (`@forge/llm`, Claude). Jira Cloud supplies projects, requirements, linked delivery issues and workflow transitions. Issue properties keep acceptance criteria, evidence and sign-off history on each requirement, with all Jira requests scoped to the signed-in user.
 
-Software teams often review work that was finished before the final acceptance criteria were agreed. NEXUS lets developers and reviewers see which results still apply and which ones need another check.
+Software teams often review work that finished before the final acceptance criteria settled. NEXUS shows reviewers which results still hold, flags gaps and weak evidence with advisory AI, and identifies the exact checks to repeat.
 
-The current build targets the main category. The public video and production version should match the demonstrated workflow before submission.
+The current build targets the **Apps for Software Teams** category. Ensure the public YouTube demo video (< 5 minutes) and production deployment match the documented workflow before submission.

@@ -22,6 +22,17 @@ These steps create two Jira issues. Use a project where you can safely create an
 8. Select **Edit criteria**. Change only the second line to **The file includes a UTC timestamp**. Save. Coverage drops to 1 of 2. The previous decision stays visible and verification becomes unavailable.
 9. Use **Replace evidence** after checking the new criterion. Verify again, then use **Update requirement status** to move the requirement to Done.
 
+## Test the AI advisory features (no API key needed)
+
+NEXUS uses Atlassian Forge's built-in LLM module (`@forge/llm`, Claude) inside the Forge resolver. Nothing needs to be configured.
+
+1. Open the requirement you created above. NEXUS automatically reviews up to 12 linked tasks (comparing summary, description, status and the 3 latest comments against your criteria) and marks each **Aligned**, **Needs check** or **Missing coverage**. Use **Review again** after editing a task or requirement.
+2. After saving evidence for a criterion, NEXUS checks the note against the criterion and linked task (**Supports this**, **Weak evidence** or **Unclear**). Select **Improve evidence** to rewrite the note, or **AI is wrong** to explain what it missed and trigger a fresh check.
+3. Open the **Assistant** to ask about tracked requirements, evidence gaps or next steps. Select **New chat** to start a separate thread; histories persist to your Jira account across tabs and devices.
+4. Use the slider icon next to **Status queue** to add, edit, reorder or delete custom queues filtering requirements by trace step, Jira status and assignee.
+
+AI output is advisory only: it cannot read code, open links, write evidence or verify a requirement. Only a human reviewer can record a **Verify requirement** decision.
+
 ## Existing issues
 
 Choose **Track existing issue**, enter a Jira key and select **Track requirement**. NEXUS adds the `nexus-requirement` label. Select **Set criteria** and link the work. If your project has required custom fields, create issues in Jira first and use this path.
