@@ -29,14 +29,17 @@ NEXUS also uses Atlassian Forge's built-in LLM (`@forge/llm`, Claude) as an advi
 - **AI check of evidence**: evaluates each human-written note against the criterion and linked task (**Supports this**, **Weak evidence** or **Unclear**) with a suggested fix. Reviewers can rewrite the note or select **AI is wrong** to add context and recheck.
 - **Assistant chats & status queues**: a requirements-grounded assistant synced across tabs and devices to the user's Jira account, plus customizable status queues to slice requirements by trace step, Jira status and assignee.
 
+Each person chooses a role when they first open NEXUS, so the team can see who writes requirements, delivers, tests and reviews. Jira admins can add and delete roles.
+
 The AI never writes evidence, reads repositories, follows external links or approves a requirement. A human always records the final verification decision.
 
 ## How we built it
 
-NEXUS runs on Atlassian Forge using a Jira global page with **Forge Custom UI** (React 18, Vite, `@forge/bridge`), a **Forge Resolver** backend (`@forge/resolver`) with three handlers (`assistant`, `checkEvidence`, `reviewTasks`), and the native **Forge LLM** module (`@forge/llm`, `claude-sonnet-5-5`).
+NEXUS runs on Atlassian Forge using a Jira global page with **Forge Custom UI** (React 18, Vite, `@forge/bridge`), a **Forge Resolver** backend (`@forge/resolver`) for the AI features and roles, and the native **Forge LLM** module (`@forge/llm`, `claude-sonnet-5-5`).
 
-- Jira REST APIs run via `@forge/bridge` as the signed-in user with minimal scopes (`read:jira-work`, `read:jira-user`, `write:jira-work`). No external backend, database or API key is required.
-- Jira issue properties store criteria, current evidence, sign-off history (up to 20 recent decisions) and per-user state. Each evidence record stores a fingerprint of the criterion, requirement content and linked task at the time it was written.
+- Jira REST APIs run via `@forge/bridge` as the signed-in user with minimal scopes (`read:jira-work`, `read:jira-user`, `write:jira-work`, plus `storage:app` for roles). No external backend, database or API key is required.
+- Forge storage (`@forge/kvs`) keeps the shared role list and each person's choice. The resolver checks the Jira admin permission before a role is added or deleted.
+- Jira issue properties store criteria, current evidence and sign-off history (up to 20 recent decisions). Jira user properties store each person's chats and status queues. Each evidence record stores a fingerprint of the criterion, requirement content and linked task at the time it was written.
 - A prompt-injection guard (`src/llm.js`) normalizes text and flags suspicious instructions or markup across Jira data before the model evaluates it, while schema validation and allowlists constrain every model reply.
 
 ## Challenges and lessons
@@ -50,7 +53,7 @@ We want to inspect pull request metadata and test results directly from Bitbucke
 
 ## Built with
 
-Atlassian Forge, Jira Cloud, Forge Custom UI, Forge Bridge, Forge Resolver, Forge LLM (`@forge/llm`, Claude), Jira REST API, React, Vite, JavaScript
+Atlassian Forge, Jira Cloud, Forge Custom UI, Forge Bridge, Forge Resolver, Forge LLM (`@forge/llm`, Claude), Forge storage, Jira REST API, React, Vite, JavaScript
 
 ## Demo video
 
