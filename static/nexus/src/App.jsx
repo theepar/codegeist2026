@@ -1,10 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Assistant } from './Assistant.jsx';
-import { Detail } from './Detail.jsx';
-import { Dialog } from './Dialog.jsx';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Overview } from './Overview.jsx';
-import { Requirements } from './Requirements.jsx';
-import { QueueEditor } from './QueueEditor.jsx';
 import { Sidebar, views } from './Sidebar.jsx';
 import { ProjectPicker, Topbar } from './Topbar.jsx';
 import { Icon } from './ui.jsx';
@@ -29,6 +24,12 @@ function mergeBoard(board, result, project) {
   if (!board) return board;
   return { ...board, rows: board.rows.map(row => (row.issue.key === result.row.issue.key ? result.row : row)) };
 }
+
+const Assistant = lazy(() => import('./Assistant.jsx').then(module => ({ default: module.Assistant })));
+const Detail = lazy(() => import('./Detail.jsx').then(module => ({ default: module.Detail })));
+const Dialog = lazy(() => import('./Dialog.jsx').then(module => ({ default: module.Dialog })));
+const Requirements = lazy(() => import('./Requirements.jsx').then(module => ({ default: module.Requirements })));
+const QueueEditor = lazy(() => import('./QueueEditor.jsx').then(module => ({ default: module.QueueEditor })));
 
 function Loading() {
   return (
@@ -233,6 +234,7 @@ export function App() {
             </div>
           )}
 
+          <Suspense fallback={<Loading />}>
           {view === 'assistant' && !key ? (
             <Assistant state={chatState} store={chatStore} rows={rows} send={send} run={run} select={select} />
           ) : state.error ? (
@@ -289,9 +291,11 @@ export function App() {
           ) : (
             <Loading />
           )}
+          </Suspense>
         </main>
       </div>
 
+      <Suspense fallback={null}>
       {editingQueues && (
         <QueueEditor
           queues={queues}
@@ -317,6 +321,7 @@ export function App() {
           actor={actor}
         />
       )}
+      </Suspense>
     </div>
   );
 }

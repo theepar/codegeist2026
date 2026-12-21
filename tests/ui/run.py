@@ -385,6 +385,7 @@ def flow_view_modes(browser, base):
     page = app.page
     page.wait_for_selector('.hero')
     app.nav('Requirements')
+    page.wait_for_selector('.req-card')
     cards = page.locator('.req-card').count()
     page.click('.view-switch button:has-text("List")')
     page.wait_for_selector('.req-row')
