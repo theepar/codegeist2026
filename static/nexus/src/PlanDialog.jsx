@@ -6,7 +6,8 @@ import { Icon } from './ui.jsx';
 import { plural } from './lib/format.js';
 import { issueTypes, linkTypes } from './lib/jira.js';
 import { breakDown, createDraft, editable, newProgress, problemWith } from './lib/plan.js';
-import { canDictate, useDictation } from './lib/useDictation.js';
+import { canDictate } from './lib/speech.js';
+import { useDictation } from './lib/useDictation.js';
 import { useModal } from './lib/useModal.js';
 
 const MAX_NOTES = 6000;
@@ -33,7 +34,7 @@ function Capture({ notes, setNotes, dictation, busy }) {
             <LanguageSelect dictation={dictation} id="plan-language" />
           </div>
           <p className="plan-heard" role="status">
-            {dictation.listening ? dictation.interim || 'Listening' : 'Select the microphone and describe the work.'}
+            {dictation.listening ? dictation.interim || dictation.notice || 'Listening' : 'Select the microphone and describe the work.'}
           </p>
         </div>
       ) : (
@@ -130,9 +131,9 @@ function Choice({ id, label, value, options, onChange, disabled }) {
   );
 }
 
-export function PlanDialog({ project: current, projects, close, saved }) {
+export function PlanDialog({ first, project: current, projects, close, saved }) {
   const { ref, leave, className } = useModal();
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(first);
   const [drafts, setDrafts] = useState(null);
   const [suspicious, setSuspicious] = useState(false);
   const [project, setProject] = useState(current || projects[0]?.value || '');

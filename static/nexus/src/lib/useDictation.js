@@ -1,87 +1,58 @@
 import { useEffect, useRef, useState } from 'react';
+import { AUTOMATIC, createRecognition, likelyLanguages, savedLanguage, saveLanguage, speechProblem } from './speech.js';
 
-const LANGUAGE_KEY = 'nexus.spoken-language';
+const UNCLEAR = 0.5;
 
-const codes = [
-  'ar-SA', 'bn-BD', 'cmn-Hans-CN', 'cmn-Hant-TW', 'cs-CZ', 'da-DK', 'nl-NL', 'en-AU', 'en-GB', 'en-IN', 'en-US', 'fil-PH', 'fi-FI',
-  'fr-FR', 'de-DE', 'el-GR', 'he-IL', 'hi-IN', 'hu-HU', 'id-ID', 'it-IT', 'ja-JP', 'jv-ID', 'ko-KR', 'ms-MY', 'nb-NO', 'pl-PL',
-  'pt-BR', 'pt-PT', 'ro-RO', 'ru-RU', 'es-ES', 'es-MX', 'su-ID', 'sv-SE', 'ta-IN', 'th-TH', 'tr-TR', 'uk-UA', 'ur-PK', 'vi-VN',
-];
-
-const names = new Intl.DisplayNames(['en'], { type: 'language' });
-
-export const languages = codes.map(value => ({ value, label: names.of(value) })).sort((a, b) => a.label.localeCompare(b.label));
-
-const problems = {
-  'not-allowed': 'The microphone is blocked. Allow it in the browser and try again.',
-  'service-not-allowed': 'This browser does not allow speech recognition here. Type or paste your notes.',
-  'audio-capture': 'No microphone was found.',
-  'language-not-supported': 'This browser cannot recognize that language.',
-  network: 'The speech service of this browser did not answer. Type or paste your notes.',
-};
-const QUIET = new Set(['no-speech', 'aborted']);
-
-const Recognition = () => window.SpeechRecognition ?? window.webkitSpeechRecognition;
-
-export const canDictate = () => Boolean(Recognition());
-
-function savedLanguage() {
-  try {
-    return localStorage.getItem(LANGUAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function saveLanguage(value) {
-  try {
-    localStorage.setItem(LANGUAGE_KEY, value);
-  } catch (error) {
-    console.warn('The spoken language could not be remembered.', error);
-  }
-}
-
-function startingLanguage() {
-  const saved = savedLanguage();
-  if (codes.includes(saved)) return saved;
-  const wanted = navigator.language ?? 'en-US';
-  return codes.find(code => code === wanted) ?? codes.find(code => code.split('-')[0] === wanted.split('-')[0]) ?? 'en-US';
-}
+const transcriptOf = results => results.map(result => result[0].transcript.trim()).filter(Boolean).join(' ');
+const isUnclear = results => results.some(result => result[0].confidence > 0 && result[0].confidence < UNCLEAR);
 
 export function useDictation(add) {
-  const [language, setLanguage] = useState(startingLanguage);
+  const [language, setLanguage] = useState(savedLanguage);
+  const [guesses] = useState(() => likelyLanguages());
+  const [guess, setGuess] = useState(0);
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState('');
+  const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const session = useRef(null);
   const receive = useRef(add);
   receive.current = add;
+  const spoken = language === AUTOMATIC ? guesses[guess] : language;
 
-  const stop = () => {
+  const end = how => {
     const recognition = session.current;
     session.current = null;
-    recognition?.stop();
+    recognition?.[how]();
+  };
+
+  const stop = () => {
+    end('stop');
     setListening(false);
     setInterim('');
   };
 
-  useEffect(() => () => {
-    session.current?.abort();
-    session.current = null;
-  }, []);
+  useEffect(() => () => end('abort'), []);
 
-  const start = () => {
-    const recognition = new (Recognition())();
-    Object.assign(recognition, { lang: language, continuous: true, interimResults: true });
+  const listen = lang => {
+    const recognition = createRecognition(lang);
     recognition.onresult = event => {
+      if (session.current !== recognition) return;
       const results = [...event.results].slice(event.resultIndex);
-      const final = results.filter(result => result.isFinal).map(result => result[0].transcript.trim()).filter(Boolean).join(' ');
-      if (final) receive.current(final);
-      if (session.current === recognition) setInterim(results.filter(result => !result.isFinal).map(result => result[0].transcript).join(' ').trim());
+      const final = results.filter(result => result.isFinal);
+      setInterim(transcriptOf(results.filter(result => !result.isFinal)));
+      if (!final.length) return;
+      if (language === AUTOMATIC && guesses.length > 1 && isUnclear(final)) {
+        tryNext(lang);
+        return;
+      }
+      setNotice('');
+      const text = transcriptOf(final);
+      if (text) receive.current(text);
     };
     recognition.onerror = event => {
-      if (QUIET.has(event.error)) return;
-      setError(problems[event.error] ?? 'Speech recognition stopped. Try again.');
+      const problem = speechProblem(event.error);
+      if (!problem || session.current !== recognition) return;
+      setError(problem);
       stop();
     };
     recognition.onend = () => {
@@ -93,11 +64,28 @@ export function useDictation(add) {
     recognition.start();
   };
 
+  const tryNext = lang => {
+    const next = (guesses.indexOf(lang) + 1) % guesses.length;
+    end('abort');
+    setGuess(next);
+    setInterim('');
+    setNotice('That was not clear. Say it again, now in ' + new Intl.DisplayNames(['en'], { type: 'language' }).of(guesses[next].split('-')[0]) + '.');
+    listen(guesses[next]);
+  };
+
+  const start = () => {
+    setNotice('');
+    listen(spoken);
+  };
+
   const choose = value => {
     saveLanguage(value);
     setLanguage(value);
-    if (listening) stop();
+    setNotice('');
+    if (!listening) return;
+    end('abort');
+    listen(value === AUTOMATIC ? guesses[guess] : value);
   };
 
-  return { language, choose, listening, interim, error, toggle: listening ? stop : start, stop };
+  return { language, spoken, choose, listening, interim, notice, error, start, stop, toggle: listening ? stop : start };
 }

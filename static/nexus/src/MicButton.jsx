@@ -1,10 +1,12 @@
 import React from 'react';
 import { Icon } from './ui.jsx';
-import { canDictate, languages, useDictation } from './lib/useDictation.js';
+import { AUTOMATIC, canDictate, languageName, languages } from './lib/speech.js';
+import { useDictation } from './lib/useDictation.js';
 
 export function LanguageSelect({ dictation, id }) {
   return (
     <select id={id} className="mic-language" aria-label="Spoken language" value={dictation.language} onChange={event => dictation.choose(event.target.value)}>
+      <option value={AUTOMATIC}>Automatic ({languageName(dictation.spoken.split('-')[0])})</option>
       {languages.map(language => <option key={language.value} value={language.value}>{language.label}</option>)}
     </select>
   );
@@ -33,7 +35,7 @@ export function QuestionMic({ add }) {
     <>
       <LanguageSelect dictation={dictation} />
       <MicToggle dictation={dictation} />
-      <span className="sr" role="status">{dictation.error || dictation.interim}</span>
+      <span className="sr" role="status">{dictation.error || dictation.notice || dictation.interim}</span>
     </>
   );
 }

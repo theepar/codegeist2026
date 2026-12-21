@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Overview } from './Overview.jsx';
 import { Sidebar, views } from './Sidebar.jsx';
 import { ProjectPicker, Topbar } from './Topbar.jsx';
@@ -8,6 +8,8 @@ import { plural } from './lib/format.js';
 import { defaultQueues } from './lib/queues.js';
 import { useChats } from './lib/useChats.js';
 import { useRoles } from './lib/useRoles.js';
+import { savedHandsFree, saveHandsFree } from './lib/speech.js';
+import { useWakeWord } from './lib/useWakeWord.js';
 import { setWindowTitle } from './lib/windowTitle.js';
 import { currentUser, dashboard, detail, loadQueues, projects } from './lib/jira.js';
 
@@ -32,6 +34,7 @@ const Detail = lazy(() => import('./Detail.jsx').then(module => ({ default: modu
 const Dialog = lazy(() => import('./Dialog.jsx').then(module => ({ default: module.Dialog })));
 const Requirements = lazy(() => import('./Requirements.jsx').then(module => ({ default: module.Requirements })));
 const PlanDialog = lazy(() => import('./PlanDialog.jsx').then(module => ({ default: module.PlanDialog })));
+const VoiceDialog = lazy(() => import('./VoiceDialog.jsx').then(module => ({ default: module.VoiceDialog })));
 const RoleDialog = lazy(() => import('./RoleDialog.jsx').then(module => ({ default: module.RoleDialog })));
 const QueueEditor = lazy(() => import('./QueueEditor.jsx').then(module => ({ default: module.QueueEditor })));
 
@@ -64,7 +67,9 @@ export function App() {
   const [editingQueues, setEditingQueues] = useState(false);
   const [roles, setRoles, retryRoles] = useRoles();
   const [choosingRole, setChoosingRole] = useState(false);
-  const [chatState, chatStore] = useChats(actor?.accountId, view === 'assistant' && !key);
+  const [handsFree, setHandsFree] = useState(savedHandsFree);
+  const command = useRef(null);
+  const [chatState, chatStore] = useChats(actor?.accountId, view === 'assistant' && !key, suggestion => command.current(suggestion));
 
   const rows = board?.rows ?? [];
 
@@ -184,14 +189,27 @@ export function App() {
     select(target);
   };
 
-  const run = suggestion => {
-    if (suggestion.type === 'open') select(suggestion.key);
-    if (suggestion.type === 'create_requirement') {
-      open({ kind: 'new', prefill: { summary: suggestion.summary, criteria: suggestion.criteria } });
-    }
-    if (suggestion.type === 'suggest_criteria') {
-      openFor(suggestion.key, { kind: 'criteria', prefill: { criteria: suggestion.criteria } });
-    }
+  const changeStatus = target => {
+    const parent = rows.find(item => item.issue.key === target) ?? rows.find(item => item.work.some(work => work.key === target));
+    if (!parent) return;
+    openFor(parent.issue.key, { kind: 'transition', issue: parent.issue.key === target ? parent.issue : parent.work.find(work => work.key === target) });
+  };
+
+  const runners = {
+    open: ({ key: target }) => select(target),
+    go: ({ view: next }) => goto(next, next === 'requirements' ? 'all' : undefined),
+    create_requirement: ({ summary, criteria }) => open({ kind: 'new', prefill: { summary, criteria } }),
+    suggest_criteria: ({ key: target, criteria }) => openFor(target, { kind: 'criteria', prefill: { criteria } }),
+    add_evidence: ({ key: target, criterion, note, task }) => openFor(target, { kind: 'proof', index: criterion - 1, prefill: { note, task } }),
+    record_decision: ({ key: target, decision, reason }) => openFor(target, { kind: 'review', prefill: { decision, reason } }),
+    change_status: ({ key: target }) => changeStatus(target),
+    link_work: ({ key: target, work }) => openFor(target, { kind: 'work', prefill: { key: work } }),
+    track_issue: ({ key: target }) => open({ kind: 'track', prefill: { key: target } }),
+    choose_role: () => setChoosingRole(true),
+  };
+  const run = suggestion => runners[suggestion.type]?.(suggestion);
+  command.current = suggestion => {
+    if (view === 'assistant' && !key && !action) run(suggestion);
   };
 
   const row = key ? state.row ?? board?.rows.find(item => item.issue.key === key) : undefined;
@@ -205,6 +223,12 @@ export function App() {
   const tabTitle = key ? [key, row?.issue.fields.summary].filter(Boolean).join(' ') : title;
   const openRoles = () => (roles?.error ? retryRoles() : setChoosingRole(true));
   const needsRole = Boolean(roles?.roles) && !roles.mine;
+  const canListen = Boolean(board) && !action && !needsRole && !choosingRole && !editingQueues;
+  const awake = useWakeWord(handsFree && canListen, spoken => open({ kind: 'voice', first: spoken }));
+  const changeHandsFree = on => {
+    saveHandsFree(on);
+    setHandsFree(on);
+  };
 
   useEffect(() => { setWindowTitle(tabTitle); }, [tabTitle]);
 
@@ -245,6 +269,7 @@ export function App() {
           leave={() => goto('requirements')}
           refresh={refresh}
           open={open}
+          awake={awake}
         />
 
         <main className={'page' + (stale ? ' page-stale' : '')} aria-busy={loading}>
@@ -343,8 +368,23 @@ export function App() {
           close={() => setChoosingRole(false)}
         />
       )}
-      {action?.kind === 'plan' && <PlanDialog project={project} projects={choices} close={() => open(null)} saved={planned} />}
-      {action && action.kind !== 'plan' && (
+      {action?.kind === 'voice' && (
+        <VoiceDialog
+          first={action.first ?? ''}
+          ask={spoken => {
+            open(null);
+            send(spoken);
+          }}
+          plan={notes => open({ kind: 'plan', notes })}
+          close={() => open(null)}
+          handsFree={handsFree}
+          setHandsFree={changeHandsFree}
+        />
+      )}
+      {action?.kind === 'plan' && (
+        <PlanDialog first={action.notes ?? ''} project={project} projects={choices} close={() => open(null)} saved={planned} />
+      )}
+      {action && !['plan', 'voice'].includes(action.kind) && (
         <Dialog
           key={action.kind + (action.index ?? '') + (action.issue?.key ?? '') + (action.prefill ? 'p' : '')}
           action={action}

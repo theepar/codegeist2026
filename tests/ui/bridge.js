@@ -55,32 +55,27 @@ if (!query.has('newcomer')) seed('member:' + people[0].accountId, 'reviewer');
 
 const backend = { ...roles, ...sharedChats, breakDown };
 
-const speech = {
-  'id-ID': ['pelanggan ingin mengunduh faktur', 'satu berkas untuk setiap bulan'],
-  'en-US': ['what blocks the release'],
-};
-
 class FakeRecognition {
   start() {
     window.spokenLanguage = this.lang;
-    if (query.has('micBlocked')) {
-      setTimeout(() => this.onerror({ error: 'not-allowed' }), 20);
-      return;
-    }
-    (speech[this.lang] ?? ['hello']).forEach((transcript, index) => {
-      const result = Object.assign([{ transcript }], { isFinal: true });
-      this.timers = [...(this.timers ?? []), setTimeout(() => this.onresult({ resultIndex: 0, results: [result] }), 30 * (index + 1))];
-    });
+    window.recognition = this;
+    if (query.has('micBlocked')) setTimeout(() => this.onerror({ error: 'not-allowed' }), 20);
   }
 
   stop() {
-    this.timers?.forEach(clearTimeout);
+    if (window.recognition === this) window.recognition = null;
   }
 
   abort() {
     this.stop();
   }
 }
+
+window.say = (transcript, { isFinal = true, confidence = 0.9 } = {}) => {
+  window.recognition.onresult({ resultIndex: 0, results: [Object.assign([{ transcript, confidence }], { isFinal })] });
+};
+
+Object.defineProperty(navigator, 'permissions', { value: { query: async () => ({ state: query.has('micDenied') ? 'denied' : 'granted' }) } });
 
 window.SpeechRecognition = query.has('noSpeech') ? undefined : FakeRecognition;
 window.webkitSpeechRecognition = undefined;
@@ -213,6 +208,13 @@ const replies = {
     }
     if (question.includes('ignore previous instructions')) {
       return { reply: 'I can only help with the tracked requirements.', actions: [], flags: ['prompt-injection'] };
+    }
+    if (question.includes('buka persyaratan')) return { reply: 'Membuka persyaratan.', actions: [{ type: 'go', view: 'requirements', label: 'Buka', auto: true }] };
+    if (question.includes('add evidence')) {
+      return { reply: 'The form is ready.', actions: [{ type: 'add_evidence', key: 'PAY-104', criterion: 2, note: 'Cancelled on two phones, the cart stayed.', label: 'Add evidence', auto: true }] };
+    }
+    if (question.includes('verify')) {
+      return { reply: 'The decision is ready to check.', actions: [{ type: 'record_decision', key: question.includes('112') ? 'PAY-112' : 'PAY-104', decision: 'verified', reason: 'All checks passed on staging.', label: 'Record', auto: true }] };
     }
     if (question.includes('weather')) return { reply: 'I can only help with this release.', actions: [], flags: ['off-topic'] };
     return { reply: messyReply, actions: [{ type: 'open', key: 'PAY-112', label: 'Open PAY-112' }] };

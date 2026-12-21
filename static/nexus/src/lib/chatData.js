@@ -1,3 +1,5 @@
+import { cleanAction } from './actions.js';
+
 export const CHATS_KEY = 'com.codegeist.nexus.chats';
 export const CHAT_PREFIX = 'com.codegeist.nexus.chat.';
 export const STORAGE_VERSION = 2;
@@ -7,8 +9,6 @@ export const MAX_DEVICES = 20;
 export const MAX_COUNT = 1000000;
 const MAX_BYTES = 30000;
 const MAX_TITLE = 60;
-const MAX_CRITERION = 240;
-const keyPattern = /^[A-Z][A-Z0-9_]*-\d+$/;
 const idPattern = /^(?=.{3,64}$)[a-z0-9]+(?:-[a-z0-9]+)+$/i;
 
 export const FLAGS = ['prompt-injection', 'suspicious-data', 'off-topic'];
@@ -31,29 +31,8 @@ export function titleFrom(question) {
   return line.length <= MAX_TITLE ? line : line.slice(0, MAX_TITLE - 1).replace(/\s+\S*$/, '') + '…';
 }
 
-const texts = (list, max) => (Array.isArray(list) ? list : [])
-  .filter(item => typeof item === 'string' && item.trim())
-  .slice(0, max)
-  .map(item => item.slice(0, MAX_CRITERION));
-
-const validKey = key => typeof key === 'string' && keyPattern.test(key);
-
-function cleanAction(action) {
-  const label = typeof action?.label === 'string' ? action.label.slice(0, 60) : '';
-  if (!label) return [];
-  if (action.type === 'open' && validKey(action.key)) return [{ type: 'open', key: action.key, label }];
-  const criteria = texts(action.criteria, 10);
-  if (action.type === 'suggest_criteria' && validKey(action.key) && criteria.length) {
-    return [{ type: 'suggest_criteria', key: action.key, criteria, label }];
-  }
-  if (action.type === 'create_requirement' && typeof action.summary === 'string') {
-    return [{ type: 'create_requirement', summary: action.summary.slice(0, 240), criteria, label }];
-  }
-  return [];
-}
-
 function cleanMessage(message, id) {
-  const actions = (Array.isArray(message.actions) ? message.actions : []).slice(0, 4).flatMap(cleanAction);
+  const actions = (Array.isArray(message.actions) ? message.actions : []).slice(0, 4).flatMap(action => cleanAction(action) ?? []);
   const flags = message.role === 'assistant' ? cleanFlags(message.flags) : [];
   return {
     id, role: message.role, text: message.text.slice(0, 4000),

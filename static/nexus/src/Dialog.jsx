@@ -82,24 +82,24 @@ function Radios({ name, value, options, change, disabled }) {
 
 function initialForm(action, row, project) {
   const item = row?.criteria[action.index];
-  const chosen = row?.work.find(work => item?.proof?.work === work.key) ?? row?.work[0];
   const prefill = action.prefill ?? {};
+  const chosen = row?.work.find(work => (prefill.task ?? item?.proof?.work) === work.key) ?? row?.work[0];
   const existing = row?.criteria.map(c => c.text) ?? [];
   const merged = [...new Set([...existing, ...(prefill.criteria ?? [])])].slice(0, 10);
   return {
     project: row?.issue.fields.project.key ?? project,
     type: '',
     summary: prefill.summary ?? '',
-    key: '',
+    key: prefill.key ?? '',
     criteria: merged.join('\n'),
     relation: '',
     mode: 'existing',
     transition: '',
     source: chosen?.key ?? '',
-    note: item?.status === 'Current' ? item.proof.note : '',
+    note: prefill.note || (item?.status === 'Current' ? item.proof.note : ''),
     url: item?.proof?.url ?? '',
-    reason: '',
-    decision: '',
+    reason: prefill.reason ?? '',
+    decision: prefill.decision === 'verified' && !row?.complete ? '' : prefill.decision ?? '',
   };
 }
 

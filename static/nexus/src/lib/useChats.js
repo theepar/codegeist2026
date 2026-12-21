@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { askAssistant } from './ai.js';
 import { createChatStore } from './chatStore.js';
 import { chatStorage } from './chatStorage.js';
@@ -13,8 +13,10 @@ function openChannel(accountId) {
   }
 }
 
-export function useChats(accountId, watching) {
-  const [store] = useState(() => createChatStore({ ask: askAssistant }));
+export function useChats(accountId, watching, onCommand) {
+  const respond = useRef(onCommand);
+  respond.current = onCommand;
+  const [store] = useState(() => createChatStore({ ask: askAssistant, onCommand: command => respond.current(command) }));
   const state = useSyncExternalStore(store.subscribe, store.getState);
 
   useEffect(() => {

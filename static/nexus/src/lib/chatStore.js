@@ -17,7 +17,7 @@ const emptyState = {
   message: '',
 };
 
-export function createChatStore({ ask, now = () => new Date().toISOString(), newId = () => crypto.randomUUID(), deviceId }) {
+export function createChatStore({ ask, onCommand = () => {}, now = () => new Date().toISOString(), newId = () => crypto.randomUUID(), deviceId }) {
   let state = emptyState;
   let queue = [];
   const listeners = new Set();
@@ -80,6 +80,8 @@ export function createChatStore({ ask, now = () => new Date().toISOString(), new
     startNext();
     if (message.error) return;
     sync.count(message.flags ?? []);
+    const [command] = message.actions ?? [];
+    if (command?.auto && state.activeId === id) onCommand(command);
     if (knows(id)) await sync.saveTurns(id);
     await sync.flush();
   }

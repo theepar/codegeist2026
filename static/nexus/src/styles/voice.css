@@ -14,6 +14,36 @@
 .mic-language option { background: var(--bg-overlay); color: var(--text); }
 .composer .mic-language { max-width: 128px; }
 
+.mic-awake, .mic-awake:hover:not(:disabled) { background: var(--bg-selected); color: var(--text-selected); }
+
+.voice-dialog { position: fixed; width: min(560px, calc(100vw - 32px)); }
+.voice-close { position: absolute; top: 16px; right: 16px; z-index: 1; }
+.voice-body { display: grid; justify-items: center; gap: 12px; padding: 32px 24px 24px; text-align: center; }
+.voice-body .brand-mark { width: 48px; height: 48px; }
+.voice-body h2 { font-size: 22px; line-height: 28px; font-weight: 700; }
+.voice-trace { width: 100%; max-width: 360px; height: auto; overflow: visible; }
+.voice-trace path { fill: none; stroke: var(--border-strong); stroke-width: 3; stroke-linecap: round; transition: stroke 0.3s var(--ease); }
+.voice-node { fill: var(--border-strong); transition: fill 0.3s var(--ease); }
+.voice-trace-on path { stroke: var(--blue); }
+.voice-trace-on .voice-node { fill: var(--blue); }
+.voice-trace-on .voice-node-main { fill: var(--yellow); }
+.voice-transcript { width: 100%; min-height: 84px; max-height: 180px; padding: 12px 16px; border-radius: 16px; background: var(--bg-neutral); overflow-y: auto; font-size: 17px; line-height: 26px; overflow-wrap: anywhere; }
+.voice-interim { color: var(--text-subtle); }
+.voice-pause { position: relative; padding-top: 8px; color: var(--text-subtle); font-size: 12px; line-height: 16px; opacity: 0; transition: opacity 0.2s var(--ease); }
+.voice-pause-on { opacity: 1; }
+.voice-pause span { position: absolute; top: 0; left: 0; width: 100%; height: 3px; border-radius: var(--radius-full); background: var(--yellow); transform-origin: left; }
+.voice-pause-on span { animation: voice-pause 2.2s linear both; }
+@keyframes voice-pause { from { transform: scaleX(0); } }
+.voice-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.voice-settings { display: grid; gap: 12px; width: 100%; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--border); text-align: left; }
+.voice-language { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; }
+.voice-language .mic-language { max-width: 100%; border-color: var(--border-input); background: var(--bg-input); color: var(--text); font-weight: 400; }
+.voice-switch { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.voice-switch input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--brand); }
+.voice-switch span { display: grid; gap: 2px; }
+.voice-switch strong { font-weight: 600; }
+.voice-switch small { color: var(--text-subtle); font-size: 12px; line-height: 16px; }
+
 .plan-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .plan-voice { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px 16px; padding: 16px; border-radius: 16px; background: var(--bg-neutral); }
 .plan-voice .mic-language { width: 100%; border-color: var(--border-input); background: var(--bg-input); color: var(--text); }

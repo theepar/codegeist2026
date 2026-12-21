@@ -77,8 +77,8 @@ def layout(browser, base, widths):
             total += 1
             page.wait_for_timeout(60)
             problems = page.evaluate('checkLayout()')
-            mark = page.locator('.brand-mark:visible')
-            if mark.count() != 1 or mark.get_attribute('viewBox') != '0 0 100 100' or mark.locator('path').count() != 3:
+            marks = page.locator('.brand-mark:visible').all()
+            if len(marks) != (2 if name == 'voice' else 1) or any(mark.locator('path').count() != 3 for mark in marks):
                 problems.append('NEXUS brand mark missing or malformed')
             if problems:
                 failures.append(f'layout {width}px {name}: {problems}')
@@ -126,7 +126,10 @@ def layout(browser, base, widths):
         check('decision dialog')
         page.keyboard.press('Escape')
         page.wait_for_selector('dialog', state='detached')
-        page.locator('button:visible:has-text("Speak"), button[aria-label="Speak or paste notes"]:visible').first.click()
+        page.locator('.toolbar-speak:visible, button[aria-label="Speak to NEXUS"]:visible').first.click()
+        page.wait_for_selector('.voice-body')
+        check('voice')
+        page.click('button:has-text("Write or paste notes")')
         page.wait_for_selector('#plan-notes')
         check('voice notes')
         page.fill('#plan-notes', 'Customers want to download invoices.')
@@ -210,6 +213,11 @@ def theme_and_access(browser, base):
         page.keyboard.press('Escape')
         page.wait_for_selector('dialog', state='detached')
         page.click('.toolbar-speak')
+        page.wait_for_selector('.voice-trace-on')
+        page.evaluate("say('hello there', { isFinal: false })")
+        check('voice')
+        page.evaluate("say('')")
+        page.click('.voice-actions button:has-text("Turn into requirements"), .voice-actions button:has-text("Write or paste notes")')
         page.click('.plan-mic')
         check('voice notes')
         page.fill('#plan-notes', 'Customers want to download invoices.')
@@ -863,8 +871,11 @@ def flow_voice_to_jira(browser, base):
     page = app.page
     page.wait_for_selector('.hero')
     page.click('.toolbar-speak')
+    page.click('button:has-text("Write or paste notes")')
     page.select_option('#plan-language', 'id-ID')
     page.click('.plan-mic')
+    page.evaluate("say('pelanggan ingin mengunduh faktur')")
+    page.evaluate("say('satu berkas untuk setiap bulan')")
     page.wait_for_function("document.querySelector('#plan-notes').value === 'pelanggan ingin mengunduh faktur satu berkas untuk setiap bulan'")
     expect(page.evaluate('window.spokenLanguage') == 'id-ID', 'the chosen language should reach the browser')
     page.click('button:has-text("Break it down")')
@@ -893,7 +904,9 @@ def flow_voice_limits(browser, base):
     page = app.page
     page.wait_for_selector('.hero')
     page.click('.toolbar-speak')
-    page.wait_for_selector('text=no speech recognition')
+    page.wait_for_selector('.voice-body:has-text("no speech recognition")')
+    page.click('button:has-text("Write or paste notes")')
+    page.wait_for_selector('.plan-part:has-text("no speech recognition")')
     expect(page.locator('.mic').count() == 0, 'no microphone should be offered without support')
     page.fill('#plan-notes', 'there is nothing to do here')
     page.click('button:has-text("Break it down")')
@@ -903,9 +916,8 @@ def flow_voice_limits(browser, base):
     page = app.page
     page.wait_for_selector('.hero')
     page.click('.toolbar-speak')
-    page.click('.plan-mic')
-    page.wait_for_selector('.callout-err:has-text("microphone is blocked")')
-    expect(page.locator('.mic-on').count() == 0, 'listening should stop when the microphone is blocked')
+    page.wait_for_selector('.voice-body [role="alert"]:has-text("microphone is blocked")')
+    expect(page.locator('.voice-trace-on').count() == 0, 'listening should stop when the microphone is blocked')
     app.close()
     app = App(browser, base)
     page = app.page
@@ -913,12 +925,112 @@ def flow_voice_limits(browser, base):
     app.nav('Assistant')
     page.select_option('.composer .mic-language', 'en-US')
     page.click('.composer .mic')
+    page.evaluate("say('what blocks the release')")
     page.wait_for_function("document.querySelector('#assistant-input').value === 'what blocks the release'")
     page.click('.composer .mic')
     page.reload()
     page.wait_for_selector('.hero')
     app.nav('Assistant')
     expect(page.locator('.composer .mic-language').input_value() == 'en-US', 'the language should be remembered')
+    app.close()
+
+
+def flow_hey_nexus(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    page.wait_for_timeout(200)
+    expect(page.evaluate('!window.recognition'), 'nothing should listen before the user turns it on')
+    page.click('.toolbar-speak')
+    page.wait_for_selector('.voice-trace-on')
+    page.click('.voice-switch input')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('dialog', state='detached')
+    page.wait_for_selector('.toolbar-speak:has-text("Hey NEXUS")')
+    page.evaluate("say('we talked about the next release')")
+    page.wait_for_timeout(150)
+    expect(page.locator('dialog').count() == 0, 'ordinary talk should not open NEXUS')
+    page.evaluate("say('hey nexus', { isFinal: false })")
+    page.evaluate("say('hey nexus what blocks', { isFinal: false })")
+    page.wait_for_timeout(700)
+    expect(page.locator('dialog').count() == 0, 'an unfinished sentence should not be cut off')
+    page.evaluate("say('hey nexus what blocks the release')")
+    page.wait_for_selector('.voice-transcript:has-text("what blocks the release")')
+    page.wait_for_selector('.msg-user p:text-is("what blocks the release")')
+    page.wait_for_selector('.toolbar-speak:has-text("Hey NEXUS")')
+    page.evaluate("Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_function('!window.recognition')
+    page.evaluate("Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_function('Boolean(window.recognition)')
+    page.click('.toolbar-speak')
+    page.click('.voice-switch input')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('.toolbar-speak:has-text("Speak")')
+    page.wait_for_timeout(500)
+    expect(page.evaluate('!window.recognition'), 'turning it off should stop listening')
+    expect(not app.errors, app.errors)
+    app.close()
+    app = App(browser, base, micDenied=1)
+    page = app.page
+    page.evaluate("localStorage.setItem('nexus.hands-free', 'on')")
+    page.reload()
+    page.wait_for_selector('.hero')
+    page.wait_for_timeout(300)
+    expect(page.evaluate('!window.recognition'), 'NEXUS should not ask for the microphone by itself')
+    app.close()
+
+
+def speak(page, words):
+    page.click('.toolbar-speak')
+    page.wait_for_selector('.voice-trace-on')
+    page.evaluate('words => say(words)', words)
+
+
+def flow_voice_commands(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    speak(page, 'buka persyaratan')
+    page.wait_for_selector('.req-card')
+    speak(page, 'add evidence for pay one oh four')
+    page.wait_for_selector('dialog[open] #note')
+    expect(page.input_value('#note') == 'Cancelled on two phones, the cart stayed.', 'the spoken result should be filled in')
+    expect('PAY-104' in page.inner_text('.crumbs'), 'the right requirement should be open')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('dialog', state='detached')
+    speak(page, 'verify pay one oh four')
+    page.wait_for_selector('dialog[open] textarea')
+    expect(page.locator('dialog input[value="verified"]').is_checked(), 'the spoken decision should be selected')
+    page.wait_for_timeout(300)
+    expect(page.locator('dialog[open]').count() == 1 and page.locator('.callout-ok').count() == 0, 'a decision should never be saved without a click')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('dialog', state='detached')
+    app.nav('Assistant')
+    page.click('.history .btn-primary')
+    page.fill('#assistant-input', 'verify PAY-112')
+    page.keyboard.press('Enter')
+    page.wait_for_selector('dialog[open] textarea')
+    expect(page.locator('dialog input[value="verified"]:checked').count() == 0, 'an unfinished requirement cannot be prepared as verified')
+    expect(not app.errors, app.errors)
+    app.close()
+
+
+def flow_spoken_language(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.add_init_script("Object.defineProperty(navigator, 'languages', { value: ['id', 'en-US'] })")
+    page.reload()
+    page.wait_for_selector('.hero')
+    page.click('.toolbar-speak')
+    page.wait_for_function("window.spokenLanguage === 'id-ID'")
+    expect('Automatic (Indonesian)' in page.locator('.voice-language option').first.inner_text(), 'the guessed language should be shown')
+    page.evaluate("say('wat bloks de rilis', { confidence: 0.2 })")
+    page.wait_for_function("window.spokenLanguage === 'en-US'")
+    page.wait_for_selector('.voice-body:has-text("Say it again, now in English")')
+    expect('bloks' not in page.inner_text('.voice-transcript'), 'unclear words should not be kept')
+    page.select_option('.voice-language select', 'ja-JP')
+    page.wait_for_function("window.spokenLanguage === 'ja-JP'")
+    expect(not app.errors, app.errors)
     app.close()
 
 
@@ -934,7 +1046,7 @@ def flow_tab_title(browser, base):
     app.close()
 
 
-FLOWS = [flow_voice_to_jira, flow_voice_limits, flow_shared_chat, flow_shared_chat_without_access, flow_message_details, flow_shared_failure, flow_agent, flow_smooth_ai_check, flow_welcome, flow_roles, flow_role_edges, flow_card_actions, flow_tab_title, flow_overview_paging, flow_chat_limit, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
+FLOWS = [flow_hey_nexus, flow_voice_commands, flow_spoken_language, flow_voice_to_jira, flow_voice_limits, flow_shared_chat, flow_shared_chat_without_access, flow_message_details, flow_shared_failure, flow_agent, flow_smooth_ai_check, flow_welcome, flow_roles, flow_role_edges, flow_card_actions, flow_tab_title, flow_overview_paging, flow_chat_limit, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
 
 
 def flows(browser, base):
