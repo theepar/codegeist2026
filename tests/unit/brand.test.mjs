@@ -42,16 +42,14 @@ test('NEXUS mark uses Variant B vector geometry in the app without duplicate SVG
   assert.equal((source.match(/<path d="M/g) ?? []).length, 3);
 });
 
-test('standalone logo SVGs are N-mark only while Devpost thumbnail SVG includes the horizontal lockup', () => {
-  for (const file of ['assets/brand/nexus-logo.svg', 'assets/brand/nexus-logo-dark.svg']) {
-    const source = read(file);
-    assert.match(source, /<title[^>]*>NEXUS Logo/);
-    assert.doesNotMatch(source, /<text/);
-    assert.match(source, /#8eceea/);
-    assert.match(source, /#4598b6/);
-    assert.match(source, /#0c4e5e/);
-    assert.doesNotMatch(source, /(?:href|src)="https?:/);
-  }
+test('the standalone logo SVG is N-mark only while Devpost thumbnail SVG includes the horizontal lockup', () => {
+  const source = read('assets/brand/nexus-logo.svg');
+  assert.match(source, /<title[^>]*>NEXUS Logo/);
+  assert.doesNotMatch(source, /<text/);
+  assert.match(source, /#8eceea/);
+  assert.match(source, /#4598b6/);
+  assert.match(source, /#0c4e5e/);
+  assert.doesNotMatch(source, /(?:href|src)="https?:/);
   const favicon = read('static/nexus/public/favicon.svg');
   assert.doesNotMatch(favicon, /<text/);
   assert.match(favicon, /#8eceea/);
@@ -114,4 +112,5 @@ test('ICO bundles pack multi-resolution frames cleanly', () => {
 test('old NEXUS logo and rejected variants remain removed', () => {
   assert.equal(existsSync(new URL('assets/devpost/nexus-logo-simple.png', root)), false);
   assert.equal(existsSync(new URL('assets/devpost/nexus-thumbnail-stacked.svg', root)), false);
+  assert.equal(existsSync(new URL('assets/brand/nexus-logo-dark.svg', root)), false);
 });
