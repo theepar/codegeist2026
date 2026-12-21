@@ -5,6 +5,7 @@ modules:
       resolver:
         function: resolver
       title: NEXUS
+      icon: resource:main;favicon.svg
       layout: blank
   function:
     - key: resolver

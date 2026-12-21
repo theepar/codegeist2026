@@ -583,7 +583,19 @@ def flow_roles(browser, base):
     app.close()
 
 
-FLOWS = [flow_welcome, flow_roles, flow_overview_paging, flow_chat_limit, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
+def flow_tab_title(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    page.wait_for_function('document.title === "Release overview - NEXUS"')
+    app.nav('Requirements')
+    page.wait_for_function('document.title === "Requirements - NEXUS"')
+    app.open_step('Ready for review')
+    page.wait_for_function('/^PAY-[0-9]+ .+ - NEXUS$/.test(document.title)')
+    app.close()
+
+
+FLOWS = [flow_welcome, flow_roles, flow_tab_title, flow_overview_paging, flow_chat_limit, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
 
 
 def flows(browser, base):

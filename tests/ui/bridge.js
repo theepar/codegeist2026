@@ -17,6 +17,7 @@ window.testCalls = [];
 window.setJiraTheme = applyTheme;
 
 export const view = {
+  changeWindowTitle: async title => { document.title = title; },
   theme: {
     enable: async () => {
       if (query.has('noTheme')) throw new Error('Theme unavailable');

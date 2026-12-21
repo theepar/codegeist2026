@@ -8,6 +8,7 @@ import { plural } from './lib/format.js';
 import { defaultQueues } from './lib/queues.js';
 import { useChats } from './lib/useChats.js';
 import { useRoles } from './lib/useRoles.js';
+import { setWindowTitle } from './lib/windowTitle.js';
 import { currentUser, dashboard, detail, loadQueues, projects } from './lib/jira.js';
 
 const notices = {
@@ -190,8 +191,11 @@ export function App() {
   const stale = Boolean(data) && board?.project !== project;
   const loading = !state.row && !state.data && !state.error;
   const title = key ? 'Requirement detail' : views.find(item => item.id === view).label;
+  const tabTitle = key ? [key, row?.issue.fields.summary].filter(Boolean).join(' ') : title;
   const openRoles = () => (roles?.error ? retryRoles() : setChoosingRole(true));
   const needsRole = Boolean(roles?.roles) && !roles.mine;
+
+  useEffect(() => { setWindowTitle(tabTitle); }, [tabTitle]);
 
   return (
     <div className={'shell' + (collapsed ? ' shell-collapsed' : '') + (collapsed === null ? '' : ' shell-toggled')}>
