@@ -12,9 +12,9 @@ Use a Jira project with issue linking enabled and permission to browse, create, 
 
 ## Try it on a project you control
 
-These steps create two Jira issues. Use a project where you can safely create and transition work.
+Use a test project where you can create and transition two Jira issues. The goal is to verify a report export, change one criterion and see which evidence still counts.
 
-1. Open **Apps > NEXUS**. Choose any role on the welcome screen and select **Continue**. Then select **New requirement**. Choose a project and a standard issue type such as Story.
+1. Open **Apps > NEXUS**. On first use, choose a role and select **Continue**. Select **New requirement**, your project and a standard issue type such as Story.
 2. Set the summary to **Export a filtered report**. Enter these two criteria on separate lines and select **Create requirement**.
 
    ```text
@@ -22,31 +22,40 @@ These steps create two Jira issues. Use a project where you can safely create an
    The file includes a date column.
    ```
 
-3. Select **Link work**, then **Create and link a new Jira issue**. Choose a Task, select a link type such as Relates and name the task **Implement report export**. Select **Create and link**.
-4. Open **Record decision**. Verification is unavailable while work or evidence is missing. Select **Cancel**.
-5. In your evaluation project, simulate the completed work by selecting **Change status**, choosing a Done transition and confirming. If Jira requires another field or an intermediate transition, open the task in Jira, complete those steps and refresh NEXUS.
-6. For each criterion select **Add evidence**. Choose the linked task and enter a result of at least ten characters. For this exercise label the results as simulated. An HTTPS report link is optional.
-7. Select **Record decision > Verify requirement**. Enter your reason and select **Save decision**. Open **Requirements**, select **Verified** and reopen the requirement.
-8. Select **Edit criteria**. Change only the second line to **The file includes a UTC timestamp**. Save. Coverage drops to 1 of 2. The previous decision stays visible and verification becomes unavailable.
-9. Use **Replace evidence** after checking the new criterion. Verify again. Then select **Move to Done in Jira**, choose a transition to Done and select **Update status**.
+3. Select **Link work > Create and link a new Jira issue**. Choose a relationship such as Relates and issue type Task. Name it **Implement report export** and select **Create and link**.
+4. Open **Record decision**. The dialog explains why **Verify requirement** is unavailable. Select **Cancel**.
+5. Under **Delivery work**, select **Change status**, choose a transition to Done and select **Update status**. If your workflow requires extra steps or fields, complete them in Jira and select **Refresh from Jira** in NEXUS.
+6. Under **Criteria and evidence**, select **Add evidence** for each criterion. Choose the linked task, enter the matching simulated result and select **Save evidence**. Leave the optional HTTPS link blank.
+
+   - `Simulated test. Selected Atlas. All 12 exported rows belonged to Atlas.`
+   - `Simulated test. The CSV had a Date column with 2026-12-21 in the first row.`
+
+7. Check that **Current evidence** reads **2 of 2**. Select **Record decision > Verify requirement**. Enter `Both simulated checks passed.` and select **Save decision**. The trace now reads **Verified**.
+8. Select **Edit criteria**. Replace only the second line with `The file includes a UTC timestamp.` and select **Save criteria**. The filter stays **Current**. The timestamp shows **Recheck**. Coverage falls to **1 of 2**. Open **Sign-off history** to see the earlier decision, then return to **Criteria and evidence**.
 
 ## Test the AI advisory features (no API key needed)
 
-NEXUS uses Atlassian Forge's built-in LLM module (`@forge/llm`, Claude) inside the Forge resolver. Nothing needs to be configured.
+Try these checks before replacing the date evidence. NEXUS uses Forge LLM (`@forge/llm`, Claude). The wording and verdicts can vary.
 
-1. Open the requirement you created above. NEXUS automatically reviews up to 12 linked tasks (comparing summary, description, status and the 3 latest comments against your criteria) and marks each **Aligned**, **Needs check** or **Missing coverage**. Use **Review again** after editing a task or requirement.
-2. After saving evidence for a criterion, NEXUS checks the note against the criterion and linked task (**Supports this**, **Weak evidence** or **Unclear**). For **Weak evidence** or **Unclear**, select **Improve evidence** to rewrite the note. For any result, select **AI is wrong**, explain what it missed and select **Recheck with this**.
-3. Open the **Assistant** to ask about tracked requirements, evidence gaps or next steps. Select **New chat** to start a separate thread; histories persist to your Jira account across tabs and devices.
-4. Use the slider icon next to **Status queue** to add, edit, reorder or delete custom queues filtering requirements by trace step, Jira status and assignee.
+1. Under **Delivery work**, inspect the automatic review. NEXUS compares the first 12 linked tasks against the criteria in batches of up to four. It considers each task's summary, description, status and up to three recent comments. Look for **Aligned**, **Needs check** or **Missing coverage**. Select **Review again** to rerun it.
+2. Read **AI check** beside each saved note. A date alone leaves the time zone untested. For **Weak evidence** or **Unclear**, **Improve evidence** opens the editor. Cancel to keep the example unchanged. For any verdict, including **Supports this**, you can select **AI is wrong**, explain what it missed and choose **Recheck with this**. A recheck leaves the saved note intact.
+3. Open **Assistant**. If the history panel is hidden, select **Chats**. Select **New chat** and ask “Which criterion in Export a filtered report needs another check, and why?” Compare the answer with the trace. Start another chat and reopen the first thread from the history panel. Saved chats sync across devices through your Jira account.
 
-AI output is advisory only: it cannot read code, open links, write evidence or verify a requirement. Only a human reviewer can record a **Verify requirement** decision.
+AI advice cannot change coverage or approve a requirement. The model cannot inspect code, open links or save evidence. Only a human reviewer can verify the requirement.
+
+## Find the changed requirement and verify it again
+
+1. Next to **Status queue**, select **Customize queues > Add queue**. Name it **Retest**. Under **Trace step**, select **Recheck evidence**. Leave **Jira status** unselected and **Assignee** set to **Anyone**. Select **Save queues**.
+2. Open **Retest** in the sidebar and select **Export a filtered report**. Open **Record decision** to confirm verification is unavailable, then cancel.
+3. Select **Replace evidence** under **Next step**. Enter `Simulated retest. The first CSV row showed 2026-12-21T09:30:00Z in UTC.` Select **Save evidence**. Coverage returns to **2 of 2** and the trace reads **Ready for review**.
+4. Record a new verification decision with a reason. To close the Jira issue, select **Move to Done in Jira**, choose the transition and select **Update status**. Reopen **Retest** to confirm the requirement has left the queue. Use **Customize queues** to edit, reorder or delete your test queue.
 
 ## Existing issues
 
-Select **Track issue** at the top, enter a Jira key and select **Track issue** in the dialog. NEXUS adds the `nexus-requirement` label. Select **Set criteria** and link the work. If your project has required custom fields, create issues in Jira first and use this path.
+If your project requires custom fields, create the issues in Jira first. Select **Track issue** in the toolbar, enter the requirement key and select **Track issue**. NEXUS adds the `nexus-requirement` label. Select **Set criteria**, then **Link work > Link an existing Jira issue**.
 
 ## Reading the dashboard
 
 **Needs attention** includes missing criteria, missing work, incomplete work, missing or outdated evidence and follow-up decisions. **Ready for review** means all work is Done and the evidence is current. **Verified** requires a saved verification decision against the current version. A recorded risk or a Jira status alone cannot verify a requirement.
 
-Only the latest 50 matching issues in the current selection contribute to the counts. Use **Refresh** after changes made in Jira.
+Counts include up to 50 matching issues, most recently updated first. Use **Refresh from Jira** after changes made in Jira.
