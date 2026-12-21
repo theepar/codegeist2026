@@ -50,6 +50,32 @@ AI advice cannot change coverage or approve a requirement. The model cannot insp
 3. Select **Replace evidence** under **Next step**. Enter `Simulated retest. The first CSV row showed 2026-12-21T09:30:00Z in UTC.` Select **Save evidence**. Coverage returns to **2 of 2** and the trace reads **Ready for review**.
 4. Record a new verification decision with a reason. To close the Jira issue, select **Move to Done in Jira**, choose the transition and select **Update status**. Reopen **Retest** to confirm the requirement has left the queue. Use **Customize queues** to edit, reorder or delete your test queue.
 
+## Ask the Rovo agent and use the MCP tools
+
+Rovo must be turned on for the site.
+
+1. Open a requirement in NEXUS and select **Ask Rovo agent**. Rovo chat opens **NEXUS Release Reviewer** with a question about that requirement. You can also choose the agent in Rovo chat and ask “Which evidence do we need to check again?”
+2. To use the tools in your own agent, open Rovo chat, create an agent, select **Add tools**, find NEXUS under **Connected apps** and add **List requirements** and **Check one requirement**. Ask your agent “What blocks the release?”
+3. A site admin can also connect an MCP client. In Atlassian Administration open **Apps > Sites**, choose the site, open **Connected apps > NEXUS** and turn on the tools. The address is `https://mcp.atlassian.com/forge/45fc02eb-9f48-45e9-9847-2920dae717b1`.
+
+The agent and the tools only read. They use the Jira permissions of the person who asks.
+
+## Speak instead of typing
+
+Voice needs a browser with speech recognition, such as Chrome, Edge or Safari. Allow the microphone when the browser asks.
+
+1. Select **Speak** and say “Open requirements”. NEXUS sends what you said when you pause.
+2. Select **Speak > Write or paste notes**. Use the microphone or type “Customers want to download their invoices. One file per month, and only their own.” Select **Break it down**.
+3. Check the draft requirement, criteria, tasks and open questions. Edit anything, then select **Create 1 requirement**. Nothing is in Jira before this step.
+4. In the **Speak** window, turn on **Open when I say “Hey NEXUS”** if you want hands-free use. It works while the tab is visible.
+
+## Share a chat
+
+1. Ask the assistant a question. The chat is marked **Only you**.
+2. Select **Share**, then **Everyone** or **Only some roles**, and **Share chat**. Your private chat stays as it was.
+3. A second user with access can open it under **Shared chats** and ask a question. Each message shows the name and time.
+4. Select **Access** to change who can open it, or **Stop sharing** to delete the shared copy.
+
 ## Existing issues
 
 If your project requires custom fields, create the issues in Jira first. Select **Track issue** in the toolbar, enter the requirement key and select **Track issue**. NEXUS adds the `nexus-requirement` label. Select **Set criteria**, then **Link work > Link an existing Jira issue**.

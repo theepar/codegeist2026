@@ -8,7 +8,14 @@ When Jira requirements change, NEXUS flags stale evidence and shows teams exactl
 
 Apps for Software Teams
 
-This draft claims no bonus prizes. NEXUS uses Forge LLM and Jira REST APIs. It has no Rovo agent, Atlassian MCP server or Teamwork Graph integration. For the Marketplace bonus, include a published listing or a Marketplace review ticket as described in the [Codegeist rules](https://codegeist2026.devpost.com/rules).
+## Bonus prizes
+
+A project can enter several bonus prizes and win one. Select these two:
+
+- **Best Agents.** NEXUS includes the `rovo:agent` module **NEXUS Release Reviewer**. It also includes the reusable `rovo:skill` `release-readiness` and two read-only actions, `list-requirements` and `check-requirement`, that other agents can use as tools. The agent uses the same rules as the app to say what is ready for sign-off, what blocks the rest and which evidence is out of date.
+- **Best app with Atlassian MCP.** The `rovo:mcp` module exposes both actions through the Atlassian MCP server. The open source [skill file](../skills/release-readiness/SKILL.md) teaches another agent how to use them.
+
+NEXUS has no Teamwork Graph integration and no Marketplace listing, so do not select those.
 
 ## Project story
 
@@ -29,16 +36,23 @@ Three tools help the team investigate gaps before sign-off.
 - **AI check** compares a tester's note with the criterion and linked task. For **Weak evidence** or **Unclear**, the tester can select **Improve evidence** to revise the note. Even a **Supports this** result can be challenged with **AI is wrong**.
 - **Assistant** answers questions about tracked requirements. For example, “Which checks do I need to repeat before I sign off on the report export?” Use **New chat** to keep separate reviews in separate threads.
 
+People can also speak. NEXUS turns a spoken command into an open page or a filled-in form, and turns spoken notes into draft requirements with criteria, tasks and open questions. Nothing is saved until a person confirms it.
+
+A chat is private until its owner shares it with everyone or with chosen roles. Each message shows who wrote it and when. The server hides an answer from anyone who cannot open the Jira projects behind it.
+
+In Rovo chat, the **NEXUS Release Reviewer** agent answers the same questions. Its skill and read-only tools work in other agents too.
+
 Each person chooses a role on first use. Jira admins can add and delete roles. Reviewers can customize **Status queue** filters by trace step, Jira status and assignee. A queue for **Recheck evidence** brings the export back to the reviewer's attention as soon as the criterion changes.
 
-The AI never writes evidence, reads repositories, follows external links or approves a requirement. A human always records the final verification decision.
+The AI can fill in a form with what a person said. It never saves evidence, reads repositories, follows external links or approves a requirement. A human always records the final verification decision.
 
 ## How we built it
 
-NEXUS runs as a Jira global page built with **Forge Custom UI** (React 18, Vite and `@forge/bridge`). **Forge Resolver** (`@forge/resolver`) exposes `assistant`, `checkEvidence` and `reviewTasks`. All three use **Forge LLM** (`@forge/llm`, `claude-sonnet-5-5`). The app also uses resolvers to manage roles.
+NEXUS runs as a Jira global page built with **Forge Custom UI** (React 18, Vite and `@forge/bridge`). **Forge Resolver** (`@forge/resolver`) exposes the assistant, the evidence and task checks, the breakdown of notes, roles and shared chats. The AI features use **Forge LLM** (`@forge/llm`, `claude-sonnet-5-5`). The **Rovo agent**, its skill and the **MCP** tools read the same live Jira records as the chat.
 
 - The UI calls Jira REST APIs as the signed-in user with `read:jira-work`, `read:jira-user` and `write:jira-work`. No external backend, database or API key is required.
-- Forge storage (`@forge/kvs`, `storage:app`) keeps the shared role list and each person's choice. The resolver uses `@forge/api` as the signed-in user to check Jira admin permission before adding or deleting a role.
+- Every answer starts from a fresh read of Jira as the person who asks. NEXUS adds the full record of the issues a question is about: description, evidence notes, tasks and recent comments. Restricted comments are left out.
+- Forge storage (`@forge/kvs`, `storage:app`) keeps the shared role list, each person's choice and shared chats. The server checks access and Jira permissions on every read of a shared chat. The resolver uses `@forge/api` as the signed-in user to check Jira admin permission before adding or deleting a role.
 - Jira issue properties store criteria, current evidence and sign-off history (up to 20 recent decisions). Jira user properties store each person's chats and status queues. Each evidence record stores a fingerprint of the criterion, requirement content and linked task at the time it was written.
 - The prompt injection guard in `src/llm.js` normalizes text to detect suspicious instructions. Assistant rejects flagged questions before calling the model and restricts suggested actions when Jira data looks suspicious. Task and evidence checks flag suspicious text and validate verdicts against allowed labels.
 
@@ -53,7 +67,7 @@ We want to inspect pull request metadata and test results directly from Bitbucke
 
 ## Built with
 
-Atlassian Forge, Jira Cloud, Forge Custom UI, Forge Bridge, Forge Resolver, Forge LLM (`@forge/llm`, Claude), Forge storage, Jira REST API, React, Vite, JavaScript
+Atlassian Forge, Jira Cloud, Forge Custom UI, Forge Bridge, Forge Resolver, Forge LLM (`@forge/llm`, Claude), Rovo agent, Rovo skill, Rovo MCP, Forge storage, Web Speech API, Jira REST API, React, Vite, JavaScript
 
 ## Demo video
 

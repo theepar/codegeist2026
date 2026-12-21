@@ -31,15 +31,18 @@ Suppose a verified CSV export must now include a UTC timestamp instead of a date
 | Team roles | Choose a role and see who is responsible for requirements, delivery, testing, or review. Jira admins can manage roles. Roles describe responsibilities and leave Jira permissions unchanged. |
 | AI task review | Compare up to 12 linked tasks in batches of 4 using task summaries, descriptions, statuses, and up to three recent comments. Results show **Aligned**, **Needs check**, or **Missing coverage**. Select **Review again** to rerun the review. |
 | AI evidence check | Check a saved note against its criterion and linked task. Use **Improve evidence** after **Weak evidence** or **Unclear**, or select **AI is wrong**, add context, and choose **Recheck with this** for any verdict. |
-| Assistant | Ask about tracked requirements and what needs attention. Use **New chat** to start a separate thread. Saved chats and queues are available through your Jira account across devices. |
+| Assistant | Ask about tracked requirements, or tell it what to do. It opens pages and fills in forms for evidence, decisions, links and status changes. You check and save. Answers use live Jira records, including descriptions, evidence notes and recent comments. |
+| Shared chats | Chats are private by default. **Share** copies one for everyone or for chosen roles. Each message shows who wrote it and when. Answers stay hidden from people who cannot open the Jira projects behind them. |
+| Voice | Select **Speak** and ask, give a command, or turn spoken notes into draft requirements, criteria and tasks. Over 40 languages, depending on the browser. **Hey NEXUS** is optional and off by default. |
+| Rovo agent and MCP | **NEXUS Release Reviewer** answers in Rovo chat. The `release-readiness` skill and two read-only tools work with other Rovo agents and with MCP clients that an admin allows. |
 
-A person records every verification decision. AI reviews the Jira text and evidence notes supplied by the app. It cannot open evidence links, inspect repositories, run tests, or approve requirements.
+A person records every verification decision. AI reviews the Jira text and evidence notes supplied by the app. It cannot open evidence links, inspect repositories, run tests, save evidence or approve requirements.
 
 ## Architecture and limits
 
 - **Jira Cloud and Forge Custom UI** serve the global page. React 18 and Vite build the frontend in [`static/nexus`](static/nexus). It calls Jira REST APIs through `@forge/bridge` as the signed-in user.
-- **Forge Resolver and Forge LLM** handle the role and AI features. The [resolver](src/index.js) exposes `assistant`, `checkEvidence`, and `reviewTasks`, which use the native Forge LLM module with Claude.
-- **Jira issue properties** store criteria, current evidence, and up to 20 recent decisions. Jira user properties store personal chats and queues. Forge Key-Value Store holds the shared role list and each user's selected role.
+- **Forge Resolver and Forge LLM** handle the role and AI features. The [resolver](src/index.js) exposes `assistant`, `checkEvidence`, `reviewTasks`, `breakDown` and the shared chat functions. They use the native Forge LLM module with Claude, up to 60 requests per person per hour. The chats and the Rovo agent read Jira through the same [release reader](src/release.js) as the signed-in user.
+- **Jira issue properties** store criteria, current evidence, and up to 20 recent decisions. Jira user properties store personal chats and queues. Forge Key-Value Store holds the shared role list, each user's selected role and shared chats.
 - The dashboard loads up to 50 recently updated issues labeled `nexus-requirement` in the selected Jira scope. An inaccessible linked issue blocks verification. Keep unrelated links out of the review set.
 - Editing the requirement summary or description can make all its evidence stale. Updating a linked task affects evidence tied to that task. Changes to the link set require a fresh review. NEXUS checks for changes before saving, but simultaneous Jira property writes can still conflict.
 

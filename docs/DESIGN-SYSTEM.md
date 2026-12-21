@@ -106,6 +106,10 @@ At a **container** width of 1080 px or less, hide minor journey stops. At 920 px
 | --- | --- |
 | [Sidebar](../static/nexus/src/Sidebar.jsx) | Brand, collapse toggle, project picker, Workspace destinations, Status queue counts, contextual Assistant prompt and the signed-in user with their role. Keep all destinations keyboard accessible when collapsed |
 | [Role dialog](../static/nexus/src/RoleDialog.jsx) | Welcome screen with the logo until a role is chosen: no close button, Escape has no effect. Later it opens from the sidebar name or the phone role button, lists the people in each role and gives Jira admins Add role and an inline delete confirmation |
+| [Swap](../static/nexus/src/Swap.jsx) | Changes AI results in place. The old content fades out in 140 ms, the new one fades in, and the height follows in 360 ms. Use it wherever a panel changes between waiting, result and form |
+| [Voice screen](../static/nexus/src/VoiceDialog.jsx) | Logo, status, a line of trace nodes that follows the microphone volume, live transcript and a bar that shows when speech is sent. Always show when NEXUS is listening. Keep “Hey NEXUS” off by default |
+| [Plan dialog](../static/nexus/src/PlanDialog.jsx) | Notes from voice or text become editable drafts. Likely duplicates start unselected. Create in Jira only after confirmation and continue safely after an error |
+| [Shared chat](../static/nexus/src/SharedChat.jsx) | Own questions right, others left, each with name and time. Gold chip for the audience. Private chats show **Only you** |
 | [Topbar](../static/nexus/src/Topbar.jsx) | Title and scope left. Search up to 320 px, Refresh, Track issue and New requirement right. Detail swaps scope for breadcrumb and previous/next controls |
 | [Buttons and fields](../static/nexus/src/styles/controls.css) | Pill buttons with 8 × 16 px padding, 36 px minimum height and 40 px toolbar height. Use primary for creation, ink on sky, subtle for secondary actions. Preserve visible labels and disabled states |
 | [Dropdown](../static/nexus/src/Dropdown.jsx) | A combobox controls a listbox. Show selection, keyboard highlight and a check. Support arrows, Home, End, Enter, Space, Escape and outside click. Keep the active option visible |
@@ -183,7 +187,7 @@ Follow [trace.js](../static/nexus/src/lib/trace.js) and [jira.js](../static/nexu
 | Personal queues | Jira user property `com.codegeist.nexus.queues`. Validate names, stages, statuses, colors and ownership before use |
 | Chat | User property `com.codegeist.nexus.chats` stores index and counters. `com.codegeist.nexus.chat.<id>` stores each thread. Keep at most 100 chats and trim messages to the storage budget |
 | AI checks | Local evidence and task review caches use account and issue identifiers. Validate signatures and verdicts before reuse. Keep caches separate from Jira decisions |
-| Runtime | Forge bridge for Jira, [resolvers](../src/index.js) for `assistant`, `checkEvidence` and `reviewTasks`, and for roles: `getRoles`, `chooseRole`, `listMembers`, `createRole` and `deleteRole`. Keep shared roles in Forge storage. Use the configured Forge model. Keep model credentials out of the browser |
+| Runtime | Forge bridge for Jira, [resolvers](../src/index.js) for `assistant`, `checkEvidence` and `reviewTasks`, `breakDown`, roles and shared chats. Keep shared data in Forge storage and check access on the server for every request. Use the configured Forge model. Keep model credentials out of the browser |
 
 Treat issue text, comments, saved properties and model output as untrusted data. Render text through React. Validate suggested keys and actions. A stale revision requires a refresh before saving. Preserve unreadable data and show a recovery message. Concurrent Jira property writes are not atomic.
 

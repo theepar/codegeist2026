@@ -22,9 +22,22 @@ NEXUS uses Forge LLMs, Atlassian's hosted AI service for Forge apps. AI results 
 
 - **Delivery task review** runs automatically when a user opens a requirement with linked tasks. It sends the requirement's summary, description and acceptance criteria, and each task's summary, description, status and three latest comments. Comment authors are not sent as separate data, but names written inside the text are.
 - **Evidence check** runs automatically when a user opens a requirement with recorded evidence, and again when that evidence, the criterion or the linked task changes. It sends the requirement's key and summary, each criterion and evidence note, the date, the host name of any evidence link, and the linked task's summary, description, status and three latest comments. When a user disagrees with a result, their comment is sent with the next check. The AI does not write evidence.
-- **Assistant** runs when a user sends a question. It sends the question, recent chat messages and a summary of tracked requirements.
+- **Assistant** runs when a user sends a question. NEXUS reads the tracked requirements from Jira as that user. It sends the question, up to six recent chat messages and a summary of up to 40 requirements. For up to three requirements that the question is about, it also sends the description, acceptance criteria, evidence notes, the latest decision with the reviewer's name and reason, and up to six linked tasks with their descriptions and three latest comments. Comments that are restricted to a role or group, and internal service desk comments, are left out.
+- **Notes to requirements** runs when a user selects **Break it down**. It sends the notes and the keys and summaries of existing requirements in the chosen project. Nothing is created in Jira until the user confirms.
 
-The latest delivery task review and evidence check, including a user's comment on a result, are kept in that user's browser storage, so they are not requested again until something changes. The browser also stores a random device ID, counts of blocked or delayed assistant questions, and the choice between the Cards and List views. Clearing browser site data removes all of it.
+To limit cost, NEXUS counts AI requests. It stores the user's Jira account ID and the hour of each request in Forge storage for about two hours.
+
+## Rovo agent and MCP tools
+
+NEXUS adds a Rovo agent and two read-only tools. They read tracked requirements, evidence, tasks, comments and decisions with the Jira permissions of the person who asks, and return them to Atlassian Rovo. They cannot change anything. A site admin can choose to open the same tools to other AI clients through the Atlassian MCP server. That is off by default. What such a client does with the data depends on that client.
+
+## Voice
+
+Voice input is optional. The browser turns speech into text and may send the audio to its maker, for example Google for Chrome. NEXUS never receives, stores or sends audio. It only uses the text, which is treated like typed text. The movement on the listening screen uses the microphone volume inside the browser.
+
+“Hey NEXUS” is off until a user turns it on. While it is on and the NEXUS tab is visible, the browser listens all the time so that it can recognize the phrase. NEXUS discards anything else it hears. It stops when the tab is hidden, when it is turned off, and it never asks for the microphone by itself.
+
+The latest delivery task review and evidence check, including a user's comment on a result, are kept in that user's browser storage, so they are not requested again until something changes. The browser also stores a random device ID, counts of blocked or delayed assistant questions, the choice between the Cards and List views, the spoken language and whether “Hey NEXUS” is on. Clearing browser site data removes all of it.
 
 ## Personal settings and chats
 
@@ -35,13 +48,23 @@ NEXUS stores personal data on the signed-in user's own Jira account, as Jira use
 
 Deleting a chat in the assistant deletes its messages and title. The chat list property keeps the ID and deletion date of up to 200 deleted chats, so that other devices remove them too. It also keeps counts of blocked or delayed questions for each browser, under that browser's random device ID. Failed answers are not saved.
 
+## Shared chats
+
+Assistant chats are private unless their owner shares one. Sharing makes a copy in Forge storage. It contains the title, the messages, the times, and the Jira account ID of the owner and of everyone who asks a question. People with access see those names.
+
+The owner chooses **Everyone** who can open NEXUS on the site, or only some roles. For roles, NEXUS saves the account IDs of the people who have those roles at that moment. Someone who switches to a role later does not get access until the owner saves the access again. The server checks access on every request.
+
+NEXUS hides an answer from a reader who cannot browse the Jira projects behind it, or cannot open an issue that the answer names. It cannot detect every case where a site restricts single issues with security levels. Do not share chats about such issues.
+
+**Stop sharing** deletes the shared copy with all its messages. The owner's private chat stays.
+
 ## Roles
 
 NEXUS keeps the list of roles, and the Jira account ID and chosen role of each user, in Forge storage hosted by Atlassian. It does not store names there. Anyone who can open NEXUS on the site can see who has which role. Choosing another role replaces the earlier choice. NEXUS checks the Jira admin permission before it adds or deletes a role.
 
 ## Storage and deletion
 
-Apart from roles and the browser storage described above, NEXUS keeps its data in Jira Cloud and has no separate project database. Apart from the AI features described above, it does not send issue contents to another service. An external evidence link opens its destination when a user follows it. NEXUS does not fetch or validate the target content.
+Apart from roles, shared chats, AI request counts and the browser storage described above, NEXUS keeps its data in Jira Cloud and has no separate project database. Apart from the AI features described above, it does not send issue contents to another service. An external evidence link opens its destination when a user follows it. NEXUS does not fetch or validate the target content.
 
 Issue properties remain in Jira after uninstallation. An authorized Jira user can remove the properties using the Jira issue property REST API. Removing them deletes the saved review data for that issue. Jira issues, labels, transitions and links are managed separately in Jira.
 
