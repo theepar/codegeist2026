@@ -199,7 +199,7 @@ Treat issue text, comments, saved properties and model output as untrusted data.
 | Jira reads | Share identical requests in flight. Search linked keys in batches of 50, up to three batches at once per load. Limit task context reads to six concurrently |
 | AI | Reuse matching checks. Review up to 12 tasks in groups of four, with up to three recent comments per task. The Assistant uses up to 40 requirements and six prior messages. Run two answers at once and queue additional ones |
 | Chat sync | Connect history once the profile loads. Poll every 20 seconds only while visible in Assistant. Refresh on focus and when the page becomes visible. Use account-specific cross-tab notifications |
-| Motion | Use `--ease` at `cubic-bezier(0.22, 1, 0.36, 1)`. Skip superseded view transitions. Limit hover updates to one per animation frame. Honor reduced motion. Never depend on animation for correctness |
+| Motion | Use `--ease` at `cubic-bezier(0.22, 1, 0.36, 1)`. Skip superseded view transitions. Honor reduced motion. Never depend on animation for correctness |
 
 ## Build from zero
 
