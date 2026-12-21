@@ -63,17 +63,24 @@ def layout(browser, base, widths):
         app = App(browser, base, width, mode='dark' if width % 3 else 'light')
         page = app.page
         page.wait_for_selector('.hero')
+        mark = page.locator('.brand-mark:visible')
+        if mark.count() != 1 or mark.get_attribute('viewBox') != '0 0 100 100' or mark.locator('path').count() != 3:
+            failures.append(f'layout {width}px: visible NEXUS mark missing or malformed')
 
         def check(name):
             nonlocal total
             total += 1
             page.wait_for_timeout(60)
             problems = page.evaluate('checkLayout()')
+            mark = page.locator('.brand-mark:visible')
+            if mark.count() != 1 or mark.get_attribute('viewBox') != '0 0 100 100' or mark.locator('path').count() != 3:
+                problems.append('NEXUS brand mark missing or malformed')
             if problems:
                 failures.append(f'layout {width}px {name}: {problems}')
 
         check('overview')
         app.nav('Requirements')
+        page.wait_for_selector('.board-head')
         check('requirements')
         page.click('.view-switch button:has-text("List")')
         check('requirement list')
@@ -85,6 +92,7 @@ def layout(browser, base, widths):
             page.wait_for_timeout(180)
             check('requirement: ' + step)
         app.nav('Assistant')
+        page.wait_for_selector('#assistant-input')
         check('assistant')
         page.fill('#assistant-input', 'What is left?')
         page.keyboard.press('Enter')
@@ -100,7 +108,9 @@ def layout(browser, base, widths):
         page.keyboard.press('Escape')
         page.wait_for_selector('dialog', state='detached')
         app.nav('Requirements')
+        page.wait_for_selector('.board-head')
         page.click('.board-head button:has-text("Customize queues")')
+        page.wait_for_selector('dialog[open]')
         page.locator('.queue-toggle').first.click()
         check('queue editor')
         if app.errors:
@@ -127,19 +137,23 @@ def theme_and_access(browser, base):
 
         check('overview')
         app.nav('Requirements')
+        page.wait_for_selector('.board-head')
         page.click('button:has-text("How it works")')
         check('requirements')
         for step in ('Ready for review', 'Recheck evidence', 'Finish work', 'Link work', 'Check saved data'):
             app.open_step(step)
             check('requirement: ' + step)
         app.nav('Assistant')
+        page.wait_for_selector('#assistant-input')
         check('assistant')
         page.fill('#assistant-input', 'What is left?')
         page.keyboard.press('Enter')
         page.wait_for_selector('.rich ol')
         check('conversation')
         app.nav('Requirements')
+        page.wait_for_selector('.board-head')
         page.click('.board-head button:has-text("Customize queues")')
+        page.wait_for_selector('dialog[open]')
         page.locator('.queue-toggle').first.click()
         check('queue editor')
         page.keyboard.press('Escape')

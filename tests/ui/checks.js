@@ -33,6 +33,7 @@ window.checkLayout = () => {
 
   for (const line of document.querySelectorAll('.journey, .trace-line')) {
     const stops = [...line.children].filter(stop => rect(stop).width);
+    if (!stops.length) continue;
     const before = rect(stops[0].firstElementChild).left - rect(line).left;
     const after = rect(line).right - rect(stops.at(-1).firstElementChild).right;
     if (Math.abs(before - after) > 2) problems.push('step line uneven: ' + Math.round(before) + ' and ' + Math.round(after));
