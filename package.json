@@ -15,6 +15,8 @@
   },
   "homepage": "https://github.com/theepar/codegeist2026#readme",
   "dependencies": {
+    "@forge/api": "^8.6.1",
+    "@forge/kvs": "^2.1.5",
     "@forge/llm": "^1.1.2",
     "@forge/resolver": "^2.0.2"
   },

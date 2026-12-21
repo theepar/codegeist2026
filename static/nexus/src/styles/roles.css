@@ -1,0 +1,34 @@
+.role-welcome { display: grid; justify-items: start; gap: 8px; padding: 32px 24px 16px; }
+.role-welcome .brand-mark { width: 44px; height: 44px; margin-bottom: 8px; }
+.role-welcome h2 { font-size: 22px; line-height: 28px; font-weight: 700; }
+
+.role-list { display: grid; gap: 8px; }
+.role-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.role-option { flex: 1; gap: 12px; min-width: 0; min-height: 60px; }
+.role-option input { flex: none; }
+.role-text { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.role-text strong { font-weight: 600; }
+.role-text small { color: var(--text-subtle); font-size: 12px; line-height: 16px; font-weight: 400; }
+.radio-on .role-text small { color: inherit; }
+.role-people { margin-top: 4px; }
+
+.role-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--err-bg);
+  color: var(--err-text);
+}
+.role-confirm span { flex: 1 1 100%; font-weight: 600; overflow-wrap: anywhere; }
+.role-confirm .btn-subtle { color: inherit; }
+
+.role-form { display: grid; gap: 12px; padding: 16px; border-radius: 16px; background: var(--bg-neutral); }
+
+button.actor-card { width: 100%; border: 0; border-radius: var(--radius); background: transparent; text-align: left; }
+button.actor-card:hover:not(:disabled) { background: var(--bg-subtle-hover); }
+.role-switch { max-width: 60%; margin-left: auto; }
+.role-switch span { overflow: hidden; text-overflow: ellipsis; }

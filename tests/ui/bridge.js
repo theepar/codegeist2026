@@ -34,6 +34,55 @@ const ok = body => ({ ok: true, status: 200, json: async () => body });
 const fail = status => ({ ok: false, status, json: async () => ({}) });
 const paragraph = text => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
 
+const startingRoles = [
+  { id: 'product-owner', name: 'Product owner', note: 'Writes requirements and acceptance criteria' },
+  { id: 'developer', name: 'Developer', note: 'Links and finishes the delivery work' },
+  { id: 'tester', name: 'Tester', note: 'Records evidence for each criterion' },
+  { id: 'reviewer', name: 'Reviewer', note: 'Verifies requirements or asks for follow-up' },
+];
+
+const saved = (name, fallback) => JSON.parse(localStorage.getItem(name) ?? 'null') ?? fallback;
+
+function roleState() {
+  const roles = saved('test-roles', startingRoles);
+  const chosen = saved('test-role', query.has('newcomer') ? null : 'reviewer');
+  const mine = roles.some(role => role.id === chosen) ? chosen : null;
+  return { roles, mine, removed: Boolean(chosen) && !mine };
+}
+
+function saveRoles(roles) {
+  localStorage.setItem('test-roles', JSON.stringify(roles));
+  return roleState();
+}
+
+const roleReplies = {
+  getRoles: () => {
+    if (query.has('rolesDown') && !window.rolesFailed) {
+      window.rolesFailed = true;
+      throw new Error('Storage unavailable');
+    }
+    return roleState();
+  },
+  chooseRole: ({ role }) => {
+    localStorage.setItem('test-role', JSON.stringify(role));
+    return roleState();
+  },
+  createRole: ({ name, note }) => {
+    const { roles } = roleState();
+    if (roles.some(role => role.name === name)) throw new Error('There was an error invoking the function - A role with that name already exists.');
+    return saveRoles([...roles, { id: 'role-' + roles.length, name, note }]);
+  },
+  deleteRole: ({ role }) => saveRoles(roleState().roles.filter(item => item.id !== role)),
+  listMembers: () => ({
+    members: people.slice(1).map((person, index) => ({ accountId: person.accountId, role: startingRoles[index % 3].id })),
+  }),
+};
+
+function findPeople(path) {
+  const ids = new URLSearchParams(path.split('?')[1]).getAll('accountId');
+  return ok({ values: people.filter(person => ids.includes(person.accountId)) });
+}
+
 function searchIssues(jql) {
   if (jql.startsWith('key in')) return [...tasks.values()].filter(task => jql.includes('"' + task.key + '"'));
   if (query.has('empty') || jql.includes('"MOB"')) return [];
@@ -77,6 +126,8 @@ export async function requestJira(url, options) {
   if (query.has('offline')) return fail(500);
   if (path === 'myself') return ok(people[0]);
   if (path.startsWith('user/properties/')) return userProperty(path, options);
+  if (path.startsWith('user/bulk')) return findPeople(path);
+  if (path.startsWith('mypermissions')) return ok({ permissions: { ADMINISTER: { havePermission: !query.has('member') } } });
   if (path.startsWith('project/search')) return ok({ values: [{ name: 'Payments', key: 'PAY' }, { name: 'Mobile', key: 'MOB' }], isLast: true });
   if (path === 'search/jql') return ok({ issues: searchIssues(JSON.parse(options.body).jql) });
   if (path.includes('/transitions')) return ok({ transitions: [{ id: '1', name: 'Finish', to: { id: 'x', name: 'Done' }, fields: {} }] });
@@ -136,6 +187,10 @@ const replies = {
 
 export async function invoke(name, payload) {
   window.testCalls.push([name, payload]);
+  if (roleReplies[name]) {
+    await wait(20);
+    return roleReplies[name](payload ?? {});
+  }
   const slow = name === 'assistant' && query.has('slowAi');
   window.answering = (window.answering ?? 0) + (slow ? 1 : 0);
   window.mostAnswering = Math.max(window.mostAnswering ?? 0, window.answering);

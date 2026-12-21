@@ -1,6 +1,7 @@
 import React from 'react';
 import { Dropdown } from './Dropdown.jsx';
 import { Icon, Logo } from './ui.jsx';
+import { roleLabel } from './lib/useRoles.js';
 
 function Pager({ issueKey, rows, select }) {
   const index = rows.findIndex(row => row.issue.key === issueKey);
@@ -34,7 +35,7 @@ export function ProjectPicker({ id, project, choices, change }) {
   );
 }
 
-export function Topbar({ title, scope, issueKey, rows, picker, loading, query, setQuery, search, select, leave, refresh, open }) {
+export function Topbar({ title, scope, issueKey, rows, picker, loading, query, setQuery, search, select, leave, refresh, open, roles, openRoles }) {
   const submit = event => {
     event.preventDefault();
     search();
@@ -43,6 +44,9 @@ export function Topbar({ title, scope, issueKey, rows, picker, loading, query, s
     <header className="topbar">
       <div className="mobile-brand">
         <Logo />
+        <button type="button" className="btn btn-sm role-switch" disabled={!roles} aria-label={'Your role: ' + roleLabel(roles)} onClick={openRoles}>
+          <span>{roleLabel(roles)}</span>
+        </button>
       </div>
       <div className="heading">
         <h1>{title}</h1>

@@ -1,21 +1,8 @@
-import { invoke } from '@forge/bridge';
+import { callBackend } from './backend.js';
 import { cleanFlags } from './chatData.js';
 
 const FALLBACK = 'The AI service did not answer. Try again in a moment.';
-const wrapper = /^(?:There was an error invoking the function\s*-?\s*|Error:\s*)+/i;
-
-export async function callAi(name, payload) {
-  let result;
-  try {
-    result = await invoke(name, payload);
-  } catch (error) {
-    console.error('AI call failed: ' + name, error);
-    const message = String(error?.message ?? '').replace(wrapper, '').trim();
-    throw new Error(message && message.length <= 200 && !/timed? ?out/i.test(message) ? message : FALLBACK);
-  }
-  if (!result || typeof result !== 'object') throw new Error(FALLBACK);
-  return result;
-}
+export const callAi = (name, payload) => callBackend(name, payload, FALLBACK);
 
 export function digest(rows) {
   return rows.slice(0, 40).map(row => ({

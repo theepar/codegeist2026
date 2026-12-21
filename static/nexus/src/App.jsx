@@ -7,6 +7,7 @@ import { smoothly } from './lib/motion.js';
 import { plural } from './lib/format.js';
 import { defaultQueues } from './lib/queues.js';
 import { useChats } from './lib/useChats.js';
+import { useRoles } from './lib/useRoles.js';
 import { currentUser, dashboard, detail, loadQueues, projects } from './lib/jira.js';
 
 const notices = {
@@ -29,6 +30,7 @@ const Assistant = lazy(() => import('./Assistant.jsx').then(module => ({ default
 const Detail = lazy(() => import('./Detail.jsx').then(module => ({ default: module.Detail })));
 const Dialog = lazy(() => import('./Dialog.jsx').then(module => ({ default: module.Dialog })));
 const Requirements = lazy(() => import('./Requirements.jsx').then(module => ({ default: module.Requirements })));
+const RoleDialog = lazy(() => import('./RoleDialog.jsx').then(module => ({ default: module.RoleDialog })));
 const QueueEditor = lazy(() => import('./QueueEditor.jsx').then(module => ({ default: module.QueueEditor })));
 
 function Loading() {
@@ -58,6 +60,8 @@ export function App() {
   const [queues, setQueues] = useState(defaultQueues);
   const [query, setQuery] = useState('');
   const [editingQueues, setEditingQueues] = useState(false);
+  const [roles, setRoles, retryRoles] = useRoles();
+  const [choosingRole, setChoosingRole] = useState(false);
   const [chatState, chatStore] = useChats(actor?.accountId, view === 'assistant' && !key);
 
   const rows = board?.rows ?? [];
@@ -185,6 +189,9 @@ export function App() {
   const picker = id => <ProjectPicker id={id} project={project} choices={choices} change={changeProject} />;
   const stale = Boolean(data) && board?.project !== project;
   const loading = !state.row && !state.data && !state.error;
+  const title = key ? 'Requirement detail' : views.find(item => item.id === view).label;
+  const openRoles = () => (roles?.error ? retryRoles() : setChoosingRole(true));
+  const needsRole = Boolean(roles?.roles) && !roles.mine;
 
   return (
     <div className={'shell' + (collapsed ? ' shell-collapsed' : '') + (collapsed === null ? '' : ' shell-toggled')}>
@@ -202,11 +209,15 @@ export function App() {
         ask={askInNewChat}
         busy={chatState.busy.length > 0}
         picker={picker('project-sidebar')}
+        roles={roles}
+        openRoles={openRoles}
       />
 
       <div className="workspace">
         <Topbar
-          title={key ? 'Requirement detail' : views.find(item => item.id === view).label}
+          title={title}
+          roles={roles}
+          openRoles={openRoles}
           scope={scopeLabel + ', ' + plural(rows.length, 'requirement', 'requirements')}
           issueKey={key}
           rows={rows}
@@ -307,6 +318,14 @@ export function App() {
             setEditingQueues(false);
             setNotice('Status queues saved.');
           }}
+        />
+      )}
+      {roles?.roles && (choosingRole || needsRole) && (
+        <RoleDialog
+          state={roles}
+          accountId={actor?.accountId}
+          change={setRoles}
+          close={() => setChoosingRole(false)}
         />
       )}
       {action && (

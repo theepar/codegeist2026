@@ -53,6 +53,11 @@ class App:
         self.context.close()
 
 
+def open_roles(page):
+    page.locator('button[aria-label^="Your role"]:visible').click()
+    page.wait_for_selector('.role-people:not(:text-is("Loading people"))')
+
+
 STEPS = ['Ready for review', 'Recheck evidence', 'Needs follow-up', 'Finish work', 'Add evidence', 'Link work',
          'Set criteria', 'Verified', 'Check access', 'Check saved data']
 
@@ -107,6 +112,13 @@ def layout(browser, base, widths):
         check('decision dialog')
         page.keyboard.press('Escape')
         page.wait_for_selector('dialog', state='detached')
+        open_roles(page)
+        check('roles')
+        page.click('button:has-text("Add role")')
+        page.locator('button[aria-label^="Delete "]').first.click()
+        check('role changes')
+        page.keyboard.press('Escape')
+        page.wait_for_selector('dialog', state='detached')
         app.nav('Requirements')
         page.wait_for_selector('.board-head')
         page.click('.board-head button:has-text("Customize queues")')
@@ -115,6 +127,14 @@ def layout(browser, base, widths):
         check('queue editor')
         if app.errors:
             failures.append(f'layout {width}px script errors: {app.errors}')
+        app.close()
+        app = App(browser, base, width, mode='dark' if width % 3 else 'light', newcomer=1)
+        app.page.wait_for_selector('.role-welcome')
+        total += 1
+        app.page.wait_for_timeout(60)
+        problems = app.page.evaluate('checkLayout()')
+        if problems:
+            failures.append(f'layout {width}px welcome: {problems}')
         app.close()
     return total, failures
 
@@ -158,6 +178,12 @@ def theme_and_access(browser, base):
         check('queue editor')
         page.keyboard.press('Escape')
         page.wait_for_selector('dialog', state='detached')
+        open_roles(page)
+        page.click('button:has-text("Add role")')
+        page.locator('button[aria-label^="Delete "]').first.click()
+        check('roles')
+        page.keyboard.press('Escape')
+        page.wait_for_selector('dialog', state='detached')
         other = 'dark' if mode == 'light' else 'light'
         read = "getComputedStyle(document.querySelector('.workspace')).backgroundColor"
         before = page.evaluate(read)
@@ -166,6 +192,12 @@ def theme_and_access(browser, base):
         total += 1
         if page.evaluate(read) == before:
             failures.append(f'theme: {mode} did not switch to {other} while open')
+        app.close()
+        app = App(browser, base, mode=mode, newcomer=1)
+        page = app.page
+        page.wait_for_selector('.role-welcome')
+        page.click('.role-option:has-text("Developer")')
+        check('welcome')
         app.close()
     return total, failures
 
@@ -477,7 +509,81 @@ def flow_safety_counter(browser, base):
     app.close()
 
 
-FLOWS = [flow_overview_paging, flow_chat_limit, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
+def flow_welcome(browser, base):
+    app = App(browser, base, newcomer=1)
+    page = app.page
+    page.wait_for_selector('.role-welcome:has-text("Welcome to NEXUS")')
+    page.wait_for_selector('.hero')
+    expect(page.locator('.role-option input:checked').count() == 0, 'no role should be chosen for a new user')
+    expect(page.locator('button:has-text("Continue")').is_disabled(), 'a role should be required')
+    expect(page.locator('dialog button').count() == 1, 'the welcome screen should only offer Continue')
+    for _ in range(4):
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(60)
+    page.mouse.click(4, 4)
+    page.keyboard.press('Escape')
+    page.wait_for_timeout(300)
+    expect(page.locator('dialog[open] .role-welcome').is_visible(), 'the welcome screen should not close without a role')
+    page.reload()
+    page.click('.role-option:has-text("Tester")')
+    page.click('button:has-text("Continue")')
+    page.wait_for_selector('dialog', state='detached')
+    page.wait_for_selector('.actor-card:has-text("Tester")')
+    page.reload()
+    page.wait_for_selector('.actor-card:has-text("Tester")')
+    expect(page.locator('dialog').count() == 0, 'a chosen role should be remembered')
+    expect(not app.errors, app.errors)
+    app.close()
+
+
+def flow_roles(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    open_roles(page)
+    expect(page.locator('.role-option input:checked').get_attribute('value') == 'reviewer', 'the current role should be selected')
+    expect('No one yet' not in page.inner_text('.role-row:has-text("Reviewer")'), 'the signed-in user should be listed')
+    page.click('button:has-text("Add role")')
+    page.fill('#role-name', 'Tester')
+    page.keyboard.press('Enter')
+    page.wait_for_selector('.callout-err:has-text("already exists")')
+    expect('error invoking' not in page.inner_text('.callout-err'), 'the platform prefix should be hidden')
+    page.fill('#role-name', 'Security <b>lead</b>')
+    page.fill('#role-note', 'Checks security criteria')
+    page.keyboard.press('Enter')
+    page.click('.role-option:has-text("Security <b>lead</b>")')
+    page.click('button:has-text("Save role")')
+    page.wait_for_selector('.actor-card:has-text("Security <b>lead</b>")')
+    page.wait_for_selector('dialog', state='detached')
+    open_roles(page)
+    page.click('button[aria-label="Delete Security <b>lead</b>"]')
+    expect('1 person has this role' in page.inner_text('.role-confirm'), 'the number of affected people should be shown')
+    page.click('.role-confirm button:has-text("Keep")')
+    expect(page.locator('.role-option').count() == 5, 'Keep should not delete')
+    page.click('button[aria-label="Delete Security <b>lead</b>"]')
+    page.click('.role-confirm button:has-text("Delete role")')
+    page.wait_for_selector('.role-welcome:has-text("Choose a new role")')
+    page.click('.role-option:has-text("Developer")')
+    page.click('button:has-text("Continue")')
+    page.wait_for_selector('dialog', state='detached')
+    page.wait_for_selector('.actor-card:has-text("Developer")')
+    expect(not app.errors, app.errors)
+    app.close()
+    app = App(browser, base, member=1)
+    page = app.page
+    page.wait_for_selector('.hero')
+    open_roles(page)
+    page.wait_for_timeout(200)
+    expect(page.locator('dialog button:has-text("Add role"), button[aria-label^="Delete "]').count() == 0, 'only admins should manage roles')
+    app.close()
+    app = App(browser, base, rolesDown=1)
+    page = app.page
+    page.click('.actor-card:has-text("retry")')
+    page.wait_for_selector('.actor-card:has-text("Reviewer")')
+    app.close()
+
+
+FLOWS = [flow_welcome, flow_roles, flow_overview_paging, flow_chat_limit, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
 
 
 def flows(browser, base):

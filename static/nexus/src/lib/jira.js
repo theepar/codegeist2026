@@ -70,6 +70,21 @@ export async function currentUser() {
   return { accountId: user.accountId, displayName: user.displayName };
 }
 
+export async function canManageRoles() {
+  const { permissions } = await metadata('mypermissions?permissions=ADMINISTER');
+  return permissions?.ADMINISTER?.havePermission === true;
+}
+
+export async function userNames(accountIds) {
+  const requests = [];
+  for (let start = 0; start < accountIds.length; start += batchSize) {
+    const ids = accountIds.slice(start, start + batchSize).map(id => 'accountId=' + encodeURIComponent(id));
+    requests.push(jira('user/bulk?maxResults=' + batchSize + '&' + ids.join('&')));
+  }
+  const pages = await Promise.all(requests);
+  return new Map(pages.flatMap(page => page.values).map(user => [user.accountId, user.displayName]));
+}
+
 export async function issueTypes(project) {
   const meta = await metadata('issue/createmeta/' + encodeURIComponent(project) + '/issuetypes?maxResults=100');
   const types = (meta.issueTypes ?? meta.values ?? []).filter(t => !t.subtask && (t.hierarchyLevel ?? 0) === 0);

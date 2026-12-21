@@ -2,6 +2,7 @@ import React from 'react';
 import { Avatar, Icon, Logo } from './ui.jsx';
 import { plural } from './lib/format.js';
 import { queueRows } from './lib/queues.js';
+import { roleLabel } from './lib/useRoles.js';
 
 export const views = [
   { id: 'overview', label: 'Release overview', short: 'Overview', icon: 'grid' },
@@ -90,20 +91,28 @@ function Assist({ rows, ask }) {
   );
 }
 
-function ActorCard({ actor }) {
+function ActorCard({ actor, roles, openRoles }) {
   const name = actor?.displayName;
+  const role = roleLabel(roles);
   return (
-    <div className="actor-card" title={name ? 'Signed in as ' + name : undefined}>
+    <button
+      type="button"
+      className="actor-card"
+      disabled={!roles}
+      title={(name ? name + ', ' : '') + role}
+      aria-label={'Your role: ' + role}
+      onClick={openRoles}
+    >
       {name ? <Avatar name={name} size="sm" /> : <span className="avatar avatar-sm av-blue" aria-hidden="true">J</span>}
       <div className="actor-meta">
         <strong>{name ?? 'Jira session'}</strong>
-        <span>{name ? 'Signed-in reviewer' : actor?.error ? 'Check profile access' : 'Connecting'}</span>
+        <span>{role}</span>
       </div>
-    </div>
+    </button>
   );
 }
 
-export function Sidebar({ current, filter, queues, rows, ready, actor, collapsed, toggle, goto, edit, ask, busy, picker }) {
+export function Sidebar({ current, filter, queues, rows, ready, actor, collapsed, toggle, goto, edit, ask, busy, picker, roles, openRoles }) {
   return (
     <aside className="sidebar" aria-label="NEXUS navigation">
       <div className="sidebar-top">
@@ -139,7 +148,7 @@ export function Sidebar({ current, filter, queues, rows, ready, actor, collapsed
       )}
       {rows.length > 0 && current !== 'assistant' && !busy && <Assist rows={rows} ask={ask} />}
       <div className="sidebar-foot">
-        <ActorCard actor={actor} />
+        <ActorCard actor={actor} roles={roles} openRoles={openRoles} />
       </div>
     </aside>
   );

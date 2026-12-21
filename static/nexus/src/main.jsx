@@ -9,6 +9,7 @@ import './styles/controls.css';
 import './styles/shell.css';
 import './styles/views.css';
 import './styles/dialog.css';
+import './styles/roles.css';
 import './styles/pager.css';
 import './styles/safety.css';
 import './styles/motion.css';
