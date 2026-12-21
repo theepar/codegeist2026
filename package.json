@@ -20,6 +20,9 @@
   },
   "scripts": {
     "build": "npm --prefix static/nexus run build",
-    "deploy": "npm run build && forge deploy --non-interactive -e development"
+    "test": "node --test \"tests/unit/*.test.mjs\"",
+    "test:ui": "python tests/ui/run.py",
+    "seed": "node --env-file=.env scripts/seed-demo.mjs",
+    "deploy": "npm test && npm run build && forge deploy --non-interactive -e development"
   }
 }

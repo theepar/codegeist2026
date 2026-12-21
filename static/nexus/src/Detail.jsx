@@ -1,281 +1,176 @@
-import React, { useEffect, useState } from 'react';
-import { Avatar, Ext, Pill, Segments, Tracker, toneFor } from './ui.jsx';
-import { auditEvidence, reviewDeliveryTasks } from './lib/ai.js';
-import { taskDetails } from './lib/jira.js';
-import { ago, person } from './lib/format.js';
-import { isDone, LABEL, legacyReviews, outcomes } from './lib/trace.js';
+import React, { memo, useMemo, useState } from 'react';
+import { DeliveryWork } from './DeliveryWork.jsx';
+import { Ledger } from './Ledger.jsx';
+import { ProgressPanel } from './ProgressRing.jsx';
+import { Avatar, decisionTone, Ext, Icon, Pill, toneFor, TraceLine } from './ui.jsx';
+import { ago, person, when } from './lib/format.js';
+import { smoothly } from './lib/motion.js';
+import { nextAction, stations } from './lib/progress.js';
+import { legacyReviews, outcomes } from './lib/trace.js';
 
-const when = value => new Date(value).toLocaleString();
+const reviewsOf = row => [...legacyReviews(row.issue), ...row.trace.reviews].reverse().slice(0, 20);
 
-const verdictLabel = { supported: 'Supports criterion', weak: 'Weak evidence', unclear: 'Unclear' };
-const verdictTone = { supported: 'ok', weak: 'warn', unclear: 'neutral' };
-const taskVerdictLabel = { aligned: 'Aligned', 'needs-check': 'Needs check', 'missing-coverage': 'Missing coverage' };
-const taskVerdictTone = { aligned: 'ok', 'needs-check': 'warn', 'missing-coverage': 'warn' };
-
-function nextStep(row) {
-  if (!row.criteria.length) return 'Define the acceptance criteria to start tracking results.';
-  if (!row.keys.length) return 'Link the Jira issue that delivers this requirement.';
-  if (row.keys.length !== row.work.length) return 'Open Jira to check the missing work, then refresh.';
-  if (row.openWork.length) return 'Finish the linked work and update its Jira status before recording final evidence.';
-  if (row.stale) return 'Replace evidence affected by changes before verifying again.';
-  if (!row.complete) return 'Record an observed result for each uncovered criterion.';
-  if (!row.verified) return 'Check each source, then record your decision.';
-  if (!isDone(row.issue)) return 'The review passed. You can now move the requirement to Done in Jira.';
-  return 'Review complete. Changes to this requirement or its work may reopen the review.';
+function Fact({ label, children }) {
+  return (
+    <div className="fact">
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
 }
 
-function Section({ title, count, action, children }) {
+function Profile({ row, open }) {
+  const { issue, latest } = row;
+  const owner = person(issue);
   return (
-    <section className="panel">
-      <header className="panel-head">
-        <h2>{title}{count !== undefined && <span className="count">{count}</span>}</h2>
-        {action}
-      </header>
-      {children}
+    <section className="profile" aria-label="Requirement profile">
+      <div className="hero-tags">
+        <span className="hero-tag hero-tag-solid">{issue.key}</span>
+        <span className="hero-tag">{issue.fields.status.name}</span>
+      </div>
+      <h2 className="profile-title">{issue.fields.summary}</h2>
+      <ProgressPanel row={row} />
+      <dl>
+        <Fact label="Owner">
+          {owner && <Avatar name={owner.name} size="xs" />}
+          {owner ? owner.name : 'Unassigned'}
+        </Fact>
+        {issue.fields.priority?.name && <Fact label="Priority">{issue.fields.priority.name}</Fact>}
+        <Fact label="Tasks done">{row.work.length - row.openWork.length} of {row.keys.length}</Fact>
+        <Fact label="Current evidence">{row.covered} of {row.criteria.length}</Fact>
+        <Fact label="Last decision">{latest ? outcomes[latest.decision] + (row.current ? '' : ' (earlier version)') : 'None yet'}</Fact>
+        <Fact label="Updated">{ago(issue.fields.updated)}</Fact>
+      </dl>
+      <div className="hero-actions">
+        {!row.invalid && (
+          <button type="button" className="btn btn-ink" onClick={() => open({ kind: 'review' })}>Record decision</button>
+        )}
+        <Ext href={'/browse/' + issue.key} className="btn btn-glass">
+          Open in Jira
+          <Icon name="arrow" size={14} weight="bold" />
+        </Ext>
+      </div>
     </section>
   );
 }
 
-function Criteria({ row, open }) {
-  const [audit, setAudit] = useState({ state: 'idle', verdicts: {} });
-  const hasEvidence = row.criteria.some(c => c.proof);
-
-  useEffect(() => {
-    setAudit({ state: 'idle', verdicts: {} });
-  }, [row.revision]);
-
-  const run = async () => {
-    setAudit({ state: 'busy', verdicts: {} });
-    try {
-      const verdicts = await auditEvidence(row);
-      setAudit({ state: 'done', verdicts: Object.fromEntries(verdicts.map(v => [v.index, v])) });
-    } catch (error) {
-      setAudit({ state: 'error', verdicts: {}, message: error.message || 'The audit failed.' });
-    }
-  };
-
+function NextStep({ row, open }) {
+  const next = nextAction(row);
   return (
-    <Section title="Acceptance criteria" action={
-      <div className="row">
-        {hasEvidence && (
-          <button type="button" className="btn" onClick={run} disabled={audit.state === 'busy'}>
-            {audit.state === 'busy' ? 'Auditing…' : audit.state === 'done' ? 'Audit again' : 'Audit evidence'}
-          </button>
-        )}
-        <button type="button" className="btn" onClick={() => open({ kind: 'criteria' })}>
-          {row.criteria.length ? 'Edit criteria' : 'Set criteria'}
-        </button>
-      </div>
-    }>
-      {!row.criteria.length && <p className="muted">Describe what someone must be able to do before this requirement can pass.</p>}
-      {audit.state === 'error' && <p className="note-warn" role="alert">{audit.message}</p>}
-      {audit.state === 'done' && (
-        <p className="muted small">
-          AI audit reads each note and its linked issue, not the evidence link. It is advice only and never changes a status.
-        </p>
+    <aside className="stat stat-navy next-step" aria-label="Next step">
+      <span className="stat-label">Next step</span>
+      <span className="next-text">{next.text}</span>
+      {row.changed && <span className="stat-sub">Edited after its delivery work. Compare both first.</span>}
+      {next.action && (
+        <button type="button" className="btn btn-yellow" onClick={() => open(next.action)}>{next.label}</button>
       )}
-      <ul className="list">
-        {row.criteria.map(({ text, status, proof }, index) => {
-          const verdict = audit.verdicts[index];
-          return (
-            <li key={index} className={'card crit crit-' + status.toLowerCase().replace(' ', '-')}>
-              <div className="row row-between">
-                <Pill tone={status === 'Current' ? 'ok' : 'warn'}>{status}</Pill>
-                <button type="button" className="btn btn-small" disabled={!row.work.length}
-                  onClick={() => open({ kind: 'proof', index })}>
-                  {proof ? 'Replace evidence' : 'Add evidence'}
-                </button>
-              </div>
-              <p className="crit-text">{text}</p>
-              {proof && (
-                <div className="proof">
-                  {proof.original && proof.original !== text && <p className="muted">Previous criterion · {proof.original}</p>}
-                  <p>{proof.note}</p>
-                  <div className="row muted small">
-                    <Ext href={'/browse/' + proof.work}>{proof.work}</Ext>
-                    {proof.url && <Ext href={proof.url}>{proof.url.split('/')[2]} · Open evidence</Ext>}
-                    <span>Recorded {when(proof.at)}</span>
-                  </div>
-                </div>
-              )}
-              {verdict && (
-                <div className="audit">
-                  <Pill tone={verdictTone[verdict.verdict]}>{verdictLabel[verdict.verdict]}</Pill>
-                  <p>{verdict.reason}</p>
-                </div>
-              )}
-              {status === 'Recheck' && (
-                <p className="note-warn">The requirement, criterion or linked work changed. Check the result again and replace the earlier evidence.</p>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </Section>
+    </aside>
   );
 }
 
-function Work({ row, open, select }) {
-  const [review, setReview] = useState({ state: 'idle', items: {} });
-
-  useEffect(() => {
-    setReview({ state: 'idle', items: {} });
-  }, [row.revision]);
-
-  const runReview = async () => {
-    setReview({ state: 'busy', items: {} });
-    try {
-      const details = await taskDetails(row.work.map(w => w.key));
-      const reviews = await reviewDeliveryTasks(row, details);
-      setReview({ state: 'done', items: Object.fromEntries(reviews.map(item => [item.key, item])) });
-    } catch (error) {
-      setReview({ state: 'error', items: {}, message: error.message || 'The AI task review failed.' });
-    }
-  };
-
+const Trace = memo(function Trace({ row }) {
+  const now = stations(row).find(station => station.position === 'current');
   return (
-    <Section title="Delivery work" count={row.work.length} action={
-      <div className="row">
-        {row.work.length > 0 && (
-          <button type="button" className="btn" onClick={runReview} disabled={review.state === 'busy'}>
-            {review.state === 'busy' ? 'Reviewing…' : review.state === 'done' ? 'Review again' : 'AI review tasks'}
-          </button>
-        )}
-        <button type="button" className="btn" onClick={() => open({ kind: 'work' })}>Link work</button>
-      </div>
-    }>
-      {!row.keys.length && <p className="muted">Create a delivery task or link an existing Jira issue to this requirement.</p>}
-      {row.keys.length !== row.work.length && (
-        <p className="note-warn">Some links could not be loaded. Check access in Jira and refresh before verification.</p>
-      )}
-      {review.state === 'error' && <p className="note-warn" role="alert">{review.message}</p>}
-      {review.state === 'done' && (
-        <p className="muted small">
-          AI task review reads each linked task&apos;s summary, description, status, and latest comments. Advice only and never changes a status.
-        </p>
-      )}
-      <ul className="list">
-        {row.work.map(w => {
-          const assessment = review.items[w.key];
-          return (
-            <li key={w.key} className="card work-item">
-              <div className="work">
-                <div>
-                  <Ext href={'/browse/' + w.key}>{w.key} · {w.fields.summary}</Ext>
-                  <div><Pill tone={isDone(w) ? 'ok' : 'neutral'}>{w.fields.status.name}</Pill></div>
-                  <p className="muted small">Created by {w.fields.creator?.displayName ?? 'Unknown'} · Assigned to {w.fields.assignee?.displayName ?? 'Unassigned'}</p>
-                </div>
-                {w.fields.labels?.includes(LABEL)
-                  ? <button type="button" className="btn btn-small" onClick={() => select(w.key)}>Open requirement</button>
-                  : <button type="button" className="btn btn-small" onClick={() => open({ kind: 'transition', issue: w })}>Change status</button>}
-              </div>
-              {assessment && (
-                <div className="task-review">
-                  <div className="row">
-                    <Pill tone={taskVerdictTone[assessment.verdict]}>{taskVerdictLabel[assessment.verdict]}</Pill>
-                    <p className="task-review-summary">{assessment.summary}</p>
-                  </div>
-                  {assessment.gaps && (
-                    <p className="task-review-gap"><strong>Potential gap:</strong> {assessment.gaps}</p>
-                  )}
-                  {assessment.checks?.length > 0 && (
-                    <div className="task-review-checks">
-                      <span className="muted small">What to check:</span>
-                      <ul>
-                        {assessment.checks.map((check, index) => <li key={index}>{check}</li>)}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </Section>
-  );
-}
-
-function History({ row, open }) {
-  const history = [...legacyReviews(row.issue), ...row.trace.reviews].reverse().slice(0, 20);
-  return (
-    <Section title="Review history" count={history.length} action={
-      <button type="button" className={'btn' + (row.complete && !row.verified ? ' btn-primary' : '')}
-        onClick={() => open({ kind: 'review' })}>Record decision</button>
-    }>
-      {!history.length && <p className="muted">Record follow-up, accept risk or explain why no action is needed. Only verification counts toward coverage.</p>}
-      <ol className="timeline">
-        {history.map((item, index) => (
-          <li key={index} className={'tl tl-' + item.decision}>
-            <div className="row">
-              <strong>{outcomes[item.decision]}</strong>
-              {item.decision === 'verified' && !(index === 0 && row.verified) && <Pill>Previous version</Pill>}
-            </div>
-            <span className="muted small">{item.actor?.displayName ? item.actor.displayName + ' · Reviewer · ' : ''}{item.coverage} · {when(item.at)}</span>
-            <p>{item.reason}</p>
-          </li>
-        ))}
-      </ol>
-    </Section>
-  );
-}
-
-export function Detail({ row, open, back, refresh, select }) {
-  const { issue, criteria, covered } = row;
-  const owner = person(issue);
-  return (
-    <div className="stack">
-      <div className="row row-between">
-        <button type="button" className="btn btn-ghost" onClick={back}>← All requirements</button>
-        <button type="button" className="btn btn-ghost" onClick={refresh}>Refresh</button>
-      </div>
-
-      <section className="detail-hero">
+    <section className="card" aria-labelledby="trace-title">
+      <header className="section-head">
         <div className="row">
-          <Ext href={'/browse/' + issue.key} className="key key-light">{issue.key}</Ext>
-          <Pill tone="neutral">{issue.fields.status.name}</Pill>
+          <h2 id="trace-title" className="section-title">Trace</h2>
           <Pill tone={toneFor(row)}>{row.stage}</Pill>
         </div>
-        <h1>{issue.fields.summary}</h1>
-        <p className="detail-meta">
-          {owner ? <><Avatar name={owner.name} large />{owner.name}</> : 'Unassigned'}
-          {issue.fields.priority?.name && <span> · {issue.fields.priority.name} priority</span>}
-          <span> · updated {ago(issue.fields.updated)}</span>
-        </p>
-        <Tracker row={row} large />
-        {criteria.length > 0 && (
-          <div className="coverage">
-            <Segments done={covered} total={criteria.length} />
-            <span>{covered} of {criteria.length} criteria with current evidence</span>
-          </div>
-        )}
-      </section>
+        <p className="section-note">{now ? 'Now at: ' + now.name.toLowerCase() : 'Every step is done'}</p>
+      </header>
+      <TraceLine row={row} />
+    </section>
+  );
+});
 
+const HistoryItem = memo(function HistoryItem({ item, outdated }) {
+  const reviewer = item.actor?.displayName ?? 'Recorded reviewer';
+  return (
+    <li className="log-item">
+      <Avatar name={reviewer} size="md" />
+      <div className="log-body">
+        <p className="log-head">
+          <strong>{reviewer}</strong>
+          <Pill tone={outdated ? 'neutral' : decisionTone(item.decision)}>{outcomes[item.decision]}</Pill>
+        </p>
+        <p className="log-reason">{item.reason}</p>
+        <p className="log-foot">{when(item.at)}, {item.coverage}{outdated && ', earlier version'}</p>
+      </div>
+    </li>
+  );
+});
+
+function History({ row, history, open }) {
+  return (
+    <section aria-label="Sign-off history">
+      <header className="section-head">
+        <p className="section-note">Every decision saved on this Jira issue.</p>
+        <button type="button" className="btn" onClick={() => open({ kind: 'review' })}>Record decision</button>
+      </header>
+      {!history.length && <p className="empty-inline">No decisions yet. Follow-ups and accepted risks are recorded here too.</p>}
+      <ul className="log">
+        {history.map((item, index) => (
+          <HistoryItem key={index} item={item} outdated={item.decision === 'verified' && !(index === 0 && row.verified)} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function RecordTabs({ row, fresh, accountId, open }) {
+  const [tab, setTab] = useState('criteria');
+  const history = useMemo(() => reviewsOf(row), [row]);
+  const tabs = [
+    { id: 'criteria', name: 'Criteria and evidence', count: row.criteria.length },
+    { id: 'history', name: 'Sign-off history', count: history.length },
+  ];
+  return (
+    <section className="card" aria-label="Requirement record">
+      <div className="tabs" role="group" aria-label="Requirement record">
+        {tabs.map(item => (
+          <button
+            key={item.id}
+            type="button"
+            className={'tab' + (item.id === tab ? ' tab-on' : '')}
+            aria-pressed={item.id === tab}
+            onClick={() => { if (item.id !== tab) smoothly('list', () => setTab(item.id)); }}
+          >
+            <span>{item.name}</span>
+            <span className="tab-count">{item.count}</span>
+          </button>
+        ))}
+      </div>
+      {tab === 'criteria'
+        ? <Ledger row={row} fresh={fresh} accountId={accountId} open={open} />
+        : <History row={row} history={history} open={open} />}
+    </section>
+  );
+}
+
+export function Detail({ row, fresh, accountId, open, select }) {
+  return (
+    <div className="detail">
+      <div className="detail-rail">
+        <Profile row={row} open={open} />
+        {!row.invalid && <NextStep row={row} open={open} />}
+      </div>
       {row.invalid ? (
-        <div className="banner banner-warn" role="alert">
-          <div><strong>Cannot read the saved criteria.</strong> The issue contains an unsupported record. Ask the project owner to check it before making changes.</div>
-        </div>
+        <section className="card" aria-labelledby="unreadable-title">
+          <h2 id="unreadable-title" className="section-title">This trace cannot be read</h2>
+          <p className="lede">
+            The data saved on this Jira issue uses a format NEXUS does not know. Nothing was changed.
+            Open the issue in Jira, or ask your Jira admin to check the property com.codegeist.nexus.trace.
+          </p>
+        </section>
       ) : (
-        <>
-          <aside className={'next' + (row.verified ? ' next-ok' : '')}>
-            <strong>{row.verified ? 'Verified' : 'Next step'}</strong>
-            <p>{nextStep(row)}</p>
-            {row.changed && <p>This requirement was updated after the linked work. Compare the Jira issues before signing off.</p>}
-            {row.latest && !row.current && <p>The last decision applies to an earlier version.</p>}
-            {row.verified && !isDone(issue) && (
-              <button type="button" className="btn btn-primary" onClick={() => open({ kind: 'transition', issue })}>
-                Update requirement status
-              </button>
-            )}
-          </aside>
-          <div className="columns">
-            <Criteria row={row} open={open} />
-            <div className="stack">
-              <Work row={row} open={open} select={select} />
-              <History row={row} open={open} />
-            </div>
+        <div className="page-stack">
+          <Trace row={row} />
+          <div className="detail-main">
+            <RecordTabs row={row} fresh={fresh} accountId={accountId} open={open} />
+            <DeliveryWork row={row} fresh={fresh} accountId={accountId} open={open} select={select} />
           </div>
-        </>
+        </div>
       )}
     </div>
   );

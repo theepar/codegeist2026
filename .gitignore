@@ -6,3 +6,6 @@ static/nexus/build/
 .env
 .env.*
 .memory.md
+
+security-audit-artifacts/
+__pycache__/

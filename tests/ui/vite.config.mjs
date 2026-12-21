@@ -1,0 +1,21 @@
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const app = path.resolve(here, '../../static/nexus');
+const require = createRequire(path.join(app, 'package.json'));
+const { default: react } = await import(pathToFileURL(require.resolve('@vitejs/plugin-react')));
+
+export default {
+  root: app,
+  base: './',
+  plugins: [react()],
+  resolve: {
+    alias: {
+      '@forge/bridge': path.join(here, 'bridge.js'),
+      '@tokens': path.join(app, 'node_modules/@atlaskit/tokens/dist/esm/artifacts/themes'),
+    },
+  },
+  build: { emptyOutDir: true },
+};

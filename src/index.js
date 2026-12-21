@@ -1,10 +1,10 @@
 import { makeResolver } from '@forge/resolver';
-import { ask } from './copilot.js';
-import { audit } from './audit.js';
+import { ask } from './assistant.js';
+import { checkEvidence } from './evidenceCheck.js';
 import { reviewTasks } from './taskReview.js';
 
 export const handler = makeResolver({
-  copilot: ({ payload }) => ask(payload),
-  audit: ({ payload }) => audit(payload),
+  assistant: ({ payload }) => ask(payload),
+  checkEvidence: ({ payload }) => checkEvidence(payload),
   reviewTasks: ({ payload }) => reviewTasks(payload),
 });

@@ -5,6 +5,7 @@ modules:
       resolver:
         function: resolver
       title: NEXUS
+      layout: blank
   function:
     - key: resolver
       handler: index.handler

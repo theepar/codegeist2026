@@ -1,5 +1,21 @@
 import { invoke } from '@forge/bridge';
-import { adfText } from './jira.js';
+import { cleanFlags } from './chatData.js';
+
+const FALLBACK = 'The AI service did not answer. Try again in a moment.';
+const wrapper = /^(?:There was an error invoking the function\s*-?\s*|Error:\s*)+/i;
+
+export async function callAi(name, payload) {
+  let result;
+  try {
+    result = await invoke(name, payload);
+  } catch (error) {
+    console.error('AI call failed: ' + name, error);
+    const message = String(error?.message ?? '').replace(wrapper, '').trim();
+    throw new Error(message && message.length <= 200 && !/timed? ?out/i.test(message) ? message : FALLBACK);
+  }
+  if (!result || typeof result !== 'object') throw new Error(FALLBACK);
+  return result;
+}
 
 export function digest(rows) {
   return rows.slice(0, 40).map(row => ({
@@ -13,54 +29,7 @@ export function digest(rows) {
   }));
 }
 
-export async function askCopilot(question, history, rows) {
-  const result = await invoke('copilot', { question, history, digest: digest(rows) });
-  return { reply: result.reply, actions: result.actions ?? [] };
-}
-
-export function auditPayload(row) {
-  return {
-    key: row.issue.key,
-    summary: row.issue.fields.summary,
-    items: row.criteria.flatMap((criterion, index) => {
-      if (!criterion.proof) return [];
-      const work = row.work.find(item => item.key === criterion.proof.work);
-      return [{
-        index,
-        criterion: criterion.text,
-        note: criterion.proof.note,
-        linkHost: criterion.proof.url ? criterion.proof.url.split('/')[2] : null,
-        work: work ? { key: work.key, summary: work.fields.summary, status: work.fields.status.name } : null,
-      }];
-    }),
-  };
-}
-
-export async function auditEvidence(row) {
-  const result = await invoke('audit', auditPayload(row));
-  return result.verdicts ?? [];
-}
-
-export function taskReviewPayload(row, detailsByKey) {
-  return {
-    key: row.issue.key,
-    summary: row.issue.fields.summary,
-    description: adfText(row.issue.fields.description).replace(/\s+/g, ' ').trim().slice(0, 800),
-    criteria: row.criteria.map(c => c.text),
-    tasks: row.work.slice(0, 10).map(w => {
-      const extra = detailsByKey?.get(w.key);
-      return {
-        key: w.key,
-        summary: extra?.summary ?? w.fields.summary,
-        status: extra?.status ?? w.fields.status.name,
-        description: extra?.description ?? '',
-        comments: extra?.comments ?? [],
-      };
-    }),
-  };
-}
-
-export async function reviewDeliveryTasks(row, detailsByKey) {
-  const result = await invoke('reviewTasks', taskReviewPayload(row, detailsByKey));
-  return result.reviews ?? [];
+export async function askAssistant(question, history, rows) {
+  const result = await callAi('assistant', { question, history, digest: digest(rows) });
+  return { reply: result.reply, actions: result.actions ?? [], flags: cleanFlags(result.flags) };
 }

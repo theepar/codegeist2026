@@ -1,0 +1,132 @@
+:root {
+  color-scheme: light dark;
+
+  --bg-canvas: var(--ds-surface, light-dark(#ffffff, #1f1f21));
+  --bg-sunken: var(--ds-surface, light-dark(#ffffff, #1f1f21));
+  --bg-raised: light-dark(#f2f6f9, #292b2f);
+  --bg-overlay: var(--ds-surface-overlay, light-dark(#ffffff, #282e33));
+  --bg-input: var(--ds-background-input, light-dark(#ffffff, #22272b));
+  --bg-neutral: var(--ds-background-neutral, light-dark(#0515240f, #a1bdd914));
+  --bg-neutral-hover: var(--ds-background-neutral-hovered, light-dark(#0b120e24, #a6c5e229));
+  --bg-subtle-hover: var(--ds-background-neutral-subtle-hovered, light-dark(#0515240f, #a1bdd914));
+  --bg-selected: light-dark(#d6e8f1, #1f4354);
+  --bg-disabled: var(--ds-background-disabled, light-dark(#17171708, #bcd6f00a));
+  --bg-skeleton: var(--ds-skeleton, light-dark(#0515240f, #a1bdd914));
+
+  --text: var(--ds-text, light-dark(#292a2e, #b6c2cf));
+  --text-subtle: var(--ds-text-subtle, light-dark(#505258, #9fadbc));
+  --text-subtlest: var(--ds-text-subtlest, light-dark(#6b6e76, #8c9bab));
+  --text-disabled: var(--ds-text-disabled, light-dark(#080f214a, #bfdbf847));
+  --text-inverse: var(--ds-text-inverse, light-dark(#ffffff, #1d2125));
+  --text-selected: light-dark(#174b63, #a9d5e8);
+
+  --brand: light-dark(#173046, #7db6cf);
+  --brand-hover: light-dark(#24486a, #97c8dd);
+  --brand-press: light-dark(#0e2030, #b4d9e9);
+  --brand-link: light-dark(#1b607f, #8cc4dc);
+
+  --border: var(--ds-border, light-dark(#0b120e24, #a6c5e229));
+  --border-strong: var(--ds-border-bold, light-dark(#7d818a, #738496));
+  --border-input: var(--ds-border-input, light-dark(#8c8f97, #738496));
+  --border-focus: light-dark(#2f7d9c, #8cc4dc);
+  --border-selected: light-dark(#5c9cb8, #5c9cb8);
+
+  --ok-bg: light-dark(#d6e8f1, #1f4354);
+  --ok-bold: #5c9cb8;
+  --ok-text: light-dark(#174b63, #a9d5e8);
+
+  --info-bg: light-dark(#fbecc4, #453a1b);
+  --info-bold: #edb943;
+  --info-text: light-dark(#624600, #f5d37c);
+
+  --warn-bg: light-dark(#fbe0c8, #4d3019);
+  --warn-bold: #e48c35;
+  --warn-text: light-dark(#7f3f06, #f8bd8a);
+  --warn-on-bold: var(--ink);
+
+  --err-bg: var(--ds-background-danger, light-dark(#ffeceb, #42221f));
+  --err-text: var(--ds-text-danger, light-dark(#ae2e24, #fd9891));
+
+  --ink: #12273a;
+  --navy: light-dark(#173046, #1b3a54);
+  --sky: light-dark(#a1c9e3, #7db6cf);
+  --blue: #5c9cb8;
+  --yellow: #edb943;
+  --inset: light-dark(#ffffff, #1f1f21);
+
+  --shadow-overlay: var(--ds-shadow-overlay, 0 8px 12px #1e1f2126, 0 0 1px #1e1f214f);
+  --blanket: var(--ds-blanket, light-dark(#050c1f75, #10121499));
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 20px;
+  --radius-full: 999px;
+  --shadow-card: none;
+  --mono: var(--ds-font-family-code, ui-monospace, Menlo, "Segoe UI Mono", Consolas, monospace);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  font-family: "Hanken Grotesk Variable", var(--ds-font-family-body, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif);
+  color: var(--text);
+  background: var(--bg-sunken);
+}
+
+html[data-color-mode="light"] { color-scheme: light; }
+html[data-color-mode="dark"] { color-scheme: dark; }
+
+html { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg-sunken);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+h1, h2, h3, p, ol, ul { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+textarea { resize: vertical; }
+
+:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.muted { color: var(--text-subtle); }
+.subtlest { color: var(--text-subtlest); }
+.text-warn { color: var(--warn-text); }
+.small { font-size: 12px; line-height: 16px; }
+.mono { font-family: var(--mono); font-size: 12px; }
+
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.row-between { justify-content: space-between; }
+
+code {
+  padding: 2px 4px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-neutral);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

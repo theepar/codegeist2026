@@ -1,0 +1,176 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Inline } from './RichText.jsx';
+import { Ext, Pill } from './ui.jsx';
+import { ago, plural } from './lib/format.js';
+import { loadTaskReview, MAX_REVIEWED, reviewSignature } from './lib/taskReview.js';
+import { isDone, LABEL } from './lib/trace.js';
+
+const verdicts = {
+  aligned: { label: 'Aligned', tone: 'ok' },
+  'needs-check': { label: 'Needs check', tone: 'warn' },
+  'missing-coverage': { label: 'Missing coverage', tone: 'err' },
+};
+
+const pending = { status: 'busy' };
+
+function useTaskReview(row, fresh, accountId) {
+  const ready = fresh && Boolean(accountId) && row.work.length > 0;
+  const signature = useMemo(() => ready ? reviewSignature(row) : null, [ready, row]);
+  const [state, setState] = useState(pending);
+  const [attempt, setAttempt] = useState(0);
+  const forceNext = useRef(false);
+
+  useEffect(() => {
+    if (!ready) return;
+    let active = true;
+    const force = forceNext.current;
+    forceNext.current = false;
+    const load = async () => {
+      try {
+        const result = await loadTaskReview(row, accountId, force);
+        if (active) setState({ status: 'done', signature, accountId, result });
+      } catch (error) {
+        const message = error.message || 'The task review failed.';
+        if (active) setState({ status: 'error', signature, accountId, message });
+      }
+    };
+    const timer = force ? null : setTimeout(load, 120);
+    if (force) load();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [ready, accountId, signature, attempt]);
+
+  const again = () => {
+    forceNext.current = true;
+    setState(pending);
+    setAttempt(count => count + 1);
+  };
+  return [state.signature === signature && state.accountId === accountId ? state : pending, again];
+}
+
+function ReviewStatus({ state, count, again }) {
+  if (state.status === 'error') {
+    return (
+      <div className="review-status review-status-error" role="alert">
+        <span>{state.message}</span>
+        <button type="button" className="btn btn-sm" onClick={again}>Try again</button>
+      </div>
+    );
+  }
+  if (state.status === 'done') {
+    const flagged = state.result.reviews.filter(review => review.verdict !== 'aligned').length;
+    return (
+      <div className="review-status">
+        <span className="review-summary">
+          <strong>{flagged ? flagged + ' of ' + plural(count, 'task needs', 'tasks need') + ' a look' : 'All tasks look aligned'}</strong>
+          <span>AI review, {ago(state.result.at)}. Advice only.</span>
+        </span>
+        <button type="button" className="btn btn-sm btn-subtle" onClick={again}>Review again</button>
+      </div>
+    );
+  }
+  return (
+    <div className="review-status" role="status">
+      <span className="spinner" aria-hidden="true" />
+      <span>AI is reading {plural(count, 'task', 'tasks')} and the latest comments</span>
+    </div>
+  );
+}
+
+function TaskReview({ review, issues }) {
+  const verdict = verdicts[review.verdict];
+  return (
+    <div className="task-review">
+      <Pill tone={verdict.tone}>{verdict.label}</Pill>
+      <p><Inline text={review.review} issues={issues} /></p>
+      {review.gaps.length > 0 && (
+        <div>
+          <h3>Possible gaps</h3>
+          <ul>{review.gaps.map(gap => <li key={gap}><Inline text={gap} issues={issues} /></li>)}</ul>
+        </div>
+      )}
+      {review.check && (
+        <div>
+          <h3>Check before sign-off</h3>
+          <p><Inline text={review.check} issues={issues} /></p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function WorkItem({ work, review, issues, reviewing, open, select }) {
+  return (
+    <li className="work-item">
+      <p className="work-title">{work.fields.summary}</p>
+      <div className="work-meta">
+        <Ext href={'/browse/' + work.key} className="issue-key" title="Open in Jira">{work.key}</Ext>
+        <Pill tone={isDone(work) ? 'ok' : 'info'}>{work.fields.status.name}</Pill>
+        <span className="subtlest" title={work.fields.assignee?.displayName}>
+          {work.fields.assignee?.displayName ?? 'Unassigned'}
+        </span>
+        {work.fields.labels?.includes(LABEL) ? (
+          <button type="button" className="btn btn-sm btn-subtle work-action" onClick={() => select(work.key)}>Open trace</button>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-sm btn-subtle work-action"
+            aria-label={'Change status of ' + work.key}
+            onClick={() => open({ kind: 'transition', issue: work })}
+          >
+            Change status
+          </button>
+        )}
+      </div>
+      {review && <TaskReview review={review} issues={issues} />}
+      {reviewing && (
+        <div className="task-review task-review-busy" aria-hidden="true">
+          <span className="skeleton-line" />
+          <span className="skeleton-line" />
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function DeliveryWork({ row, fresh, accountId, open, select }) {
+  const [state, again] = useTaskReview(row, fresh, accountId);
+  const canReview = Boolean(accountId) && row.work.length > 0;
+  const reviews = useMemo(() => new Map(state.result?.reviews.map(review => [review.key, review])), [state.result]);
+  const issues = useMemo(() => new Set([row.issue.key, ...row.keys]), [row]);
+  const reviewed = Math.min(row.work.length, MAX_REVIEWED);
+
+  return (
+    <section className="card" aria-labelledby="work-title">
+      <header className="section-head">
+        <h2 id="work-title" className="section-title">Delivery work</h2>
+        <button type="button" className="btn btn-subtle" onClick={() => open({ kind: 'work' })}>Link work</button>
+      </header>
+
+      {!row.keys.length && <p className="empty-inline">Link the Jira issue that implements this, or create one.</p>}
+      {row.keys.length !== row.work.length && (
+        <p className="ledger-note text-warn">Some linked issues are not visible to you. Check project access, then refresh.</p>
+      )}
+      {canReview && <ReviewStatus state={state} count={reviewed} again={again} />}
+      {row.work.length > MAX_REVIEWED && (
+        <p className="ledger-note">The AI reviews the first {MAX_REVIEWED} tasks.</p>
+      )}
+
+      <ul className="work-list">
+        {row.work.map((work, index) => (
+          <WorkItem
+            key={work.key}
+            work={work}
+            review={reviews.get(work.key)}
+            issues={issues}
+            reviewing={canReview && index < reviewed && state.status === 'busy'}
+            open={open}
+            select={select}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}

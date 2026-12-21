@@ -26,7 +26,7 @@ function canonical(value) {
   return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
 }
 
-function fingerprint(value) {
+export function fingerprint(value) {
   const input = JSON.stringify(canonical(value));
   let left = 2166136261;
   let right = 5381;

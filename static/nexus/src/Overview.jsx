@@ -1,122 +1,238 @@
-import React from 'react';
-import { Avatar, Coverage, Gauge, Icon, Num } from './ui.jsx';
-import { ago, person } from './lib/format.js';
+import React, { useMemo, useState } from 'react';
+import { ReleaseHero, StatCard } from './Hero.jsx';
+import { Pager, usePaging } from './Pager.jsx';
+import { ListHead, QueueTabs, RequirementRow, useQueueGroups } from './RequirementList.jsx';
+import { Avatar, decisionTone, Icon, Pill } from './ui.jsx';
+import { ago, plural } from './lib/format.js';
+import { smoothly } from './lib/motion.js';
+import { byUrgency, nextAction, releaseSteps } from './lib/progress.js';
+import { defaultQueues, queueRows } from './lib/queues.js';
+import { isDone, legacyReviews, outcomes } from './lib/trace.js';
 
-const prompts = [
-  'What should I do next?',
-  'Which requirements are most at risk?',
-  'Which criteria still need evidence?',
-];
+const LIST_PAGE = 7;
+const DECISION_PAGE = 3;
+const stepIcons = { 'Criteria written': 'list', 'Work done': 'link', 'Evidence current': 'shield', 'Signed off': 'check' };
+
+const prompts = ['What blocks release readiness right now?', 'Which requirements are most at risk?'];
+
+const sum = (rows, read) => rows.reduce((total, row) => total + read(row), 0);
 
 function EmptyBoard({ open, goto }) {
   return (
-    <section className="tile empty-board">
-      <h2>No requirement is tracked in this scope</h2>
-      <p>NEXUS lists Jira issues that carry the <code>nexus-requirement</code> label. Create a requirement, track an issue you already have, or let Copilot draft the first one.</p>
+    <section className="empty-state">
+      <h2>No requirements tracked here yet</h2>
+      <p>
+        NEXUS follows Jira issues labeled <code>nexus-requirement</code> from acceptance criteria to delivery
+        work, observed evidence and reviewer sign-off.
+      </p>
       <div className="row">
-        <button type="button" className="btn btn-blue" onClick={() => open({ kind: 'new' })}>Create a requirement</button>
-        <button type="button" className="btn" onClick={() => open({ kind: 'track' })}>Track an existing issue</button>
-        <button type="button" className="btn btn-ghost" onClick={() => goto('copilot')}>Ask Copilot to draft one</button>
+        <button type="button" className="btn btn-primary" onClick={() => open({ kind: 'new' })}>Create requirement</button>
+        <button type="button" className="btn" onClick={() => open({ kind: 'track' })}>Track existing issue</button>
+        <button type="button" className="btn btn-subtle" onClick={() => goto('assistant')}>Draft with the assistant</button>
       </div>
     </section>
   );
 }
 
-export function Overview({ rows, more, select, goto, ask, open }) {
-  if (!rows.length) return <EmptyBoard open={open} goto={goto} />;
+function releaseTotals(rows) {
+  const tasks = new Map(rows.flatMap(row => row.work.map(work => [work.key, work])));
+  return {
+    requirements: { done: rows.filter(row => row.verified).length, total: rows.length },
+    tasks: { done: [...tasks.values()].filter(isDone).length, total: tasks.size },
+    criteria: { done: sum(rows, row => row.covered), total: sum(rows, row => row.criteria.length) },
+  };
+}
 
-  const verified = rows.filter(r => r.verified).length;
-  const ready = rows.filter(r => r.stage === 'Ready for review').length;
-  const total = rows.reduce((n, r) => n + r.criteria.length, 0);
-  const covered = rows.reduce((n, r) => n + r.covered, 0);
-  const stale = rows.reduce((n, r) => n + r.stale, 0);
-  const open_ = rows.length - verified - ready;
-  const percent = Math.round((verified / rows.length) * 100);
-
-  const chart = rows.slice(0, 7).map(r => ({
-    key: r.issue.key,
-    title: r.issue.fields.summary,
-    value: r.criteria.length ? r.covered / r.criteria.length : 0,
-    label: r.criteria.length ? r.covered + ' of ' + r.criteria.length : 'no criteria',
-    caption: r.criteria.length ? r.covered + ' of ' + r.criteria.length + ' criteria have current evidence' : 'no acceptance criteria yet',
-  }));
-
-  const stages = Object.entries(rows.reduce((acc, r) => ({ ...acc, [r.stage]: (acc[r.stage] ?? 0) + 1 }), {}))
-    .sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const peak = Math.max(...stages.map(([, count]) => count));
-
+function NextUp({ row, select, openFor }) {
+  const next = nextAction(row);
   return (
-    <div className="bento">
-      <section className="tile tile-blue t-hero">
-        <h2 className="display">Verification <span>overview</span></h2>
-        <p className="tile-sub">Requirements with evidence you can open and a decision someone signed.</p>
-        <dl className="trio">
-          <div><dt>Verified</dt><dd>{verified}</dd></div>
-          <div><dt>Ready</dt><dd>{ready}</dd></div>
-          <div><dt>Open</dt><dd>{open_}</dd></div>
-        </dl>
-        <div className="gauge-wrap">
-          <Gauge percent={percent} tone="dark" label={percent + ' percent of requirements verified'} />
-          <div className="gauge-label"><small>{verified} of {rows.length} requirements</small><strong>{percent}%</strong><small>verified</small></div>
-        </div>
-      </section>
+    <div className="stat stat-plain">
+      <span className="stat-label">
+        Next up
+        <span className="mono">{row.issue.key}</span>
+      </span>
+      <button type="button" className="row-btn next-title" onClick={() => select(row.issue.key)}>{row.issue.fields.summary}</button>
+      <span className="stat-sub">{next.text}</span>
+      {next.action && !row.verified && (
+        <button type="button" className="btn btn-sm" onClick={() => openFor(row.issue.key, next.action)}>{next.label}</button>
+      )}
+    </div>
+  );
+}
 
-      <section className="tile t-k1"><h3>Criteria with evidence</h3><Num main={covered} rest={'/' + total} /></section>
-      <section className="tile t-k2"><h3>Waiting for your review</h3><Num main={ready} unit={ready === 1 ? 'requirement' : 'requirements'} /></section>
-      <section className="tile t-k3"><h3>Evidence to recheck</h3><Num main={stale} unit={stale === 1 ? 'result' : 'results'} /></section>
+function Stats({ rows, tasks, goto, select, openFor }) {
+  const [attention, ready] = defaultQueues.map(queue => queueRows(queue, rows));
+  const stale = sum(rows, row => row.stale);
+  const openTasks = tasks.total - tasks.done;
+  return (
+    <div className="stats">
+      <NextUp row={byUrgency(rows)[0]} select={select} openFor={openFor} />
+      <StatCard label="Open delivery tasks" value={openTasks} of={tasks.total} icon="link">
+        {tasks.total ? (openTasks ? 'Linked Jira tasks not in a Done status' : 'Every linked Jira task is done') : 'No tasks linked yet'}
+      </StatCard>
+      <StatCard label="Ready for review" value={ready.length} icon="clock" tone="yellow" onClick={() => goto('requirements', 'ready')}>
+        {ready.length ? 'All evidence is current, a reviewer can decide' : 'Nothing is waiting for a reviewer'}
+      </StatCard>
+      <StatCard label="Needs attention" value={attention.length} icon="warn" tone="navy" onClick={() => goto('requirements', 'attention')}>
+        {stale ? plural(stale, 'criterion needs', 'criteria need') + ' fresh evidence' : 'Missing criteria, work or evidence'}
+      </StatCard>
+    </div>
+  );
+}
 
-      <section className="tile t-chart">
-        <header className="tile-head">
-          <h3>Criteria with current evidence, per requirement</h3>
-          <span className="muted small">{rows.length > 7 ? 'Latest 7 of ' + rows.length : rows.length + (rows.length === 1 ? ' requirement' : ' requirements')}</span>
-        </header>
-        <Coverage items={chart} onPick={select} />
-      </section>
-
-      <section className="tile tile-blue t-feed">
-        <button type="button" className="tile-arrow" onClick={() => goto('requirements')} aria-label="Open all requirements"><Icon name="arrow" /></button>
-        <h3 className="display-s">Recently <span>updated</span></h3>
-        <ul className="feed">
-          {rows.slice(0, 4).map(r => {
-            const owner = person(r.issue);
-            return (
-              <li key={r.issue.key}>
-                <button type="button" onClick={() => select(r.issue.key)}>
-                  {owner ? <Avatar name={owner.name} /> : <span className="avatar avatar-empty" aria-label="Unassigned" />}
-                  <span className="feed-text">
-                    <b>{r.issue.fields.summary}</b>
-                    <small>{r.issue.key} · {r.stage} · {ago(r.issue.fields.updated)}</small>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <section className="tile t-mix">
-        <header className="tile-head"><h3>Where requirements stand</h3></header>
-        <ul className="mix">
-          {stages.map(([name, count]) => (
-            <li key={name}>
-              <span>{name}</span>
-              <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
-                <rect width="100" height="6" rx="3" className="mix-track" />
-                <rect width={(count / peak) * 100} height="6" rx="3" className="mix-fill" />
-              </svg>
-              <b>{count}</b>
+function ReleaseJourney({ rows }) {
+  const steps = useMemo(() => releaseSteps(rows), [rows]);
+  const stop = steps.find(step => !step.minor && step.through < rows.length);
+  return (
+    <section className="card" aria-labelledby="journey-title">
+      <header className="section-head">
+        <h2 id="journey-title" className="section-title">Release journey</h2>
+        <p className="section-note">
+          {stop ? 'First gap: ' + stop.name.toLowerCase() : 'Every requirement has passed every step'}
+        </p>
+      </header>
+      <ol className="journey">
+        {steps.map(step => {
+          const share = step.through / rows.length;
+          const ring = (share === 1 ? ' journey-full' : '') + (step === stop ? ' journey-current' : '');
+          return (
+            <li key={step.name} className={'journey-stop' + (step.minor ? ' step-minor' : '')} style={{ '--share': share }}>
+              <span className={'journey-ring' + ring}>
+                {!step.minor && <Icon name={stepIcons[step.name]} size={18} weight="bold" />}
+              </span>
+              <span className="step-text">
+                <span className="station-name">{step.name}</span>
+                <span className="station-note">{step.through} of {rows.length} through</span>
+              </span>
             </li>
-          ))}
-        </ul>
-      </section>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
 
-      <section className="tile t-ai">
-        <button type="button" className="tile-arrow tile-arrow-light" onClick={() => goto('copilot')} aria-label="Open Copilot"><Icon name="arrow" /></button>
-        <h3><Icon name="compass" size={18} /> Ask NEXUS Copilot</h3>
-        <ul className="prompts">
-          {prompts.map(p => <li key={p}><button type="button" onClick={() => ask(p)}>{p}</button></li>)}
-        </ul>
-      </section>
+function ListCard({ rows, queues, accountId, select, goto, editQueues }) {
+  const [filter, setFilter] = useState('all');
+  const tabs = useQueueGroups(rows, queues, accountId);
+  const { queue: active, items: matching } = tabs.find(group => group.queue.id === filter) ?? tabs[0];
+  const paging = usePaging(matching, LIST_PAGE);
+  const pick = id => smoothly('list', () => {
+    setFilter(id);
+    paging.reset();
+  });
+  return (
+    <section className="card list-card" aria-label="Requirements">
+      <header className="section-head">
+        <QueueTabs tabs={tabs} active={active} accountId={accountId} pick={pick} edit={editQueues} />
+        <button type="button" className="btn btn-subtle" onClick={() => goto('requirements', active.id)}>
+          {matching.length > LIST_PAGE ? 'Show all ' + matching.length : 'Open list'}
+        </button>
+      </header>
+      {matching.length > 0 && <ListHead />}
+      <ul className="req-list">
+        {paging.shown.map(row => <RequirementRow key={row.issue.key} row={row} select={select} />)}
+      </ul>
+      {!matching.length && <p className="empty-inline">Nothing in this queue right now.</p>}
+      <Pager label="requirements" paging={paging} />
+    </section>
+  );
+}
+
+const recentDecisions = rows => rows
+  .flatMap(row => [...legacyReviews(row.issue), ...row.trace.reviews].map(item => ({ ...item, key: row.issue.key })))
+  .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  .map((item, index) => ({ ...item, id: item.key + '-' + index }));
+
+function DecisionItem({ item, select }) {
+  const reviewer = item.actor?.displayName ?? 'Reviewer';
+  return (
+    <li className="log-item">
+      <Avatar name={reviewer} size="md" />
+      <div className="log-body">
+        <p className="log-head">
+          <strong>{reviewer}</strong>
+          <button type="button" className="key-btn" onClick={() => select(item.key)}>{item.key}</button>
+        </p>
+        <p className="log-reason">{item.reason}</p>
+        <p className="log-foot">
+          <Pill tone={decisionTone(item.decision)}>{outcomes[item.decision]}</Pill>
+          <span>{ago(item.at)}</span>
+        </p>
+      </div>
+    </li>
+  );
+}
+
+function Decisions({ rows, select }) {
+  const decisions = useMemo(() => recentDecisions(rows), [rows]);
+  const paging = usePaging(decisions, DECISION_PAGE);
+  return (
+    <section className="card decisions-card" aria-labelledby="decisions-title">
+      <header className="section-head">
+        <h2 id="decisions-title" className="section-title">Recent decisions</h2>
+      </header>
+      {!paging.total && <p className="empty-inline">The first reviewer decision will appear here.</p>}
+      <ul className="log">
+        {paging.shown.map(item => <DecisionItem key={item.id} item={item} select={select} />)}
+      </ul>
+      <Pager label="decisions" paging={paging} />
+    </section>
+  );
+}
+
+function AskBox({ ask }) {
+  const [text, setText] = useState('');
+  const submit = event => {
+    event.preventDefault();
+    if (text.trim()) ask(text.trim());
+  };
+  return (
+    <section className="card card-sky" aria-labelledby="ask-title">
+      <h2 id="ask-title" className="section-title">Ask about this release</h2>
+      <form className="ask-form chat-input" onSubmit={submit}>
+        <label className="sr" htmlFor="overview-ask">Question for the assistant</label>
+        <input
+          id="overview-ask"
+          type="text"
+          value={text}
+          maxLength={800}
+          placeholder="Ask the assistant"
+          onChange={event => setText(event.target.value)}
+        />
+        <button type="submit" className="send-btn" disabled={!text.trim()} aria-label="Ask">
+          <Icon name="send" size={16} />
+        </button>
+      </form>
+      <ul className="prompt-list">
+        {prompts.map(prompt => (
+          <li key={prompt}>
+            <button type="button" className="prompt-btn" onClick={() => ask(prompt)}>{prompt}</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function Overview({ rows, queues, accountId, select, openFor, goto, ask, open, editQueues }) {
+  const totals = useMemo(() => releaseTotals(rows), [rows]);
+  if (!rows.length) return <EmptyBoard open={open} goto={goto} />;
+  const left = totals.requirements.done < totals.requirements.total;
+  return (
+    <div className="page-stack">
+      <div className="top-grid">
+        <ReleaseHero {...totals} showLeft={() => goto('requirements', left ? 'open' : 'all')} />
+        <Stats rows={rows} tasks={totals.tasks} goto={goto} select={select} openFor={openFor} />
+      </div>
+      <ReleaseJourney rows={rows} />
+      <div className="main-grid overview-grid">
+        <ListCard rows={rows} queues={queues} accountId={accountId} select={select} goto={goto} editQueues={editQueues} />
+        <div className="side">
+          <Decisions rows={rows} select={select} />
+          <AskBox ask={ask} />
+        </div>
+      </div>
     </div>
   );
 }

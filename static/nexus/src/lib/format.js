@@ -20,3 +20,19 @@ export function person(issue) {
   const user = issue.fields.assignee;
   return user ? { name: user.displayName, short: user.displayName.split(' ')[0] } : null;
 }
+
+export const plural = (count, one, many) => count + ' ' + (count === 1 ? one : many);
+
+const blockNodes = new Set(['paragraph', 'heading', 'codeBlock', 'tableRow', 'taskItem']);
+
+export function adfText(node) {
+  if (!node) return '';
+  if (typeof node === 'string') return node;
+  if (node.type === 'text') return node.text ?? '';
+  if (node.type === 'hardBreak') return '\n';
+  if (node.attrs?.text) return node.attrs.text;
+  const text = (node.content ?? []).map(adfText).join('');
+  return blockNodes.has(node.type) ? text + '\n' : text;
+}
+
+export const when = value => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });

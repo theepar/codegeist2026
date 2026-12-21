@@ -1,97 +1,224 @@
-import React, { useState } from 'react';
-import { Avatar, Ext, Pill, Tracker, plural, toneFor } from './ui.jsx';
-import { ago, person } from './lib/format.js';
-import { outcomes } from './lib/trace.js';
+import React, { memo, useMemo, useState } from 'react';
+import { ProgressBadge } from './ProgressRing.jsx';
+import { ListHead, RequirementRow, useQueueGroups } from './RequirementList.jsx';
+import { Avatar, Icon, Pill, toneFor, TraceMini } from './ui.jsx';
+import { ago, person, plural } from './lib/format.js';
+import { smoothly } from './lib/motion.js';
+import { nextAction } from './lib/progress.js';
+import { defaultQueues, notDone } from './lib/queues.js';
 
-function Row({ row, select }) {
-  const owner = person(row.issue);
-  const priority = row.issue.fields.priority?.name;
-  const progress = row.criteria.length ? row.covered + '/' + row.criteria.length + ' covered' : 'Criteria needed';
+const guideSteps = [
+  { tone: 'sky', name: 'Define', text: 'Create a requirement or track an existing Jira issue, one criterion per line.' },
+  { tone: 'plain', name: 'Deliver', text: 'Link the delivery issues and move finished work to Done.' },
+  { tone: 'yellow', name: 'Prove', text: 'Record what you observed for every criterion. The AI reads it and flags weak evidence.' },
+  { tone: 'navy', name: 'Decide', text: 'Sign off. Later Jira changes send the evidence back for a recheck.' },
+];
+
+const MODE_KEY = 'nexus.requirements-view';
+const fallbackQueues = [...defaultQueues, notDone];
+const modes = [
+  { id: 'cards', label: 'Cards', icon: 'grid' },
+  { id: 'list', label: 'List', icon: 'rows' },
+];
+
+function useViewMode() {
+  const [mode, setMode] = useState(() => {
+    try {
+      return localStorage.getItem(MODE_KEY) === 'list' ? 'list' : 'cards';
+    } catch {
+      return 'cards';
+    }
+  });
+  const change = next => {
+    if (next === mode) return;
+    smoothly('list', () => setMode(next));
+    try {
+      localStorage.setItem(MODE_KEY, next);
+    } catch (error) {
+      console.warn('The view choice is kept for this visit only.', error);
+    }
+  };
+  return [mode, change];
+}
+
+function ViewSwitch({ mode, change }) {
   return (
-    <li className="tile req">
-      <button type="button" className="req-main" onClick={() => select(row.issue.key)}>
-        <span className="req-head">
-          <span className="key">{row.issue.key}</span>
-          <Pill tone={toneFor(row)}>{row.stage}</Pill>
-          {row.changed && <Pill tone="warn">Updated after work</Pill>}
-        </span>
-        <span className="req-title">{row.issue.fields.summary}</span>
-        <span className="req-meta">
-          {plural(row.work.length, 'linked issue', 'linked issues')} · {progress}
-          {row.latest && ' · ' + (row.current ? 'Latest' : 'Earlier') + ': ' + outcomes[row.latest.decision]}
-        </span>
-        <span className="req-owner">
-          {owner ? <><Avatar name={owner.name} />{owner.name}</> : 'Unassigned'}
-          {priority && <span className="muted"> · {priority}</span>}
-          <span className="muted"> · updated {ago(row.issue.fields.updated)}</span>
-        </span>
-      </button>
-      <div className="req-side">
-        <Tracker row={row} />
-        <div className="chips">
-          {row.work.slice(0, 2).map(w => (
-            <Ext key={w.key} href={'/browse/' + w.key} className="chip">{w.key} · {w.fields.status.name}</Ext>
-          ))}
-          {!row.keys.length && <span className="chip chip-warn">No work linked</span>}
-        </div>
-      </div>
-    </li>
+    <div className="view-switch" role="group" aria-label="View">
+      {modes.map(item => (
+        <button
+          key={item.id}
+          type="button"
+          className={'btn btn-sm' + (item.id === mode ? ' view-on' : ' btn-subtle')}
+          aria-pressed={item.id === mode}
+          onClick={() => change(item.id)}
+        >
+          <Icon name={item.icon} size={14} />
+          {item.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
-const guideSteps = [
-  ['Define', 'Create a requirement or track an existing Jira issue. Add one acceptance criterion per line.'],
-  ['Deliver', 'Link a delivery task. Finish the work and move the task to Done.'],
-  ['Prove', 'Record what you observed for every criterion, with a link if you have one.'],
-  ['Decide', 'Verify the requirement. Later changes reopen the review automatically.'],
-];
+function useFilteredRows(rows, query) {
+  const index = useMemo(() => rows.map(row => ({
+    row,
+    fields: [row.issue.key, row.issue.fields.summary, row.stage, row.issue.fields.assignee?.displayName, ...row.keys]
+      .filter(Boolean).map(field => field.toLowerCase()),
+  })), [rows]);
+  const term = query.trim().toLowerCase();
+  return useMemo(() => term
+    ? index.filter(({ fields }) => fields.some(field => field.includes(term))).map(({ row }) => row)
+    : rows, [index, term, rows]);
+}
 
-export function Requirements({ rows, more, select, open }) {
-  const [filter, setFilter] = useState('All');
-  const [guide, setGuide] = useState(() => rows.every(row => !row.criteria.length));
-  const groups = {
-    All: rows,
-    'Needs attention': rows.filter(row => !row.verified && row.stage !== 'Ready for review'),
-    'Ready for review': rows.filter(row => row.stage === 'Ready for review'),
-    Verified: rows.filter(row => row.verified),
-  };
+function QueueCards({ groups, active, total, pick }) {
   return (
-    <div className="stack">
-      <div className="row row-between">
-        <div className="tabs" role="group" aria-label="Filter requirements">
-          {Object.entries(groups).map(([name, values]) => (
-            <button key={name} type="button" className={'tab' + (name === filter ? ' tab-on' : '')}
-              aria-pressed={name === filter} onClick={() => setFilter(name)}>
-              {name}<span className="count">{values.length}</span>
-            </button>
-          ))}
-        </div>
-        <div className="row">
-          <button type="button" className="btn btn-ghost" onClick={() => setGuide(!guide)} aria-expanded={guide}>
-            {guide ? 'Hide guide' : 'How it works'}
+    <div className="queue-cards" role="group" aria-label="Filter requirements">
+      {groups.map(({ queue, items }) => {
+        const count = items.length;
+        const on = queue === active;
+        return (
+          <button
+            key={queue.id}
+            type="button"
+            className={'queue-card' + (on ? ' queue-card-on' : '')}
+            aria-pressed={on}
+            onClick={() => pick(queue.id)}
+          >
+            <span className="queue-card-name">{queue.name}</span>
+            <strong>{count}</strong>
+            <span className="queue-card-bar" aria-hidden="true">
+              <span className={'dot-' + (queue.color ?? 'blue')} style={{ transform: 'scaleX(' + count / total + ')' }} />
+            </span>
           </button>
-          <button type="button" className="btn" onClick={() => open({ kind: 'track' })}>Track existing issue</button>
+        );
+      })}
+    </div>
+  );
+}
+
+const RequirementCard = memo(function RequirementCard({ row, select, openFor }) {
+  const { issue } = row;
+  const owner = person(issue);
+  const next = nextAction(row);
+  return (
+    <li className="req-card" style={{ '--row-name': 'req-' + issue.key }}>
+      <div className="req-card-head">
+        <ProgressBadge row={row} />
+        <div className="req-card-tags">
+          <span className="mono">{issue.key}</span>
+          <Pill tone={toneFor(row)}>{row.stage}</Pill>
         </div>
       </div>
-      <p className="muted small">{more ? 'Showing the latest 50. Pick a project to narrow the list.' :
-        'Issues labelled nexus-requirement, most recently updated first.'}</p>
-      {guide && (
-        <ol className="guide">
-          {guideSteps.map(([name, text], index) => (
-            <li key={name} className="tile"><span className="guide-n">{index + 1}</span><strong>{name}</strong><span>{text}</span></li>
-          ))}
-        </ol>
+      <div>
+        <button type="button" className="row-btn" onClick={() => select(issue.key)}>{issue.fields.summary}</button>
+        <p className="req-card-next">{next.text}</p>
+        {row.changed && <p className="ledger-note text-warn">Edited after its work</p>}
+      </div>
+      <TraceMini row={row} />
+      <div className="req-card-foot">
+        <span className="req-owner">
+          {owner && <Avatar name={owner.name} size="sm" />}
+          <span>{owner ? owner.short : 'Unassigned'}, {ago(issue.fields.updated)}</span>
+        </span>
+        {next.action && !row.verified
+          ? <button type="button" className="btn btn-sm" onClick={() => openFor(issue.key, next.action)}>{next.label}</button>
+          : <button type="button" className="btn btn-sm" onClick={() => select(issue.key)}>Open trace</button>}
+      </div>
+    </li>
+  );
+});
+
+function Guide() {
+  return (
+    <ol className="guide" aria-label="How a requirement moves">
+      {guideSteps.map(step => (
+        <li key={step.name} className={'stat-' + step.tone}>
+          <strong>{step.name}</strong>
+          <span>{step.text}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function NoTracked({ open }) {
+  return (
+    <div className="empty-state">
+      <h2>No requirements tracked here yet</h2>
+      <p>Jira issues with the <code>nexus-requirement</code> label appear in this list.</p>
+      <div className="row">
+        <button type="button" className="btn btn-primary" onClick={() => open({ kind: 'new' })}>Create requirement</button>
+        <button type="button" className="btn" onClick={() => open({ kind: 'track' })}>Track existing issue</button>
+      </div>
+    </div>
+  );
+}
+
+export function Requirements({ rows, more, select, open, openFor, queues, accountId, filter, setFilter, query, setQuery, editQueues }) {
+  const [guide, setGuide] = useState(() => rows.length > 0 && rows.every(row => !row.criteria.length));
+
+  const [mode, setMode] = useViewMode();
+  const fallback = queues.some(queue => queue.id === filter) ? null : fallbackQueues.find(queue => queue.id === filter);
+  const choices = useMemo(() => fallback ? [...queues, fallback] : queues, [queues, fallback]);
+  const groups = useQueueGroups(rows, choices, accountId);
+  const active = groups.find(group => group.queue.id === filter) ?? groups[0];
+  const visible = useFilteredRows(active.items, query);
+
+  if (!rows.length) return <NoTracked open={open} />;
+
+  const clear = () => {
+    setQuery('');
+    setFilter('all');
+  };
+
+  return (
+    <div className="page-stack">
+      <QueueCards groups={groups} active={active.queue} total={rows.length} pick={setFilter} />
+
+      <div>
+        <div className="board-head">
+          <p className="section-note">
+            {plural(visible.length, 'requirement', 'requirements')}{query.trim() && ' matching "' + query.trim() + '"'}
+          </p>
+          <div className="row">
+            <ViewSwitch mode={mode} change={setMode} />
+            <button type="button" className="btn btn-sm btn-subtle" onClick={() => setGuide(shown => !shown)} aria-expanded={guide}>
+              {guide ? 'Hide guide' : 'How it works'}
+            </button>
+            <button type="button" className="btn btn-sm" disabled={!accountId} onClick={editQueues}>
+              <Icon name="sliders" size={14} />
+              Customize queues
+            </button>
+          </div>
+        </div>
+        <div className={'reveal' + (guide ? ' reveal-open' : '')} aria-hidden={!guide}>
+          <div><Guide /></div>
+        </div>
+      </div>
+
+      {visible.length > 0 && mode === 'list' && (
+        <section className="card" aria-label="Requirement list">
+          <ListHead />
+          <ul className="req-list">
+            {visible.map(row => <RequirementRow key={row.issue.key} row={row} select={select} />)}
+          </ul>
+        </section>
       )}
-      {!rows.length ? (
-        <div className="empty tile"><h2>No requirement is tracked in this scope</h2>
-          <p>Only issues with the nexus-requirement label appear here. Create one or track an issue you already have.</p>
-          <div className="row row-center">
-            <button type="button" className="btn btn-blue" onClick={() => open({ kind: 'new' })}>Create a requirement</button>
-            <button type="button" className="btn" onClick={() => open({ kind: 'track' })}>Track an existing issue</button>
-          </div></div>
-      ) : groups[filter].length ? (
-        <ul className="list">{groups[filter].map(row => <Row key={row.issue.key} row={row} select={select} />)}</ul>
-      ) : <div className="empty tile"><p>No requirements match this filter.</p></div>}
+      {visible.length > 0 && mode === 'cards' && (
+        <ul className="board">
+          {visible.map(row => <RequirementCard key={row.issue.key} row={row} select={select} openFor={openFor} />)}
+        </ul>
+      )}
+      {!visible.length && (
+        <div className="empty-inline">
+          <h2>No matching requirements</h2>
+          <p>Nothing in this scope matches the current filter and search.</p>
+          <button type="button" className="btn" onClick={clear}>Clear filter and search</button>
+        </div>
+      )}
+      {more && <p className="list-foot">Showing the 50 most recently updated. Pick a Jira project to narrow the scope.</p>}
     </div>
   );
 }

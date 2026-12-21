@@ -1,0 +1,29 @@
+.list-card, .decisions-card { display: flex; flex-direction: column; }
+
+.paging { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: auto; padding-top: 16px; }
+.paging-count { color: var(--text-subtle); font-size: 13px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.paging-buttons { display: flex; gap: 8px; }
+
+.paging-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--inset);
+  color: var(--text);
+  transition: background-color 0.16s var(--ease), color 0.16s var(--ease), transform 0.16s var(--ease);
+}
+.paging-btn:hover:not([aria-disabled="true"]) { background: var(--bg-selected); color: var(--text-selected); }
+.paging-btn:active:not([aria-disabled="true"]) { transform: scale(0.96); }
+.paging-btn[aria-disabled="true"] { background: transparent; color: var(--text-disabled); cursor: not-allowed; }
+.paging-btn:focus-visible { border-radius: var(--radius-full); }
+.paging-back .icon { transform: rotate(180deg); }
+
+@media (width > 1360px) {
+  .overview-grid { align-items: stretch; }
+  .overview-grid > .side { grid-template-rows: 1fr auto; }
+}

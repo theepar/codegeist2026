@@ -1,0 +1,477 @@
+import http.server
+import pathlib
+import subprocess
+import sys
+import tempfile
+import threading
+import traceback
+from concurrent.futures import ProcessPoolExecutor
+
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+CHECKS = (ROOT / 'tests/ui/checks.js').read_text(encoding='utf8')
+WIDTHS = [[320, 390, 600], [768, 1024, 1200], [1366, 1440, 1920], [2163, 2560]]
+
+
+def serve(folder):
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=folder, **kwargs)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return f'http://127.0.0.1:{server.server_port}/index.html'
+
+
+class App:
+    def __init__(self, browser, base, width=1440, height=900, **query):
+        self.context = browser.new_context(viewport={'width': width, 'height': height}, reduced_motion='reduce')
+        self.page = self.context.new_page()
+        self.page.set_default_timeout(6000)
+        self.errors = []
+        self.page.on('pageerror', lambda error: self.errors.append(str(error)))
+        self.page.add_init_script(CHECKS)
+        self.url = base + '?' + '&'.join(f'{key}={value}' for key, value in query.items())
+        self.page.goto(self.url)
+
+    def nav(self, name):
+        self.page.click(f'button.nav-item[aria-label="{name}"]')
+
+    def open_step(self, step):
+        self.nav('Requirements')
+        self.page.locator('.req-card').filter(has=self.page.locator(f'.lozenge:text-is("{step}")')).first.locator('.row-btn').click()
+        self.page.wait_for_selector('.profile')
+
+    def calls(self, name):
+        return self.page.evaluate('name => window.testCalls.filter(call => call[0] === name).map(call => call[1])', name)
+
+    def close(self):
+        self.context.close()
+
+
+STEPS = ['Ready for review', 'Recheck evidence', 'Needs follow-up', 'Finish work', 'Add evidence', 'Link work',
+         'Set criteria', 'Verified', 'Check access', 'Check saved data']
+
+
+def layout(browser, base, widths):
+    failures, total = [], 0
+    for width in widths:
+        app = App(browser, base, width, mode='dark' if width % 3 else 'light')
+        page = app.page
+        page.wait_for_selector('.hero')
+
+        def check(name):
+            nonlocal total
+            total += 1
+            page.wait_for_timeout(60)
+            problems = page.evaluate('checkLayout()')
+            if problems:
+                failures.append(f'layout {width}px {name}: {problems}')
+
+        check('overview')
+        app.nav('Requirements')
+        check('requirements')
+        page.click('.view-switch button:has-text("List")')
+        check('requirement list')
+        page.click('.view-switch button:has-text("Cards")')
+        page.click('button:has-text("How it works")')
+        check('guide')
+        for step in STEPS:
+            app.open_step(step)
+            page.wait_for_timeout(180)
+            check('requirement: ' + step)
+        app.nav('Assistant')
+        check('assistant')
+        page.fill('#assistant-input', 'What is left?')
+        page.keyboard.press('Enter')
+        page.wait_for_selector('.rich ol')
+        check('conversation')
+        if page.locator('.chat-menu').is_visible():
+            page.click('.chat-menu')
+            check('chat list')
+        app.open_step('Ready for review')
+        page.click('.next-step .btn')
+        page.wait_for_selector('dialog[open]')
+        check('decision dialog')
+        page.keyboard.press('Escape')
+        page.wait_for_selector('dialog', state='detached')
+        app.nav('Requirements')
+        page.click('.board-head button:has-text("Customize queues")')
+        page.locator('.queue-toggle').first.click()
+        check('queue editor')
+        if app.errors:
+            failures.append(f'layout {width}px script errors: {app.errors}')
+        app.close()
+    return total, failures
+
+
+def theme_and_access(browser, base):
+    failures, total = [], 0
+    for mode in ('light', 'dark'):
+        app = App(browser, base, mode=mode)
+        page = app.page
+        page.wait_for_selector('.hero')
+
+        def check(name):
+            nonlocal total
+            total += 2
+            page.wait_for_timeout(200)
+            for kind in ('checkContrast', 'checkNames'):
+                problems = page.evaluate(kind + '()')
+                if problems:
+                    failures.append(f'{kind} {mode} {name}: {problems}')
+
+        check('overview')
+        app.nav('Requirements')
+        page.click('button:has-text("How it works")')
+        check('requirements')
+        for step in ('Ready for review', 'Recheck evidence', 'Finish work', 'Link work', 'Check saved data'):
+            app.open_step(step)
+            check('requirement: ' + step)
+        app.nav('Assistant')
+        check('assistant')
+        page.fill('#assistant-input', 'What is left?')
+        page.keyboard.press('Enter')
+        page.wait_for_selector('.rich ol')
+        check('conversation')
+        app.nav('Requirements')
+        page.click('.board-head button:has-text("Customize queues")')
+        page.locator('.queue-toggle').first.click()
+        check('queue editor')
+        page.keyboard.press('Escape')
+        page.wait_for_selector('dialog', state='detached')
+        other = 'dark' if mode == 'light' else 'light'
+        read = "getComputedStyle(document.querySelector('.workspace')).backgroundColor"
+        before = page.evaluate(read)
+        page.evaluate(f"setJiraTheme('{other}')")
+        page.wait_for_timeout(80)
+        total += 1
+        if page.evaluate(read) == before:
+            failures.append(f'theme: {mode} did not switch to {other} while open')
+        app.close()
+    return total, failures
+
+
+def expect(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+def flow_evidence(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.nav('Requirements')
+    page.click('.req-card:has-text("dark mode") .row-btn')
+    page.wait_for_selector('.ledger-ai .lozenge')
+    expect(len(app.calls('checkEvidence')) == 1, 'evidence should be checked once without a click')
+    expect(page.locator('.ledger-ai .lozenge').all_inner_texts() == ['Weak evidence', 'Weak evidence'], 'weak notes should be flagged')
+    page.locator('button:has-text("AI is wrong")').first.click()
+    expect(page.locator('button:has-text("Recheck with this")').is_disabled(), 'an empty comment should not be sent')
+    page.fill('#dispute-0', 'I measured 7.2 to 1 on both templates.')
+    page.click('button:has-text("Recheck with this")')
+    page.wait_for_selector('text=Rechecked with your comment')
+    sent = app.calls('checkEvidence')[-1]['items'][0]
+    expect(sent['reviewerComment'].startswith('I measured'), 'the comment should reach the AI')
+    expect(sent['earlierVerdict'].startswith('weak'), 'the earlier verdict should reach the AI')
+    count = len(app.calls('checkEvidence'))
+    app.nav('Release overview')
+    app.nav('Requirements')
+    page.click('.req-card:has-text("dark mode") .row-btn')
+    page.wait_for_selector('text=Rechecked with your comment')
+    expect(len(app.calls('checkEvidence')) == count, 'a saved check should not run again')
+    expect(not app.errors, app.errors)
+    app.close()
+
+
+def flow_task_review(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.open_step('Finish work')
+    page.wait_for_selector('.task-review .lozenge')
+    expect(len(app.calls('reviewTasks')) == 1, 'tasks should be reviewed once without a click')
+    task = app.calls('reviewTasks')[0]['tasks'][0]
+    expect(task['description'] and 'comments' in task, 'the AI should get the description and comments')
+    page.click('button:has-text("Review again")')
+    page.wait_for_selector('.task-review-busy')
+    page.wait_for_selector('.task-review .lozenge')
+    expect(len(app.calls('reviewTasks')) == 2, 'Review again should ask once more')
+    app.close()
+
+
+def flow_decision(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.open_step('Ready for review')
+    page.click('.next-step .btn')
+    page.click('.radio:has-text("Verify requirement")')
+    expect(page.locator('button:has-text("Save decision")').is_disabled(), 'a reason should be required')
+    page.fill('dialog textarea', 'Checked every result against the staging run.')
+    page.click('button:has-text("Save decision")')
+    page.wait_for_selector('.callout-ok')
+    page.wait_for_selector('.section-note:has-text("Every step is done")')
+    expect('100' in page.inner_text('.ring-large'), 'a verified requirement should show 100 percent')
+    app.close()
+
+
+def flow_queues(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    page.click('.nav-edit')
+    for index in range(12):
+        page.click('button:has-text("Add queue")')
+        page.keyboard.type(f'Queue {index} with a fairly long name')
+    page.click('.chip:text-is("Verified")')
+    page.click('button:has-text("Save queues")')
+    page.wait_for_selector('.callout-ok')
+    page.reload()
+    page.wait_for_function("document.querySelectorAll('.nav-subitem').length === 15")
+    page.locator('.nav-subitem').last.click()
+    page.wait_for_selector('.queue-card-on')
+    steps = set(page.locator('.req-card .lozenge').all_inner_texts())
+    expect(steps == {'Verified'}, f'the custom queue should only show verified items, got {steps}')
+    app.close()
+
+
+def flow_assistant(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.nav('Assistant')
+    page.fill('#assistant-input', 'please fail')
+    page.keyboard.press('Enter')
+    page.wait_for_selector('.msg-error')
+    expect('error invoking' not in page.inner_text('.msg-error'), 'the platform prefix should be hidden')
+    page.click('.msg-error button')
+    page.wait_for_selector('.rich ol')
+    expect(page.locator('.msg').count() == 2, 'a retry should replace the failed attempt')
+    expect(page.locator('.msg img').count() == 0 and not page.evaluate('window.injected'), 'markup in a reply must stay text')
+    page.click('.rich .key-btn')
+    page.wait_for_selector('.profile')
+    app.close()
+
+
+def flow_states(browser, base):
+    app = App(browser, base, quota=1)
+    app.page.wait_for_selector('.hero')
+    app.open_step('Finish work')
+    app.page.wait_for_selector('.review-status-error')
+    app.close()
+    app = App(browser, base, empty=1)
+    app.page.wait_for_selector('.empty-state')
+    expect(not app.page.evaluate('checkLayout()'), 'the empty page should have a clean layout')
+    app.close()
+    app = App(browser, base, offline=1)
+    app.page.wait_for_selector('text=Could not load Jira data')
+    app.close()
+    app = App(browser, base, denied=1)
+    app.page.wait_for_selector('.hero')
+    app.page.click('.nav-edit')
+    app.page.click('button:has-text("Save queues")')
+    app.page.wait_for_selector('text=did not let NEXUS save this')
+    app.close()
+    app = App(browser, base, noTheme=1)
+    app.page.wait_for_selector('.hero')
+    app.close()
+
+
+def flow_damaged_storage(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.open_step('Ready for review')
+    page.wait_for_selector('.ledger-ai .lozenge')
+    page.wait_for_selector('.task-review .lozenge')
+    page.evaluate("""() => {
+      for (const key of Object.keys(localStorage).filter(name => name.startsWith('nexus.'))) {
+        localStorage.setItem(key, localStorage.getItem(key).replace(/"verdict":"[a-z-]+"/g, '"verdict":"damaged"'));
+      }
+      localStorage.setItem('test-property:com.codegeist.nexus.queues', '{"queues":[{"id":"x","name":"<b>odd</b>","color":"javascript:1","stages":"no"},7]}');
+    }""")
+    page.reload()
+    page.wait_for_selector('.hero')
+    page.wait_for_selector('.nav-subitem:has-text("<b>odd</b>")')
+    app.open_step('Ready for review')
+    page.wait_for_selector('.ledger-ai .lozenge')
+    page.wait_for_selector('.task-review .lozenge')
+    expect(len(app.calls('checkEvidence')) == 1, 'a damaged result should be ignored and checked again')
+    expect(not app.errors, app.errors)
+    app.close()
+
+
+def flow_not_done(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    title = page.inner_text('#release-title')
+    left = int(title.split(', ')[1].split()[0])
+    page.click('.hero .btn')
+    page.wait_for_selector('.queue-card-on:has-text("Not done")')
+    expect(page.locator('.req-card').count() == left, 'the list should match the number shown as not done')
+    app.close()
+
+
+def ask(page, question):
+    page.fill('#assistant-input', question)
+    page.keyboard.press('Enter')
+    page.wait_for_function('text => document.querySelector(".msg-user:last-of-type, .msg-user") && [...document.querySelectorAll(".msg-user")].at(-1).textContent === text && [...document.querySelectorAll(".msg")].at(-1).classList.contains("msg-assistant")', arg=question)
+
+
+def flow_chats(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    page.click('.assist .btn')
+    page.wait_for_selector('.msg-assistant')
+    app.nav('Assistant')
+    page.click('.history .btn-primary')
+    page.wait_for_selector('.welcome')
+    ask(page, 'Second topic')
+    ask(page, 'Second follow-up')
+    expect(page.locator('.chat-item').count() == 2, 'each new chat should be listed')
+    expect(page.inner_text('.chat-head h2') == 'Second topic', 'a chat should be named after its first question')
+    page.wait_for_selector('text=Synced with your Jira account')
+    page.locator('.chat-open').nth(1).click()
+    page.wait_for_function('document.querySelectorAll(".msg-user").length === 1')
+
+    other = app.context.new_page()
+    other.set_default_timeout(6000)
+    other.goto(app.url)
+    other.wait_for_selector('.hero')
+    other.click('button.nav-item[aria-label="Assistant"]')
+    other.click('.chat-open:has-text("Second topic")')
+    other.wait_for_function('document.querySelectorAll(".msg").length === 4')
+    ask(other, 'Asked in the other tab')
+    page.click('.chat-open:has-text("Second topic")')
+    page.wait_for_function('document.querySelectorAll(".msg").length === 6')
+
+    other.hover('.chat-item:has-text("Second topic")')
+    other.click('button[aria-label="Delete chat: Second topic"]')
+    other.click('.chat-item-confirm .btn-subtle')
+    expect(other.locator('.chat-item').count() == 2, 'Keep should not delete')
+    other.click('button[aria-label="Delete chat: Second topic"]')
+    other.click('.chat-item-confirm .btn-danger')
+    page.wait_for_selector('text=deleted on another device')
+    page.wait_for_function('document.querySelectorAll(".chat-item").length === 1')
+    page.reload()
+    page.wait_for_selector('.hero')
+    app.nav('Assistant')
+    page.wait_for_selector('.chat-item')
+    expect(page.locator('.chat-item').count() == 1, 'only the kept chat should survive a reload')
+    expect(not app.errors, app.errors)
+    app.close()
+
+
+def flow_chat_not_saved(browser, base):
+    app = App(browser, base, denied=1)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.nav('Assistant')
+    ask(page, 'Can you still answer?')
+    page.wait_for_selector('text=Not synced yet')
+    expect(page.locator('.history-sync button').is_visible(), 'a retry should be offered')
+    app.close()
+
+
+def flow_view_modes(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.nav('Requirements')
+    cards = page.locator('.req-card').count()
+    page.click('.view-switch button:has-text("List")')
+    page.wait_for_selector('.req-row')
+    expect(page.locator('.req-row').count() == cards, 'both views should show the same requirements')
+    page.click('.queue-card:has-text("Verified")')
+    expect(page.locator('.req-row').count() < cards, 'queues should filter the list view')
+    page.reload()
+    page.wait_for_selector('.hero')
+    app.nav('Requirements')
+    page.wait_for_selector('.req-row')
+    app.close()
+
+
+def flow_loading(browser, base):
+    app = App(browser, base, mode='dark')
+    page = app.page
+    page.wait_for_selector('.hero')
+    initial = page.evaluate('window.jiraCalls.slice()')
+    expect(not any('nexus.chats' in path for path in initial), 'chat history should wait for Assistant')
+    assets = page.evaluate('performance.getEntriesByType("resource").map(item => item.name)')
+    for chunk in ['Assistant', 'Requirements', 'Dialog', 'QueueEditor', 'Detail']:
+        expect(not any('/' + chunk + '-' in url for url in assets), chunk + ' loaded on startup')
+    app.nav('Requirements')
+    page.fill('#req-search', 'PAY-104')
+    page.press('#req-search', 'Enter')
+    page.wait_for_function('document.querySelectorAll(".req-card").length === 1')
+    page.click('.req-card .row-btn')
+    page.wait_for_selector('.profile')
+    app.nav('Requirements')
+    page.wait_for_selector('.req-card')
+    page.wait_for_selector('.page[aria-busy="false"]')
+    directory = 'window.jiraCalls.filter(path => path.includes("project/search")).length'
+    expect(page.evaluate(directory) == 1, 'detail navigation reloaded projects')
+    page.evaluate('for (let i = 0; i < 10; i++) document.querySelector(".icon-btn-solid").click()')
+    page.wait_for_function(directory + ' === 2')
+    page.wait_for_selector('.page[aria-busy="false"]')
+    expect(page.evaluate(directory) == 2, 'rapid clicks triggered repeated refreshes')
+    expect(not app.errors, app.errors)
+    app.close()
+
+
+FLOWS = [flow_loading, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
+
+
+def flows(browser, base):
+    failures = []
+    for flow in FLOWS:
+        try:
+            flow(browser, base)
+        except Exception as error:
+            failures.append(f'{flow.__name__}: {error}'.split('Call log')[0].strip())
+    return len(FLOWS), failures
+
+
+def work(job):
+    kind, folder, widths = job
+    base = serve(folder)
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel='chrome')
+            result = layout(browser, base, widths) if kind == 'layout' else {'theme': theme_and_access, 'flows': flows}[kind](browser, base)
+            browser.close()
+        return kind, *result
+    except Exception:
+        return kind, 0, [f'{kind} {widths or ""} crashed: ' + traceback.format_exc(limit=3)]
+
+
+def main():
+    with tempfile.TemporaryDirectory() as folder:
+        build = subprocess.run(
+            ['node', str(ROOT / 'static/nexus/node_modules/vite/bin/vite.js'), 'build', '--config', str(ROOT / 'tests/ui/vite.config.mjs'), '--outDir', folder],
+            cwd=ROOT, capture_output=True, text=True, encoding='utf8',
+        )
+        if build.returncode:
+            print(build.stdout + build.stderr)
+            return 1
+        jobs = [('layout', folder, widths) for widths in WIDTHS] + [('theme', folder, None), ('flows', folder, None)]
+        failed = 0
+        with ProcessPoolExecutor(max_workers=3) as pool:
+            for kind, total, failures in pool.map(work, jobs):
+                failed += len(failures)
+                print(f'{"FAIL" if failures else "ok"}  {kind}: {total} checks')
+                for failure in failures:
+                    print('      ' + failure)
+        print('All UI checks passed.' if not failed else f'{failed} UI checks failed.')
+        return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
