@@ -1,61 +1,12 @@
 import assert from 'node:assert/strict';
-import { registerHooks } from 'node:module';
 import { beforeEach, test } from 'node:test';
+import { as, jira, reset, respondWith, store } from './backend-stubs.mjs';
 
-const module = source => 'data:text/javascript,' + encodeURIComponent(source);
-const stubs = {
-  '@forge/llm': module('export const chat = () => {}'),
-  '@forge/api': module(`
-    export const jira = { admin: true, status: 200 };
-    export const route = (parts, ...values) => String.raw({ raw: parts }, ...values);
-    const requestJira = async () => Response.json({ permissions: { ADMINISTER: { havePermission: jira.admin } } }, { status: jira.status });
-    export default { asUser: () => ({ requestJira }) };
-  `),
-  '@forge/kvs': module(`
-    export const store = new Map();
-    const query = (prefix = '', size = 10, start = 0) => ({
-      where: (field, value) => query(value, size, start),
-      limit: value => query(prefix, value, start),
-      cursor: value => query(prefix, size, Number(value)),
-      getMany: async () => {
-        const keys = [...store.keys()].filter(key => key.startsWith(prefix)).sort();
-        const end = start + size;
-        return {
-          results: keys.slice(start, end).map(key => ({ key, value: store.get(key) })),
-          ...(end < keys.length && { nextCursor: String(end) }),
-        };
-      },
-    });
-    export const kvs = {
-      get: async key => structuredClone(store.get(key)),
-      set: async (key, value) => { store.set(key, structuredClone(value)); },
-      query: () => query(),
-    };
-    export const WhereConditions = { beginsWith: value => value };
-  `),
-  '@forge/bridge': module(`
-    export let requestJira;
-    export let invoke;
-    export const respondWith = (request, call) => { requestJira = request; invoke = call; };
-  `),
-};
-registerHooks({
-  resolve: (name, context, next) => (stubs[name] ? { url: stubs[name], shortCircuit: true } : next(name, context)),
-});
-
-const { store } = await import(stubs['@forge/kvs']);
-const { jira } = await import(stubs['@forge/api']);
-const { respondWith } = await import(stubs['@forge/bridge']);
 const { chooseRole, createRole, defaultRoles, deleteRole, getRoles, listMembers, MAX_ROLES } = await import('../../src/roles.js');
 const { describePeople, groupByRole, loadPeople } = await import('../../static/nexus/src/lib/roles.js');
 const { canManageRoles } = await import('../../static/nexus/src/lib/jira.js');
 
-const as = (accountId, payload) => ({ payload, context: { accountId } });
-
-beforeEach(() => {
-  store.clear();
-  Object.assign(jira, { admin: true, status: 200 });
-});
+beforeEach(reset);
 
 test('a new user starts without a role and sees the default roles', async () => {
   assert.deepEqual(await getRoles(as('ana')), { roles: defaultRoles, mine: null, removed: false });

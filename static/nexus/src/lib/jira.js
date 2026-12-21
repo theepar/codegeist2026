@@ -1,11 +1,9 @@
 import { requestJira } from '@forge/bridge';
 import { adfText } from './format.js';
 import { packQueues, QUEUES_KEY, readQueues } from './queues.js';
-import { LABEL, LEGACY_KEY, TRACE_KEY, inspect, linkedKeys, newTrace, validKey } from './trace.js';
-
-const fields = ['summary', 'status', 'updated', 'issuelinks', 'project', 'description', 'labels', 'assignee', 'priority'];
-const properties = [TRACE_KEY, LEGACY_KEY];
-const workFields = ['summary', 'status', 'updated', 'labels', 'creator', 'assignee'];
+import {
+  inspect, issueFields as fields, LABEL, linkedKeys, newTrace, TRACE_KEY, traceProperties as properties, validKey, workFields,
+} from './trace.js';
 
 const batchSize = 50;
 const parallelBatches = 3;

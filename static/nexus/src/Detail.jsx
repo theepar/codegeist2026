@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AskAgent } from './AskAgent.jsx';
 import { DeliveryWork } from './DeliveryWork.jsx';
 import { Ledger } from './Ledger.jsx';
 import { ProgressPanel } from './ProgressRing.jsx';
@@ -49,6 +50,7 @@ function Profile({ row, open }) {
           Open in Jira
           <Icon name="arrow" size={14} weight="bold" />
         </Ext>
+        <AskAgent className="btn btn-glass" prompt={'Is ' + issue.key + ' ready for sign-off? If not, what blocks it?'} />
       </div>
     </section>
   );

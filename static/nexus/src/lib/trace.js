@@ -2,6 +2,9 @@ export const TRACE_KEY = 'com.codegeist.nexus.trace';
 export const LEGACY_KEY = 'com.codegeist.nexus.review-history';
 export const LABEL = 'nexus-requirement';
 export const MAX_CRITERIA = 10;
+export const traceProperties = [TRACE_KEY, LEGACY_KEY];
+export const issueFields = ['summary', 'status', 'updated', 'issuelinks', 'project', 'description', 'labels', 'assignee', 'priority'];
+export const workFields = ['summary', 'status', 'updated', 'labels', 'creator', 'assignee'];
 export const outcomes = {
   verified: 'Verified',
   'needs-follow-up': 'Needs follow-up',

@@ -1,10 +1,10 @@
 import api, { route } from '@forge/api';
-import { kvs, WhereConditions } from '@forge/kvs';
+import { kvs } from '@forge/kvs';
 import { clip, textOf } from './llm.js';
+import { readAll } from './storage.js';
 
 const ROLES_KEY = 'roles';
 const MEMBER_PREFIX = 'member:';
-const MEMBERS_PER_PAGE = 100;
 export const MAX_ROLES = 20;
 const MAX_NAME = 40;
 const MAX_NOTE = 100;
@@ -20,8 +20,8 @@ const memberKey = accountId => MEMBER_PREFIX + accountId;
 
 const readRoles = async () => (await kvs.get(ROLES_KEY)) ?? defaultRoles;
 
-function requireAccount(context) {
-  if (!context?.accountId) throw new Error('Sign in to Jira to use roles.');
+export function requireAccount(context) {
+  if (!context?.accountId) throw new Error('Sign in to Jira to use NEXUS.');
   return context.accountId;
 }
 
@@ -54,15 +54,8 @@ export async function chooseRole({ payload, context }) {
 
 export async function listMembers({ context }) {
   requireAccount(context);
-  const query = kvs.query().where('key', WhereConditions.beginsWith(MEMBER_PREFIX)).limit(MEMBERS_PER_PAGE);
-  const members = [];
-  let cursor;
-  do {
-    const page = await (cursor ? query.cursor(cursor) : query).getMany();
-    members.push(...page.results.map(({ key, value }) => ({ accountId: key.slice(MEMBER_PREFIX.length), role: value })));
-    cursor = page.nextCursor;
-  } while (cursor);
-  return { members };
+  const entries = await readAll(MEMBER_PREFIX);
+  return { members: entries.map(({ id, value }) => ({ accountId: id, role: value })) };
 }
 
 export async function createRole({ payload, context }) {
