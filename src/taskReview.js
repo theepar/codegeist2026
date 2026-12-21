@@ -1,4 +1,4 @@
-import { asData, clip, complete, parseJson, tidyLine } from './llm.js';
+import { anyInjection, asData, clip, complete, parseJson, tidyLine } from './llm.js';
 
 const KEY_PATTERN = /^[A-Z][A-Z0-9_]*-\d+$/;
 const VERDICTS = new Set(['aligned', 'needs-check', 'missing-coverage']);
@@ -58,6 +58,16 @@ export function validate(payload) {
   };
 }
 
+const taskLooksInjected = task => anyInjection([
+  task.summary, task.description,
+  ...(Array.isArray(task.comments) ? task.comments.map(comment => comment.text) : []),
+]);
+
+export const markSuspicious = (reviews, tasks) => {
+  const flagged = new Set(tasks.filter(taskLooksInjected).map(task => task.key));
+  return reviews.map(review => (flagged.has(review.key) ? { ...review, suspicious: true } : review));
+};
+
 export function sanitizeReviews(list, tasks) {
   const known = new Set(tasks.map(task => task.key));
   const found = new Map();
@@ -87,5 +97,5 @@ export async function reviewTasks(payload, run = complete) {
   });
   const parsed = parseJson(text);
   if (!parsed) throw new Error('The task review could not be read. Try again.');
-  return { reviews: sanitizeReviews(parsed.reviews, tasks) };
+  return { reviews: markSuspicious(sanitizeReviews(parsed.reviews, tasks), tasks) };
 }

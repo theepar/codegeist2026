@@ -1,6 +1,7 @@
-import { asData, clip, complete, parseJson, tidyLine } from './llm.js';
+import { anyInjection, asData, clip, complete, parseJson, tidyLine } from './llm.js';
 
 const KEY_PATTERN = /^[A-Z][A-Z0-9_]*-\d+$/;
+const isKey = value => typeof value === 'string' && KEY_PATTERN.test(value);
 const VERDICTS = new Set(['supported', 'weak', 'unclear']);
 const MAX_ITEMS = 10;
 
@@ -30,7 +31,7 @@ Return exactly one verdict per item, using the same index. "fix" says what to ad
 Write in English, plain text, no markdown. Never say a requirement is verified or approved. Only a person can do that.`;
 
 function cleanWork(work) {
-  if (!KEY_PATTERN.test(work?.key)) return null;
+  if (!isKey(work?.key)) return null;
   return {
     key: work.key,
     summary: clip(work.summary, 160),
@@ -50,14 +51,14 @@ function cleanItem(item) {
     note: clip(item.note, 400),
     recorded: clip(item.recorded, 10),
     outdated: item.outdated === true,
-    linkHost: item.linkHost ? clip(item.linkHost, 80) : null,
+    linkHost: clip(item.linkHost, 80) || null,
     task: cleanWork(item.work),
     ...(comment && { earlierVerdict: clip(item.earlierVerdict, 300), reviewerComment: comment }),
   };
 }
 
 export function validate(payload) {
-  if (!KEY_PATTERN.test(payload?.key)) throw new Error('Open a requirement first.');
+  if (!isKey(payload?.key)) throw new Error('Open a requirement first.');
   const items = (Array.isArray(payload.items) ? payload.items : [])
     .filter(item => Number.isInteger(item?.index) && item.index >= 0 && item.index < 100 &&
       clip(item.criterion, 240) && clip(item.note, 400))
@@ -66,6 +67,18 @@ export function validate(payload) {
   if (!items.length) throw new Error('Record evidence for at least one criterion first.');
   return { requirement: { key: payload.key, summary: clip(payload.summary, 240) }, items };
 }
+
+const itemLooksInjected = item => anyInjection([
+  item.criterion, item.note, item.linkHost, item.earlierVerdict, item.reviewerComment,
+  ...(item.task ? [item.task.summary, item.task.status, item.task.description] : []),
+  ...(Array.isArray(item.task?.comments) ? item.task.comments.map(comment => comment.text) : []),
+]);
+
+export const markSuspicious = (verdicts, items, requirement = {}) => {
+  const everything = anyInjection([requirement.summary]);
+  const flagged = new Set(items.filter(itemLooksInjected).map(item => item.index));
+  return verdicts.map(verdict => (everything || flagged.has(verdict.index) ? { ...verdict, suspicious: true } : verdict));
+};
 
 export function sanitizeVerdicts(list, items) {
   const found = new Map();
@@ -94,5 +107,5 @@ export async function checkEvidence(payload, run = complete) {
   });
   const parsed = parseJson(text);
   if (!parsed) throw new Error('The evidence check could not be read. Try again.');
-  return { verdicts: sanitizeVerdicts(parsed.verdicts, items) };
+  return { verdicts: markSuspicious(sanitizeVerdicts(parsed.verdicts, items), items, requirement) };
 }
