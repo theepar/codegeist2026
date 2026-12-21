@@ -1,4 +1,5 @@
 import { invoke } from '@forge/bridge';
+import { adfText } from './jira.js';
 
 export function digest(rows) {
   return rows.slice(0, 40).map(row => ({
@@ -38,4 +39,28 @@ export function auditPayload(row) {
 export async function auditEvidence(row) {
   const result = await invoke('audit', auditPayload(row));
   return result.verdicts ?? [];
+}
+
+export function taskReviewPayload(row, detailsByKey) {
+  return {
+    key: row.issue.key,
+    summary: row.issue.fields.summary,
+    description: adfText(row.issue.fields.description).replace(/\s+/g, ' ').trim().slice(0, 800),
+    criteria: row.criteria.map(c => c.text),
+    tasks: row.work.slice(0, 10).map(w => {
+      const extra = detailsByKey?.get(w.key);
+      return {
+        key: w.key,
+        summary: extra?.summary ?? w.fields.summary,
+        status: extra?.status ?? w.fields.status.name,
+        description: extra?.description ?? '',
+        comments: extra?.comments ?? [],
+      };
+    }),
+  };
+}
+
+export async function reviewDeliveryTasks(row, detailsByKey) {
+  const result = await invoke('reviewTasks', taskReviewPayload(row, detailsByKey));
+  return result.reviews ?? [];
 }

@@ -219,7 +219,13 @@ h1 { font-weight: 400; }
 .proof { background: var(--tile); border-radius: 8px; padding: 10px 12px; display: grid; gap: 6px; }
 .audit { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; padding: 2px 2px 0; }
 .audit p { flex: 1 1 220px; font-size: 13px; color: var(--ink-soft); }
+.work-item { display: grid; }
 .work { padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.task-review { border-top: 1px solid var(--line); background: var(--tile); padding: 11px 14px; display: grid; gap: 8px; border-radius: 0 0 6px 6px; font-size: 13px; }
+.task-review-summary { flex: 1 1 200px; color: var(--ink); }
+.task-review-gap { color: var(--warn); }
+.task-review-checks { display: grid; gap: 4px; }
+.task-review-checks ul { list-style: disc; padding-left: 18px; display: grid; gap: 3px; color: var(--ink); }
 .timeline { display: grid; border-left: 2px solid var(--line); margin-left: 6px; }
 .tl { position: relative; padding: 0 0 16px 18px; }
 .tl::before { content: ""; position: absolute; left: -7px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--amber); border: 2px solid var(--tile); }

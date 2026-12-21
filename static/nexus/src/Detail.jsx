@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Avatar, Ext, Pill, Segments, Tracker, toneFor } from './ui.jsx';
-import { auditEvidence } from './lib/ai.js';
+import { auditEvidence, reviewDeliveryTasks } from './lib/ai.js';
+import { taskDetails } from './lib/jira.js';
 import { ago, person } from './lib/format.js';
 import { isDone, LABEL, legacyReviews, outcomes } from './lib/trace.js';
 
@@ -8,6 +9,8 @@ const when = value => new Date(value).toLocaleString();
 
 const verdictLabel = { supported: 'Supports criterion', weak: 'Weak evidence', unclear: 'Unclear' };
 const verdictTone = { supported: 'ok', weak: 'warn', unclear: 'neutral' };
+const taskVerdictLabel = { aligned: 'Aligned', 'needs-check': 'Needs check', 'missing-coverage': 'Missing coverage' };
+const taskVerdictTone = { aligned: 'ok', 'needs-check': 'warn', 'missing-coverage': 'warn' };
 
 function nextStep(row) {
   if (!row.criteria.length) return 'Define the acceptance criteria to start tracking results.';
@@ -113,27 +116,81 @@ function Criteria({ row, open }) {
 }
 
 function Work({ row, open, select }) {
+  const [review, setReview] = useState({ state: 'idle', items: {} });
+
+  useEffect(() => {
+    setReview({ state: 'idle', items: {} });
+  }, [row.revision]);
+
+  const runReview = async () => {
+    setReview({ state: 'busy', items: {} });
+    try {
+      const details = await taskDetails(row.work.map(w => w.key));
+      const reviews = await reviewDeliveryTasks(row, details);
+      setReview({ state: 'done', items: Object.fromEntries(reviews.map(item => [item.key, item])) });
+    } catch (error) {
+      setReview({ state: 'error', items: {}, message: error.message || 'The AI task review failed.' });
+    }
+  };
+
   return (
     <Section title="Delivery work" count={row.work.length} action={
-      <button type="button" className="btn" onClick={() => open({ kind: 'work' })}>Link work</button>
+      <div className="row">
+        {row.work.length > 0 && (
+          <button type="button" className="btn" onClick={runReview} disabled={review.state === 'busy'}>
+            {review.state === 'busy' ? 'Reviewing…' : review.state === 'done' ? 'Review again' : 'AI review tasks'}
+          </button>
+        )}
+        <button type="button" className="btn" onClick={() => open({ kind: 'work' })}>Link work</button>
+      </div>
     }>
       {!row.keys.length && <p className="muted">Create a delivery task or link an existing Jira issue to this requirement.</p>}
       {row.keys.length !== row.work.length && (
         <p className="note-warn">Some links could not be loaded. Check access in Jira and refresh before verification.</p>
       )}
+      {review.state === 'error' && <p className="note-warn" role="alert">{review.message}</p>}
+      {review.state === 'done' && (
+        <p className="muted small">
+          AI task review reads each linked task&apos;s summary, description, status, and latest comments. Advice only and never changes a status.
+        </p>
+      )}
       <ul className="list">
-        {row.work.map(w => (
-          <li key={w.key} className="card work">
-            <div>
-              <Ext href={'/browse/' + w.key}>{w.key} · {w.fields.summary}</Ext>
-              <div><Pill tone={isDone(w) ? 'ok' : 'neutral'}>{w.fields.status.name}</Pill></div>
-              <p className="muted small">Created by {w.fields.creator?.displayName ?? 'Unknown'} · Assigned to {w.fields.assignee?.displayName ?? 'Unassigned'}</p>
-            </div>
-            {w.fields.labels?.includes(LABEL)
-              ? <button type="button" className="btn btn-small" onClick={() => select(w.key)}>Open requirement</button>
-              : <button type="button" className="btn btn-small" onClick={() => open({ kind: 'transition', issue: w })}>Change status</button>}
-          </li>
-        ))}
+        {row.work.map(w => {
+          const assessment = review.items[w.key];
+          return (
+            <li key={w.key} className="card work-item">
+              <div className="work">
+                <div>
+                  <Ext href={'/browse/' + w.key}>{w.key} · {w.fields.summary}</Ext>
+                  <div><Pill tone={isDone(w) ? 'ok' : 'neutral'}>{w.fields.status.name}</Pill></div>
+                  <p className="muted small">Created by {w.fields.creator?.displayName ?? 'Unknown'} · Assigned to {w.fields.assignee?.displayName ?? 'Unassigned'}</p>
+                </div>
+                {w.fields.labels?.includes(LABEL)
+                  ? <button type="button" className="btn btn-small" onClick={() => select(w.key)}>Open requirement</button>
+                  : <button type="button" className="btn btn-small" onClick={() => open({ kind: 'transition', issue: w })}>Change status</button>}
+              </div>
+              {assessment && (
+                <div className="task-review">
+                  <div className="row">
+                    <Pill tone={taskVerdictTone[assessment.verdict]}>{taskVerdictLabel[assessment.verdict]}</Pill>
+                    <p className="task-review-summary">{assessment.summary}</p>
+                  </div>
+                  {assessment.gaps && (
+                    <p className="task-review-gap"><strong>Potential gap:</strong> {assessment.gaps}</p>
+                  )}
+                  {assessment.checks?.length > 0 && (
+                    <div className="task-review-checks">
+                      <span className="muted small">What to check:</span>
+                      <ul>
+                        {assessment.checks.map((check, index) => <li key={index}>{check}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </Section>
   );

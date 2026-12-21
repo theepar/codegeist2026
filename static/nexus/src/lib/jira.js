@@ -157,6 +157,41 @@ export async function confirmCurrent(row) {
   return latest;
 }
 
+export function adfText(node) {
+  if (!node) return '';
+  if (typeof node === 'string') return node;
+  if (Array.isArray(node)) return node.map(adfText).filter(Boolean).join(' ');
+  if (node.type === 'hardBreak') return '\n';
+  if (typeof node.text === 'string') return node.text;
+  if (Array.isArray(node.content)) return node.content.map(adfText).filter(Boolean).join(' ');
+  return '';
+}
+
+export async function taskDetails(keys) {
+  const valid = [...new Set((keys ?? []).filter(validKey))].slice(0, 10);
+  const byKey = new Map();
+  if (!valid.length) return byKey;
+  const result = await jira('search/jql', 'POST', {
+    jql: 'key in (' + valid.map(key => '"' + key + '"').join(',') + ')',
+    maxResults: 10,
+    fields: ['summary', 'status', 'description', 'comment'],
+  });
+  for (const item of result.issues ?? []) {
+    const comments = (item.fields.comment?.comments ?? []).slice(-3).map(c => ({
+      author: c.author?.displayName ?? 'Jira user',
+      body: adfText(c.body).replace(/\s+/g, ' ').trim().slice(0, 300),
+    })).filter(c => c.body);
+    byKey.set(item.key, {
+      key: item.key,
+      summary: item.fields.summary ?? '',
+      status: item.fields.status?.name ?? '',
+      description: adfText(item.fields.description).replace(/\s+/g, ' ').trim().slice(0, 800),
+      comments,
+    });
+  }
+  return byKey;
+}
+
 export async function save(row, change) {
   const fresh = await confirmCurrent(row);
   if (fresh.invalid) throw new Error('Saved data has an unsupported format. It was left intact.');
