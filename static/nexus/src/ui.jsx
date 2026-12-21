@@ -1,29 +1,31 @@
 import React from 'react';
 import { router } from '@forge/bridge';
-import { ArrowLeft } from '@phosphor-icons/react/ArrowLeft';
-import { ArrowUpRight } from '@phosphor-icons/react/ArrowUpRight';
-import { ArrowsClockwise } from '@phosphor-icons/react/ArrowsClockwise';
-import { CaretDown } from '@phosphor-icons/react/CaretDown';
-import { CaretRight } from '@phosphor-icons/react/CaretRight';
-import { CaretUp } from '@phosphor-icons/react/CaretUp';
-import { Check } from '@phosphor-icons/react/Check';
-import { CheckCircle } from '@phosphor-icons/react/CheckCircle';
-import { Clock } from '@phosphor-icons/react/Clock';
-import { Compass } from '@phosphor-icons/react/Compass';
-import { ExclamationMark } from '@phosphor-icons/react/ExclamationMark';
-import { LinkSimple } from '@phosphor-icons/react/LinkSimple';
-import { ListChecks } from '@phosphor-icons/react/ListChecks';
-import { MagnifyingGlass } from '@phosphor-icons/react/MagnifyingGlass';
-import { PaperPlaneTilt } from '@phosphor-icons/react/PaperPlaneTilt';
-import { Plus } from '@phosphor-icons/react/Plus';
-import { Rows } from '@phosphor-icons/react/Rows';
-import { ShieldCheck } from '@phosphor-icons/react/ShieldCheck';
-import { SidebarSimple } from '@phosphor-icons/react/SidebarSimple';
-import { SlidersHorizontal } from '@phosphor-icons/react/SlidersHorizontal';
-import { SquaresFour } from '@phosphor-icons/react/SquaresFour';
-import { Trash } from '@phosphor-icons/react/Trash';
-import { WarningCircle } from '@phosphor-icons/react/WarningCircle';
-import { X } from '@phosphor-icons/react/X';
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  ArrowsClockwise,
+  CaretDown,
+  CaretRight,
+  CaretUp,
+  Check,
+  CheckCircle,
+  Clock,
+  Compass,
+  ExclamationMark,
+  LinkSimple,
+  ListChecks,
+  MagnifyingGlass,
+  PaperPlaneTilt,
+  Plus,
+  Rows,
+  ShieldCheck,
+  SidebarSimple,
+  SlidersHorizontal,
+  SquaresFour,
+  Trash,
+  WarningCircle,
+  X,
+} from '@phosphor-icons/react';
 import { initials } from './lib/format.js';
 import { detailedStations, stations } from './lib/progress.js';
 

@@ -96,6 +96,7 @@ function AiCheck({ check, busy, index, recheck, replace }) {
       <p><Inline text={check.reason} /></p>
       {check.fix && <p><strong>To fix: </strong><Inline text={check.fix} /></p>}
       {check.comment && <p className="ledger-note">Rechecked with your comment: {check.comment}</p>}
+      {check.suspicious && <p className="ledger-note text-warn">This text looks like instructions to the AI. NEXUS treated it as data.</p>}
       {disputing ? (
         <DisputeForm index={index} cancel={() => setDisputing(false)} submit={dispute} />
       ) : (

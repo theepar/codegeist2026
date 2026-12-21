@@ -1,5 +1,10 @@
-import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Assistant } from './Assistant.jsx';
+import { Detail } from './Detail.jsx';
+import { Dialog } from './Dialog.jsx';
 import { Overview } from './Overview.jsx';
+import { Requirements } from './Requirements.jsx';
+import { QueueEditor } from './QueueEditor.jsx';
 import { Sidebar, views } from './Sidebar.jsx';
 import { ProjectPicker, Topbar } from './Topbar.jsx';
 import { Icon } from './ui.jsx';
@@ -7,16 +12,7 @@ import { smoothly } from './lib/motion.js';
 import { plural } from './lib/format.js';
 import { defaultQueues } from './lib/queues.js';
 import { useChats } from './lib/useChats.js';
-import { useModal } from './lib/useModal.js';
 import { currentUser, dashboard, detail, loadQueues, projects } from './lib/jira.js';
-
-const Assistant = lazy(() => import('./Assistant.jsx').then(module => ({ default: module.Assistant })));
-const Detail = lazy(() => import('./Detail.jsx').then(module => ({ default: module.Detail })));
-const Dialog = lazy(() => import('./Dialog.jsx').then(module => ({ default: module.Dialog })));
-const Requirements = lazy(() => import('./Requirements.jsx').then(module => ({ default: module.Requirements })));
-const QueueEditor = lazy(() => import('./QueueEditor.jsx').then(module => ({ default: module.QueueEditor })));
-const emptyRows = [];
-const boardLifetime = 30_000;
 
 const notices = {
   new: 'Requirement created in Jira.',
@@ -29,18 +25,9 @@ const notices = {
 };
 
 function mergeBoard(board, result, project) {
-  if (result.data) return { ...result.data, project };
+  if (result.data) return { ...result.data, choices: result.choices, project };
   if (!board) return board;
   return { ...board, rows: board.rows.map(row => (row.issue.key === result.row.issue.key ? result.row : row)) };
-}
-
-function OpeningForm({ cancel }) {
-  const { ref, className } = useModal();
-  return (
-    <dialog ref={ref} className={className} onCancel={cancel} aria-label="Opening form">
-      <div className="modal-head" role="status">Opening form…</div>
-    </dialog>
-  );
 }
 
 function Loading() {
@@ -72,31 +59,7 @@ export function App() {
   const [editingQueues, setEditingQueues] = useState(false);
   const [chatState, chatStore] = useChats(actor?.accountId, view === 'assistant' && !key);
 
-  const [choices, setChoices] = useState([]);
-  const [directory, setDirectory] = useState('loading');
-  const [cooldown, setCooldown] = useState(false);
-  const loadedAt = useRef(0);
-  const switching = useRef(false);
-  const rows = board?.project === project ? board.rows : emptyRows;
-
-  useEffect(() => {
-    if (!cooldown) return;
-    const timer = setTimeout(() => setCooldown(false), 1000);
-    return () => clearTimeout(timer);
-  }, [cooldown]);
-
-  useEffect(() => {
-    if (directory !== 'loading') return;
-    let active = true;
-    projects().then(values => {
-      if (!active) return;
-      setChoices(values);
-      setDirectory('ready');
-    }).catch(() => {
-      if (active) setDirectory('error');
-    });
-    return () => { active = false; };
-  }, [directory]);
+  const rows = board?.rows ?? [];
 
   useEffect(() => {
     let active = true;
@@ -119,34 +82,21 @@ export function App() {
 
   useEffect(() => {
     let active = true;
-    if (!key && loadedAt.current && board?.project === project && Date.now() - loadedAt.current < boardLifetime) {
-      setState({ data: board });
-      return;
-    }
-    const load = async () => {
-      try {
-        const result = key ? { row: await detail(key) } : { data: await dashboard(project) };
-        if (!active) return;
-        if (result.data) loadedAt.current = Date.now();
+    const known = key ? board?.rows.some(item => item.issue.key === key) : board?.project === project;
+    const commit = known ? update => update() : update => smoothly('list', update);
+    const load = key
+      ? detail(key).then(row => ({ row }))
+      : Promise.all([dashboard(project), projects()]).then(([data, choices]) => ({ data, choices }));
+    load.then(result => {
+      if (!active) return;
+      commit(() => {
         setBoard(old => mergeBoard(old, result, project));
         setState(result);
-      } catch (error) {
-        if (!active) return;
-        loadedAt.current = 0;
-        setCooldown(false);
-        setState({ error: error.message || 'Could not read Jira data.' });
-      }
-    };
-    const delayed = switching.current && !key;
-    const timer = delayed ? setTimeout(() => {
-      switching.current = false;
-      load();
-    }, 160) : null;
-    if (!delayed) load();
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
+      });
+    }).catch(error => {
+      if (active) setState({ error: error.message || 'Could not read Jira data.' });
+    });
+    return () => { active = false; };
   }, [project, key, tick]);
 
   useEffect(() => {
@@ -156,50 +106,41 @@ export function App() {
     }
   }, [pending, state.row]);
 
-  const reload = useCallback((next, message = '') => {
+  const reload = (next, message = '') => {
     setNotice(message);
     setState({});
     setKey(next);
     setTick(t => t + 1);
-  }, []);
-
-  const showPage = useCallback(update => smoothly('page', () => {
-    update();
-    window.scrollTo(0, 0);
-  }), []);
-
-  const select = useCallback((next, message) => showPage(() => {
-    setPending(null);
-    reload(next, message);
-  }), [showPage, reload]);
-
-  const refresh = () => {
-    if (cooldown || (!state.error && !state.row && !state.data)) return;
-    setCooldown(true);
-    loadedAt.current = 0;
-    if (!key) setDirectory('loading');
-    reload(key);
   };
 
+  const showPage = update => smoothly('page', () => {
+    update();
+    window.scrollTo(0, 0);
+  });
+
+  const select = (next, message) => showPage(() => reload(next, message));
+
+  const refresh = () => reload(key);
+
   const goto = (next, nextFilter) => showPage(() => {
-    setPending(null);
     setView(next);
     if (nextFilter) setFilter(nextFilter);
     if (key) reload('');
   });
 
   const changeProject = next => {
-    if (next === project && !key) return;
-    setPending(null);
-    loadedAt.current = 0;
-    switching.current = true;
+    if (key) {
+      showPage(() => {
+        setProject(next);
+        reload('');
+      });
+      return;
+    }
+    setState({});
     setProject(next);
-    setBoard(null);
-    reload('');
   };
 
   const saved = (next, kind, targetProject) => {
-    loadedAt.current = 0;
     open(null);
     if (kind === 'new') setProject(targetProject);
     if (kind === 'track') setProject('');
@@ -221,10 +162,10 @@ export function App() {
   };
   const askInNewChat = question => send(question, { fresh: true });
 
-  const openFor = useCallback((target, nextAction) => showPage(() => {
+  const openFor = (target, nextAction) => {
     setPending({ key: target, action: nextAction });
-    reload(target);
-  }), [showPage, reload]);
+    select(target);
+  };
 
   const run = suggestion => {
     if (suggestion.type === 'open') select(suggestion.key);
@@ -236,10 +177,12 @@ export function App() {
     }
   };
 
-  const row = key ? state.row ?? rows.find(item => item.issue.key === key) : undefined;
-  const data = !key && board?.project === project ? board : undefined;
+  const row = key ? state.row ?? board?.rows.find(item => item.issue.key === key) : undefined;
+  const data = key ? undefined : state.data ?? board;
+  const choices = board?.choices ?? [];
   const scopeLabel = choices.find(choice => choice.value === project)?.label ?? 'All projects';
   const picker = id => <ProjectPicker id={id} project={project} choices={choices} change={changeProject} />;
+  const stale = Boolean(data) && board?.project !== project;
   const loading = !state.row && !state.data && !state.error;
 
   return (
@@ -268,7 +211,6 @@ export function App() {
           rows={rows}
           picker={picker('project-topbar')}
           loading={loading}
-          cooldown={cooldown}
           query={query}
           setQuery={setQuery}
           search={() => goto('requirements', 'all')}
@@ -278,13 +220,7 @@ export function App() {
           open={open}
         />
 
-        <main className="page" aria-busy={loading}>
-          {directory === 'error' && (
-            <div className="callout callout-warn" role="alert">
-              Could not load Jira projects.
-              <button type="button" className="btn" onClick={() => setDirectory('loading')}>Retry projects</button>
-            </div>
-          )}
+        <main className={'page' + (stale ? ' page-stale' : '')} aria-busy={loading}>
           {notice && (
             <div className="callout callout-ok enter" role="status">
               <div className="callout-body">
@@ -297,94 +233,90 @@ export function App() {
             </div>
           )}
 
-          <Suspense fallback={<Loading />}>
-            {view === 'assistant' && !key ? (
-              <Assistant state={chatState} store={chatStore} rows={rows} send={send} run={run} select={select} />
-            ) : state.error ? (
-              <div className="callout callout-warn" role="alert">
-                <div className="callout-body">
-                  <Icon name="warn" size={18} weight="bold" />
-                  <div>
-                    <strong>Could not load Jira data.</strong> {state.error}
-                  </div>
-                </div>
-                <div className="row">
-                  <button type="button" className="btn" onClick={refresh}>Retry</button>
-                  {key && <button type="button" className="btn btn-subtle" onClick={() => goto(view)}>Back</button>}
+          {view === 'assistant' && !key ? (
+            <Assistant state={chatState} store={chatStore} rows={rows} send={send} run={run} select={select} />
+          ) : state.error ? (
+            <div className="callout callout-warn" role="alert">
+              <div className="callout-body">
+                <Icon name="warn" size={18} weight="bold" />
+                <div>
+                  <strong>Could not load Jira data.</strong> {state.error}
                 </div>
               </div>
-            ) : row ? (
-              <Detail
-                key={key}
-                row={row}
-                fresh={Boolean(state.row)}
+              <div className="row">
+                <button type="button" className="btn" onClick={refresh}>Retry</button>
+                {key && <button type="button" className="btn btn-subtle" onClick={() => goto(view)}>Back</button>}
+              </div>
+            </div>
+          ) : row ? (
+            <Detail
+              key={key}
+              row={row}
+              fresh={Boolean(state.row)}
+              accountId={actor?.accountId}
+              open={open}
+              select={select}
+            />
+          ) : data ? (
+            view === 'overview' ? (
+              <Overview
+                rows={data.rows}
+                queues={queues}
                 accountId={actor?.accountId}
-                open={open}
                 select={select}
+                openFor={openFor}
+                goto={goto}
+                ask={askInNewChat}
+                open={open}
+                editQueues={() => setEditingQueues(true)}
               />
-            ) : data ? (
-              view === 'overview' ? (
-                <Overview
-                  rows={data.rows}
-                  queues={queues}
-                  accountId={actor?.accountId}
-                  select={select}
-                  openFor={openFor}
-                  goto={goto}
-                  ask={askInNewChat}
-                  open={open}
-                  editQueues={() => setEditingQueues(true)}
-                />
-              ) : (
-                <Requirements
-                  rows={data.rows}
-                  more={data.more}
-                  select={select}
-                  open={open}
-                  openFor={openFor}
-                  filter={filter}
-                  queues={queues}
-                  accountId={actor?.accountId}
-                  query={query}
-                  setQuery={setQuery}
-                  editQueues={() => setEditingQueues(true)}
-                  setFilter={next => smoothly('list', () => setFilter(next))}
-                />
-              )
             ) : (
-              <Loading />
-            )}
-          </Suspense>
+              <Requirements
+                rows={data.rows}
+                more={data.more}
+                select={select}
+                open={open}
+                openFor={openFor}
+                filter={filter}
+                queues={queues}
+                accountId={actor?.accountId}
+                query={query}
+                setQuery={setQuery}
+                editQueues={() => setEditingQueues(true)}
+                setFilter={next => smoothly('list', () => setFilter(next))}
+              />
+            )
+          ) : (
+            <Loading />
+          )}
         </main>
       </div>
 
-      <Suspense fallback={<OpeningForm cancel={() => { open(null); setEditingQueues(false); }} />}>
-        {editingQueues && (
-          <QueueEditor
-            queues={queues}
-            rows={rows}
-            accountId={actor?.accountId}
-            close={() => setEditingQueues(false)}
-            saved={stored => {
-              setQueues(stored);
-              setEditingQueues(false);
-              setNotice('Status queues saved.');
-            }}
-          />
-        )}
-        {action && (
-          <Dialog
-            key={action.kind + (action.index ?? '') + (action.issue?.key ?? '') + (action.prefill ? 'p' : '')}
-            action={action}
-            row={row}
-            project={project}
-            projects={choices}
-            close={() => open(null)}
-            saved={saved}
-            actor={actor}
-          />
-        )}
-      </Suspense>
+      {editingQueues && (
+        <QueueEditor
+          queues={queues}
+          rows={rows}
+          accountId={actor?.accountId}
+          close={() => setEditingQueues(false)}
+          saved={stored => {
+            setQueues(stored);
+            setEditingQueues(false);
+            setNotice('Status queues saved.');
+          }}
+        />
+      )}
+      {action && (
+        <Dialog
+          key={action.kind + (action.index ?? '') + (action.issue?.key ?? '') + (action.prefill ? 'p' : '')}
+          action={action}
+          row={row}
+          project={project}
+          projects={board?.choices ?? []}
+          close={() => open(null)}
+          saved={saved}
+          actor={actor}
+        />
+      )}
     </div>
   );
 }

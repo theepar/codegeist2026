@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Icon } from './ui.jsx';
+import { FLAGS, emptyStats } from './lib/chatData.js';
 import { ago } from './lib/format.js';
 
 const DAY = 86400000;
@@ -16,6 +17,13 @@ const syncText = {
   saved: 'Synced with your Jira account',
   error: 'Not synced yet',
 };
+
+const safetyRows = [
+  { kind: 'prompt-injection', label: 'Prompt injection blocked' },
+  { kind: 'suspicious-data', label: 'Suspicious Jira text' },
+  { kind: 'off-topic', label: 'Off-topic questions' },
+  { kind: 'waited', label: 'Waited for a free slot' },
+];
 
 function byPeriod(chats) {
   const midnight = new Date().setHours(0, 0, 0, 0);
@@ -42,7 +50,7 @@ function ChatItem({ chat, active, status, open, remove }) {
     <li className={'chat-item' + (active ? ' chat-item-on' : '')}>
       <button type="button" className="chat-open" aria-current={active ? 'true' : undefined} title={chat.title} onClick={open}>
         <span className="chat-title">{chat.title}</span>
-        <small>{status || ago(chat.updatedAt)}</small>
+        <small>{status ?? ago(chat.updatedAt)}</small>
       </button>
       <button type="button" className="icon-btn chat-delete" aria-label={'Delete chat: ' + chat.title} onClick={() => setConfirming(true)}>
         <Icon name="trash" size={16} />
@@ -51,10 +59,34 @@ function ChatItem({ chat, active, status, open, remove }) {
   );
 }
 
-export function ChatHistory({ chats, activeId, busy, waiting, loaded, sync, shown, start, open, remove, saveAll }) {
-  const groups = useMemo(() => byPeriod(chats), [chats]);
-  const status = new Map(busy.map(id => [id, 'Answering']));
-  for (const id of waiting) status.set(id, 'Queued');
+function Safety({ stats }) {
+  const flagged = FLAGS.reduce((sum, kind) => sum + stats[kind], 0);
+  const quiet = safetyRows.every(row => !stats[row.kind]);
+  return (
+    <section className={'safety' + (quiet ? ' safety-quiet' : '')} aria-labelledby="safety-title">
+      <div className="safety-head">
+        <Icon name="shield" size={16} />
+        <h3 id="safety-title">Safety</h3>
+        <span>{flagged ? flagged + ' flagged' : 'Nothing flagged'}</span>
+      </div>
+      <dl className="safety-list">
+        {safetyRows.map(row => (
+          <div key={row.kind} className={'safety-row safety-' + row.kind + (stats[row.kind] ? ' safety-row-on' : '')}>
+            <dt>{row.label}</dt>
+            <dd>{stats[row.kind]}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+const chatStatus = (id, busy, waiting) => {
+  if (busy.includes(id)) return 'Answering';
+  return waiting.includes(id) ? 'Waiting' : null;
+};
+
+export function ChatHistory({ chats, activeId, busy, waiting = [], stats = emptyStats(), loaded, sync, shown, start, open, remove, saveAll }) {
   return (
     <aside className={'card history' + (shown ? ' history-shown' : '')} aria-label="Chat history">
       <button type="button" className="btn btn-primary" onClick={start}>
@@ -69,7 +101,7 @@ export function ChatHistory({ chats, activeId, busy, waiting, loaded, sync, show
           </div>
         )}
         {loaded && !chats.length && <p className="section-note">Your chats will appear here.</p>}
-        {groups.map(group => (
+        {byPeriod(chats).map(group => (
           <section key={group.name} aria-label={group.name}>
             <h3>{group.name}</h3>
             <ul>
@@ -78,7 +110,7 @@ export function ChatHistory({ chats, activeId, busy, waiting, loaded, sync, show
                   key={chat.id}
                   chat={chat}
                   active={chat.id === activeId}
-                  status={status.get(chat.id)}
+                  status={chatStatus(chat.id, busy, waiting)}
                   open={() => open(chat.id)}
                   remove={() => remove(chat.id)}
                 />
@@ -87,6 +119,7 @@ export function ChatHistory({ chats, activeId, busy, waiting, loaded, sync, show
           </section>
         ))}
       </div>
+      <Safety stats={stats} />
       <p className="history-sync" role="status">
         <span className={'status-dot dot-' + (sync === 'error' ? 'orange' : 'blue')} aria-hidden="true" />
         {syncText[sync]}

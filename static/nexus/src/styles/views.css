@@ -285,7 +285,7 @@ div.empty-inline { display: grid; justify-items: start; gap: 8px; }
 .ledger-ai .lozenge-ok::before { background: var(--ok-bold); }
 .ledger-ai .lozenge-warn::before { background: var(--warn-bold); }
 .ledger-ai .btn:not(.btn-primary) { background: var(--inset); color: var(--text); }
-.ledger-ai .ledger-note { color: var(--text) !important; }
+.ledger-ai .ledger-note:not(.text-warn) { color: var(--text); }
 .proof-text { overflow-wrap: anywhere; }
 .proof-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; color: var(--text-subtle); font-size: 12px; line-height: 16px; }
 .ledger-note { font-size: 13px; line-height: 20px; }
@@ -488,6 +488,3 @@ div.empty-inline { display: grid; justify-items: start; gap: 8px; }
 }
 
 .crash { display: grid; place-content: center; min-height: 100vh; }
-
-.req-row { content-visibility: auto; contain-intrinsic-block-size: auto 72px; }
-.req-card { content-visibility: auto; contain-intrinsic-block-size: auto 260px; }

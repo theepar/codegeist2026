@@ -1,9 +1,9 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React from 'react';
 import { Dropdown } from './Dropdown.jsx';
 import { Icon } from './ui.jsx';
 
 function Pager({ issueKey, rows, select }) {
-  const index = useMemo(() => rows.findIndex(row => row.issue.key === issueKey), [rows, issueKey]);
+  const index = rows.findIndex(row => row.issue.key === issueKey);
   if (index < 0 || rows.length < 2) return null;
   const previous = rows[index - 1]?.issue.key;
   const next = rows[index + 1]?.issue.key;
@@ -21,62 +21,24 @@ function Pager({ issueKey, rows, select }) {
 }
 
 export function ProjectPicker({ id, project, choices, change }) {
-  const options = useMemo(() => [{ value: '', label: 'All projects' }, ...choices], [choices]);
   return (
     <>
       <span className="sr" id={id}>Jira project</span>
       <Dropdown
         value={project}
         labelledBy={id}
-        options={options}
+        options={[{ value: '', label: 'All projects' }, ...choices]}
         onChange={change}
       />
     </>
   );
 }
 
-function RequirementSearch({ query, setQuery, search }) {
-  const [draft, setDraft] = useState(query);
-  const timer = useRef(null);
-
-  useLayoutEffect(() => {
-    setDraft(query);
-    return () => clearTimeout(timer.current);
-  }, [query]);
-
-  const change = value => {
-    setDraft(value);
-    clearTimeout(timer.current);
-    if (!value) setQuery('');
-    else timer.current = setTimeout(() => setQuery(value), 120);
-  };
+export function Topbar({ title, scope, issueKey, rows, picker, loading, query, setQuery, search, select, leave, refresh, open }) {
   const submit = event => {
     event.preventDefault();
-    clearTimeout(timer.current);
-    setQuery(draft);
     search();
   };
-  return (
-    <form className="search-box" role="search" onSubmit={submit}>
-      <Icon name="search" size={16} />
-      <label className="sr" htmlFor="req-search">Search requirements</label>
-      <input
-        id="req-search"
-        type="search"
-        value={draft}
-        placeholder="Search requirements"
-        onChange={event => change(event.target.value)}
-      />
-      {draft && (
-        <button type="button" className="icon-btn search-clear" aria-label="Clear search" onClick={() => change('')}>
-          <Icon name="close" size={12} />
-        </button>
-      )}
-    </form>
-  );
-}
-
-export function Topbar({ title, scope, issueKey, rows, picker, loading, cooldown, query, setQuery, search, select, leave, refresh, open }) {
   return (
     <header className="topbar">
       <div className="heading">
@@ -94,13 +56,27 @@ export function Topbar({ title, scope, issueKey, rows, picker, loading, cooldown
       </div>
       <div className="toolbar">
         <div className="mobile-picker">{picker}</div>
-        <RequirementSearch query={query} setQuery={setQuery} search={search} />
+        <form className="search-box" role="search" onSubmit={submit}>
+          <Icon name="search" size={16} />
+          <label className="sr" htmlFor="req-search">Search requirements</label>
+          <input
+            id="req-search"
+            type="search"
+            value={query}
+            placeholder="Search requirements"
+            onChange={event => setQuery(event.target.value)}
+          />
+          {query && (
+            <button type="button" className="icon-btn search-clear" aria-label="Clear search" onClick={() => setQuery('')}>
+              <Icon name="close" size={12} />
+            </button>
+          )}
+        </form>
         <button
           type="button"
           className={'icon-btn icon-btn-solid' + (loading ? ' is-loading' : '')}
           title="Refresh from Jira"
           aria-label="Refresh from Jira"
-          disabled={loading || cooldown}
           onClick={refresh}
         >
           <Icon name="refresh" size={16} />

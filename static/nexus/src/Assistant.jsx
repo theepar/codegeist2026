@@ -1,14 +1,19 @@
-import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChatHistory } from './ChatHistory.jsx';
 import { ProgressBadge } from './ProgressRing.jsx';
 import { RichText } from './RichText.jsx';
 import { Icon } from './ui.jsx';
 import { plural } from './lib/format.js';
-import { smoothly } from './lib/motion.js';
+import { reducedMotion, smoothly } from './lib/motion.js';
 import { byUrgency, nextAction } from './lib/progress.js';
 
 const SUGGESTED_ROWS = 3;
-const MessageText = memo(RichText);
+
+const flagLabels = {
+  'prompt-injection': 'Blocked: looked like a prompt injection',
+  'suspicious-data': 'Jira text treated as data',
+  'off-topic': 'Off topic',
+};
 
 const starters = [
   { tone: 'sky', icon: 'warn', title: 'Find blockers', text: 'What blocks release readiness right now?' },
@@ -20,7 +25,12 @@ const starters = [
 function Message({ message, links, run, retry }) {
   return (
     <div className={'msg enter msg-' + message.role + (message.error ? ' msg-error' : '')} role={message.error ? 'alert' : undefined}>
-      {message.role === 'user' ? <p>{message.text}</p> : <MessageText text={message.text} {...links} />}
+      {message.role === 'user' ? <p>{message.text}</p> : <RichText text={message.text} {...links} />}
+      {message.flags?.length > 0 && (
+        <ul className="msg-flags" aria-label="Safety notes">
+          {message.flags.map(flag => <li key={flag} className="lozenge lozenge-warn">{flagLabels[flag]}</li>)}
+        </ul>
+      )}
       {retry && (
         <div className="msg-actions">
           <button type="button" className="btn" onClick={retry}>Try again</button>
@@ -81,26 +91,22 @@ function Welcome({ rows, send }) {
   );
 }
 
-function Thread({ messages, links, run, retry, answering, queued, cancel }) {
+function WaitNotice({ answering, cancel }) {
+  return (
+    <div className="msg-busy msg-wait enter">
+      <Icon name="clock" size={16} />
+      <span role="status">Waiting for a free slot. {plural(answering, 'chat is answering', 'chats are answering')}.</span>
+      <button type="button" className="btn btn-sm" onClick={cancel}>Cancel</button>
+    </div>
+  );
+}
+
+function Thread({ messages, links, run, retry, answering, queued }) {
   const end = useRef(null);
-  const follow = useRef(true);
-  const lastRole = messages.at(-1)?.role;
 
   useEffect(() => {
-    const thread = end.current.parentElement;
-    const track = () => {
-      follow.current = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 32;
-    };
-    thread.addEventListener('scroll', track, { passive: true });
-    return () => thread.removeEventListener('scroll', track);
-  }, []);
-
-  useLayoutEffect(() => {
-    if (!messages.length || (!follow.current && lastRole !== 'user')) return;
-    const thread = end.current.parentElement;
-    thread.scrollTop = thread.scrollHeight;
-    follow.current = true;
-  }, [messages.length, lastRole, answering, queued]);
+    if (messages.length) end.current?.scrollIntoView({ block: 'end', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }, [messages.length, answering, Boolean(queued)]);
 
   return (
     <>
@@ -110,27 +116,22 @@ function Thread({ messages, links, run, retry, answering, queued, cancel }) {
           message={message}
           links={links}
           run={run}
-          retry={message.error && !answering && index === messages.length - 1 ? () => retry(message.question) : undefined}
+          retry={message.error && !answering && !queued && index === messages.length - 1 ? () => retry(message.question) : undefined}
         />
       ))}
-      {queued && (
-        <p className="msg-busy enter" role="status">
-          <span>Waiting for another chat to finish</span>
-          <button type="button" className="btn btn-sm" onClick={cancel}>Cancel</button>
-        </p>
-      )}
       {answering && (
         <p className="msg-busy enter" role="status">
           <span className="spinner" aria-hidden="true" />
           <span>Reading your requirements</span>
         </p>
       )}
+      {queued && <WaitNotice {...queued} />}
       <div ref={end} className="thread-end" />
     </>
   );
 }
 
-function Composer({ waiting, send }) {
+function Composer({ locked, send }) {
   const [text, setText] = useState('');
   const input = useRef(null);
 
@@ -141,7 +142,7 @@ function Composer({ waiting, send }) {
   const submit = event => {
     event.preventDefault();
     const value = text.trim();
-    if (!value || waiting) return;
+    if (!value || locked) return;
     setText('');
     send(value);
   };
@@ -158,7 +159,7 @@ function Composer({ waiting, send }) {
         placeholder="Ask what blocks sign-off, or describe a requirement"
         onChange={event => setText(event.target.value)}
       />
-      <button type="submit" className="send-btn" disabled={waiting || !text.trim()} aria-label="Send">
+      <button type="submit" className="send-btn" disabled={locked || !text.trim()} aria-label="Send">
         <Icon name="send" size={18} />
       </button>
     </form>
@@ -171,11 +172,12 @@ export function Assistant({ state, store, rows, send, run, select }) {
   const active = chats.find(chat => chat.id === activeId);
   const messages = threads[activeId];
   const answering = busy.includes(activeId);
-  const queued = waiting.includes(activeId);
-  const links = useMemo(() => ({
+  const queued = waiting.includes(activeId) ? { answering: busy.length, cancel: () => store.cancel(activeId) } : null;
+  const links = {
     tracked: new Set(rows.map(row => row.issue.key)),
     issues: new Set(rows.flatMap(row => row.keys)),
-  }), [rows]);
+    select,
+  };
 
   const show = change => {
     setHistoryShown(false);
@@ -211,19 +213,10 @@ export function Assistant({ state, store, rows, send, run, select }) {
             </div>
           )}
           {activeId && messages && (
-            <Thread
-              key={activeId}
-              messages={messages}
-              links={{ ...links, select }}
-              run={run}
-              retry={send}
-              answering={answering}
-              queued={queued}
-              cancel={() => store.cancel(activeId)}
-            />
+            <Thread key={activeId} messages={messages} links={links} run={run} retry={send} answering={answering} queued={queued} />
           )}
         </div>
-        <Composer key={activeId ?? 'new'} waiting={queued || answering || Boolean(activeId && !messages)} send={send} />
+        <Composer key={activeId ?? 'new'} locked={answering || Boolean(queued) || Boolean(activeId && !messages)} send={send} />
       </section>
     </div>
   );
