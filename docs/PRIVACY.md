@@ -35,9 +35,13 @@ NEXUS stores personal data on the signed-in user's own Jira account, as Jira use
 
 Deleting a chat in the assistant deletes its property and removes it from the list. Failed answers are not saved.
 
+## Roles
+
+NEXUS keeps the list of roles, and the Jira account ID and chosen role of each user, in Forge storage hosted by Atlassian. It does not store names there. Anyone who can open NEXUS on the site can see who has which role. Choosing another role replaces the earlier choice. NEXUS checks the Jira admin permission before it adds or deletes a role.
+
 ## Storage and deletion
 
-NEXUS uses Jira Cloud and has no separate project database. Apart from the AI features described above, it does not send issue contents to another service. An external evidence link opens its destination when a user follows it. NEXUS does not fetch or validate the target content.
+Apart from roles, NEXUS keeps its data in Jira Cloud and has no separate project database. Apart from the AI features described above, it does not send issue contents to another service. An external evidence link opens its destination when a user follows it. NEXUS does not fetch or validate the target content.
 
 Issue properties remain in Jira after uninstallation. An authorized Jira user can remove the properties using the Jira issue property REST API. Removing them deletes the saved review data for that issue. Jira issues, labels, transitions and links are managed separately in Jira.
 

@@ -104,7 +104,8 @@ At a **container** width of 1080 px or less, hide minor journey stops. At 920 px
 
 | Component | Construction and behavior |
 | --- | --- |
-| [Sidebar](../static/nexus/src/Sidebar.jsx) | Brand, collapse toggle, project picker, Workspace destinations, Status queue counts, contextual Assistant prompt and signed-in reviewer. Keep all destinations keyboard accessible when collapsed |
+| [Sidebar](../static/nexus/src/Sidebar.jsx) | Brand, collapse toggle, project picker, Workspace destinations, Status queue counts, contextual Assistant prompt and the signed-in user with their role. Keep all destinations keyboard accessible when collapsed |
+| [Role dialog](../static/nexus/src/RoleDialog.jsx) | Welcome screen with the logo until a role is chosen: no close button, Escape has no effect. Later it opens from the sidebar name or the phone role button, lists the people in each role and gives Jira admins Add role and an inline delete confirmation |
 | [Topbar](../static/nexus/src/Topbar.jsx) | Title and scope left. Search up to 320 px, Refresh, Track issue and New requirement right. Detail swaps scope for breadcrumb and previous/next controls |
 | [Buttons and fields](../static/nexus/src/styles/controls.css) | Pill buttons with 8 × 16 px padding, 36 px minimum height and 40 px toolbar height. Use primary for creation, ink on sky, subtle for secondary actions. Preserve visible labels and disabled states |
 | [Dropdown](../static/nexus/src/Dropdown.jsx) | A combobox controls a listbox. Show selection, keyboard highlight and a check. Support arrows, Home, End, Enter, Space, Escape and outside click. Keep the active option visible |

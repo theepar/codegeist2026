@@ -6,7 +6,7 @@ A Jira Cloud site administrator can [install NEXUS](https://developer.atlassian.
 
 These steps create two Jira issues. Use a project where you can safely create and transition work.
 
-1. Open **Apps > NEXUS > New requirement**. Choose a project and a standard issue type such as Story.
+1. Open **Apps > NEXUS**. Choose any role on the welcome screen and select **Continue**. Then select **New requirement**. Choose a project and a standard issue type such as Story.
 2. Set the summary to **Export a filtered report**. Enter these two criteria on separate lines and select **Create requirement**.
 
    ```text

@@ -8,7 +8,7 @@ NEXUS helps a software team decide whether a requirement still has evidence afte
 
 ## First review
 
-1. In Jira, open **Apps > NEXUS**. **Release overview** shows how many requirements, delivery tasks and criteria are done and not done.
+1. In Jira, open **Apps > NEXUS**. The first time, choose your role and select **Continue**. **Release overview** shows how many requirements, delivery tasks and criteria are done and not done.
 2. Select **New requirement**, choose a project and issue type, write a summary and enter one acceptance criterion per line. Alternatively, select **Track issue**, enter a Jira key and select **Set criteria**.
 3. Select **Link work** to connect an existing issue or create a delivery task. When the work is complete, use **Change status** to move the task to a Done status.
 4. Select **Add evidence** for each criterion. Choose the task, describe what you observed and optionally add an HTTPS link to a pull request or test report. You write the evidence. The AI reads it.
@@ -28,6 +28,12 @@ The AI reads each evidence note next to the criterion and the linked task. It an
 ## Assistant chats
 
 The assistant keeps a separate history for each chat. Select **New chat** to start over, pick an earlier chat to continue it, or use the bin icon to delete one. Chats are saved to your own Jira account, so they appear in every tab and on every device where you open NEXUS. Other tabs update at once. Other devices update when you return to NEXUS, or within 20 seconds.
+
+## Roles
+
+Everyone who opens NEXUS chooses one role: Product owner, Developer, Tester or Reviewer. The welcome screen stays open until a role is chosen. To change it later, select your name at the bottom of the sidebar, or the role button at the top on a phone. The same dialog lists who has each role.
+
+Jira admins can add and delete roles there, up to 20. When a role is deleted, the people who had it choose again the next time they open NEXUS. A role describes what someone does. It does not change what they can see or edit.
 
 ## Status queues
 
