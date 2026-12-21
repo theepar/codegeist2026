@@ -3,7 +3,7 @@ import { LABEL, LEGACY_KEY, TRACE_KEY, inspect, linkedKeys, newTrace, validKey }
 
 const fields = ['summary', 'status', 'updated', 'issuelinks', 'project', 'description', 'labels', 'assignee', 'priority'];
 const properties = [TRACE_KEY, LEGACY_KEY];
-const workFields = ['summary', 'status', 'updated', 'labels'];
+const workFields = ['summary', 'status', 'updated', 'labels', 'creator', 'assignee'];
 
 async function jira(path, method = 'GET', data) {
   const response = await requestJira('/rest/api/3/' + path, {
@@ -38,6 +38,12 @@ export async function projects() {
     choices.push(...result.values.map(p => ({ label: p.name + ' (' + p.key + ')', value: p.key })));
     if (result.isLast || !result.values.length || choices.length >= result.total) return choices;
   }
+}
+
+export async function currentUser() {
+  const user = await jira('myself');
+  if (!user.accountId || !user.displayName) throw new Error('Could not identify the signed-in Jira user.');
+  return { accountId: user.accountId, displayName: user.displayName };
 }
 
 export async function issueTypes(project) {

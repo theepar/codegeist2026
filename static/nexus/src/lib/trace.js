@@ -67,7 +67,9 @@ const validProof = proof => proof === null || (
 
 const validReview = item => typeof item?.decision === 'string' && Object.hasOwn(outcomes, item.decision) &&
   validText(item.reason, 900, 10) && validDate(item.at) && validText(item.basis, 16, 16) &&
-  validText(item.coverage, 24);
+  validText(item.coverage, 24) && (item.actor === undefined || (
+    validText(item.actor.accountId, 255) && validText(item.actor.displayName, 255)
+  ));
 
 function validTrace(value) {
   return value?.version === 1 && Array.isArray(value.criteria) &&
@@ -142,9 +144,12 @@ export function inspect(issue, issues) {
   return { ...row, stage: stageFor(row) };
 }
 
-export function decide(row, decision, reason) {
+export function decide(row, decision, reason, actor) {
   if (!Object.hasOwn(outcomes, decision) || !validText(reason, 400, 10)) {
     throw new Error('Select a decision and enter a reason of 10 to 400 characters.');
+  }
+  if (!validText(actor?.accountId, 255) || !validText(actor?.displayName, 255)) {
+    throw new Error('Could not identify the signed-in Jira user. Refresh and try again.');
   }
   if (decision === 'verified' && !row.complete) {
     throw new Error('Finish all linked work and provide current evidence for every criterion.');
@@ -152,6 +157,7 @@ export function decide(row, decision, reason) {
   const record = {
     decision, reason, at: new Date().toISOString(), basis: row.basis,
     coverage: row.criteria.length ? [row.covered, row.criteria.length].join('/') + ' covered' : 'No criteria yet',
+    actor: { accountId: actor.accountId, displayName: actor.displayName },
   };
   return { ...row.trace, reviews: [...row.trace.reviews, record].slice(-20) };
 }

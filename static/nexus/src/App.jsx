@@ -7,7 +7,7 @@ import { Overview } from './Overview.jsx';
 import { Requirements } from './Requirements.jsx';
 import { Icon, Logo } from './ui.jsx';
 import { askCopilot } from './lib/ai.js';
-import { dashboard, detail, projects } from './lib/jira.js';
+import { currentUser, dashboard, detail, projects } from './lib/jira.js';
 
 const notices = {
   new: 'Requirement created in Jira.',
@@ -37,6 +37,15 @@ export function App() {
   const [notice, setNotice] = useState('');
   const [chat, setChat] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [actor, setActor] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    currentUser().then(user => { if (active) setActor(user); }).catch(() => {
+      if (active) setActor({ error: 'Jira profile unavailable. Check app access and refresh.' });
+    });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -171,7 +180,7 @@ export function App() {
       {action && (
         <Dialog key={action.kind + (action.index ?? '') + (action.issue?.key ?? '') + (action.prefill ? 'p' : '')}
           action={action} row={state.row} project={project} projects={board?.choices ?? []}
-          close={() => open(null)} saved={saved} />
+          close={() => open(null)} saved={saved} actor={actor} />
       )}
     </div>
   );

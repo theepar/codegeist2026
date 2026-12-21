@@ -108,7 +108,7 @@ function useChoices(kind, project, creating, issue, update) {
   return { types, relations, moves, loading, loadError };
 }
 
-async function applyAction(action, row, form, rememberWork) {
+async function applyAction(action, row, form, rememberWork, actor) {
   const { kind, issue, index } = action;
   if (kind === 'new') return jira.create(form);
   if (kind === 'track') return jira.track(form.key);
@@ -127,7 +127,7 @@ async function applyAction(action, row, form, rememberWork) {
     await jira.save(row, fresh => attachProof(fresh, index, form.source, form.note.trim(), form.url.trim()));
   }
   if (kind === 'review') {
-    await jira.save(row, fresh => decide(fresh, form.decision, form.reason.trim()));
+    await jira.save(row, fresh => decide(fresh, form.decision, form.reason.trim(), actor));
   }
   if (kind === 'transition') {
     await jira.transition(row, issue, form.transition);
@@ -145,7 +145,7 @@ function canSave(kind, f, creating) {
   return Boolean(f.criteria.trim());
 }
 
-export function Dialog({ action, row, projects, project, close, saved }) {
+export function Dialog({ action, row, projects, project, close, saved, actor }) {
   const { kind, issue, index } = action;
   const ref = useRef(null);
   const [form, update] = useState(() => initialForm(action, row, project));
@@ -185,14 +185,14 @@ export function Dialog({ action, row, projects, project, close, saved }) {
           return;
         }
       }
-      const key = await applyAction(action, row, form, rememberWork);
+      const key = await applyAction(action, row, form, rememberWork, actor);
       saved(key, kind, form.project);
     } catch (err) {
       setError(err.message || 'Unable to save. Refresh and try again.');
       setSaving(false);
     }
   };
-  const disabled = loading || saving || Boolean(loadError) || !canSave(kind, form, creating);
+  const disabled = loading || saving || Boolean(loadError) || (kind === 'review' && !actor?.accountId) || !canSave(kind, form, creating);
   const removing = kind === 'criteria' && pendingRemoval === form.criteria;
   const label = removing ? 'Remove evidence and save' : kind === 'work' && creating ? 'Create and link' : buttons[kind];
 
@@ -250,6 +250,7 @@ export function Dialog({ action, row, projects, project, close, saved }) {
           {kind === 'review' && (
             <>
               {row.criteria.length > 0 && <p className="muted">{row.covered} of {row.criteria.length} criteria have current evidence.</p>}
+              <p className="hint">Reviewer: {actor?.displayName ?? actor?.error ?? 'Loading Jira profile…'}</p>
               {!row.complete && <p className="note-warn">Verification unlocks after all linked work is Done and each criterion has current evidence.</p>}
               <Radios name="decision" value={form.decision} disabled={saving} change={field('decision').change}
                 options={Object.entries(outcomes).filter(([key]) => key !== 'verified' || row.complete)

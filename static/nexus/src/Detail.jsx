@@ -127,6 +127,7 @@ function Work({ row, open, select }) {
             <div>
               <Ext href={'/browse/' + w.key}>{w.key} · {w.fields.summary}</Ext>
               <div><Pill tone={isDone(w) ? 'ok' : 'neutral'}>{w.fields.status.name}</Pill></div>
+              <p className="muted small">Created by {w.fields.creator?.displayName ?? 'Unknown'} · Assigned to {w.fields.assignee?.displayName ?? 'Unassigned'}</p>
             </div>
             {w.fields.labels?.includes(LABEL)
               ? <button type="button" className="btn btn-small" onClick={() => select(w.key)}>Open requirement</button>
@@ -153,7 +154,7 @@ function History({ row, open }) {
               <strong>{outcomes[item.decision]}</strong>
               {item.decision === 'verified' && !(index === 0 && row.verified) && <Pill>Previous version</Pill>}
             </div>
-            <span className="muted small">{item.coverage} · {when(item.at)}</span>
+            <span className="muted small">{item.actor?.displayName ? item.actor.displayName + ' · Reviewer · ' : ''}{item.coverage} · {when(item.at)}</span>
             <p>{item.reason}</p>
           </li>
         ))}
