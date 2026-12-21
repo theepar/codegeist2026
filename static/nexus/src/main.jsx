@@ -13,6 +13,8 @@ import './styles/pager.css';
 import './styles/safety.css';
 import './styles/motion.css';
 
+const THEME_WAIT_MS = 1200;
+
 function skipMotionOnThemeChange() {
   const root = document.documentElement;
   new MutationObserver(() => {
@@ -23,9 +25,13 @@ function skipMotionOnThemeChange() {
 
 skipMotionOnThemeChange();
 
-Promise.resolve().then(() => view.theme.enable())
-  .catch(error => console.warn('Jira theme unavailable, following the system theme.', error));
+const jiraTheme = async () => view.theme.enable();
+const timeout = new Promise(resolve => { setTimeout(resolve, THEME_WAIT_MS); });
 
-createRoot(document.getElementById('root')).render(
+const render = () => createRoot(document.getElementById('root')).render(
   <ErrorBoundary><App /></ErrorBoundary>,
 );
+
+Promise.race([jiraTheme(), timeout])
+  .catch(error => console.warn('Jira theme unavailable, following the system theme.', error))
+  .then(render);

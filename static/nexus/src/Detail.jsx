@@ -1,4 +1,4 @@
-import React, { memo, useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { DeliveryWork } from './DeliveryWork.jsx';
 import { Ledger } from './Ledger.jsx';
 import { ProgressPanel } from './ProgressRing.jsx';
@@ -68,7 +68,7 @@ function NextStep({ row, open }) {
   );
 }
 
-const Trace = memo(function Trace({ row }) {
+function Trace({ row }) {
   const now = stations(row).find(station => station.position === 'current');
   return (
     <section className="card" aria-labelledby="trace-title">
@@ -82,9 +82,9 @@ const Trace = memo(function Trace({ row }) {
       <TraceLine row={row} />
     </section>
   );
-});
+}
 
-const HistoryItem = memo(function HistoryItem({ item, outdated }) {
+function HistoryItem({ item, outdated }) {
   const reviewer = item.actor?.displayName ?? 'Recorded reviewer';
   return (
     <li className="log-item">
@@ -99,7 +99,7 @@ const HistoryItem = memo(function HistoryItem({ item, outdated }) {
       </div>
     </li>
   );
-});
+}
 
 function History({ row, history, open }) {
   return (
@@ -120,7 +120,7 @@ function History({ row, history, open }) {
 
 function RecordTabs({ row, fresh, accountId, open }) {
   const [tab, setTab] = useState('criteria');
-  const history = useMemo(() => reviewsOf(row), [row]);
+  const history = reviewsOf(row);
   const tabs = [
     { id: 'criteria', name: 'Criteria and evidence', count: row.criteria.length },
     { id: 'history', name: 'Sign-off history', count: history.length },
@@ -134,7 +134,7 @@ function RecordTabs({ row, fresh, accountId, open }) {
             type="button"
             className={'tab' + (item.id === tab ? ' tab-on' : '')}
             aria-pressed={item.id === tab}
-            onClick={() => { if (item.id !== tab) smoothly('list', () => setTab(item.id)); }}
+            onClick={() => smoothly('list', () => setTab(item.id))}
           >
             <span>{item.name}</span>
             <span className="tab-count">{item.count}</span>

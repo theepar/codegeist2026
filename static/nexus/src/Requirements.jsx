@@ -1,11 +1,11 @@
-import React, { memo, useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { ProgressBadge } from './ProgressRing.jsx';
-import { ListHead, RequirementRow, useQueueGroups } from './RequirementList.jsx';
+import { everything, ListHead, RequirementRow } from './RequirementList.jsx';
 import { Avatar, Icon, Pill, toneFor, TraceMini } from './ui.jsx';
 import { ago, person, plural } from './lib/format.js';
 import { smoothly } from './lib/motion.js';
-import { nextAction } from './lib/progress.js';
-import { defaultQueues, notDone } from './lib/queues.js';
+import { byUrgency, nextAction } from './lib/progress.js';
+import { defaultQueues, notDone, queueRows } from './lib/queues.js';
 
 const guideSteps = [
   { tone: 'sky', name: 'Define', text: 'Create a requirement or track an existing Jira issue, one criterion per line.' },
@@ -15,7 +15,6 @@ const guideSteps = [
 ];
 
 const MODE_KEY = 'nexus.requirements-view';
-const fallbackQueues = [...defaultQueues, notDone];
 const modes = [
   { id: 'cards', label: 'Cards', icon: 'grid' },
   { id: 'list', label: 'List', icon: 'rows' },
@@ -30,7 +29,6 @@ function useViewMode() {
     }
   });
   const change = next => {
-    if (next === mode) return;
     smoothly('list', () => setMode(next));
     try {
       localStorage.setItem(MODE_KEY, next);
@@ -60,23 +58,19 @@ function ViewSwitch({ mode, change }) {
   );
 }
 
-function useFilteredRows(rows, query) {
-  const index = useMemo(() => rows.map(row => ({
-    row,
-    fields: [row.issue.key, row.issue.fields.summary, row.stage, row.issue.fields.assignee?.displayName, ...row.keys]
-      .filter(Boolean).map(field => field.toLowerCase()),
-  })), [rows]);
-  const term = query.trim().toLowerCase();
-  return useMemo(() => term
-    ? index.filter(({ fields }) => fields.some(field => field.includes(term))).map(({ row }) => row)
-    : rows, [index, term, rows]);
+function matchesQuery(row, raw) {
+  const query = raw.trim().toLowerCase();
+  if (!query) return true;
+  return [row.issue.key, row.issue.fields.summary, row.stage, person(row.issue)?.name, ...row.keys]
+    .filter(Boolean)
+    .some(text => text.toLowerCase().includes(query));
 }
 
-function QueueCards({ groups, active, total, pick }) {
+function QueueCards({ queues, active, rows, accountId, pick }) {
   return (
     <div className="queue-cards" role="group" aria-label="Filter requirements">
-      {groups.map(({ queue, items }) => {
-        const count = items.length;
+      {queues.map(queue => {
+        const count = queueRows(queue, rows, accountId).length;
         const on = queue === active;
         return (
           <button
@@ -89,7 +83,7 @@ function QueueCards({ groups, active, total, pick }) {
             <span className="queue-card-name">{queue.name}</span>
             <strong>{count}</strong>
             <span className="queue-card-bar" aria-hidden="true">
-              <span className={'dot-' + (queue.color ?? 'blue')} style={{ transform: 'scaleX(' + count / total + ')' }} />
+              <span className={'dot-' + (queue.color ?? 'blue')} style={{ transform: 'scaleX(' + count / rows.length + ')' }} />
             </span>
           </button>
         );
@@ -98,7 +92,7 @@ function QueueCards({ groups, active, total, pick }) {
   );
 }
 
-const RequirementCard = memo(function RequirementCard({ row, select, openFor }) {
+function RequirementCard({ row, select, openFor }) {
   const { issue } = row;
   const owner = person(issue);
   const next = nextAction(row);
@@ -128,7 +122,7 @@ const RequirementCard = memo(function RequirementCard({ row, select, openFor }) 
       </div>
     </li>
   );
-});
+}
 
 function Guide() {
   return (
@@ -160,13 +154,13 @@ export function Requirements({ rows, more, select, open, openFor, queues, accoun
   const [guide, setGuide] = useState(() => rows.length > 0 && rows.every(row => !row.criteria.length));
 
   const [mode, setMode] = useViewMode();
-  const fallback = queues.some(queue => queue.id === filter) ? null : fallbackQueues.find(queue => queue.id === filter);
-  const choices = useMemo(() => fallback ? [...queues, fallback] : queues, [queues, fallback]);
-  const groups = useQueueGroups(rows, choices, accountId);
-  const active = groups.find(group => group.queue.id === filter) ?? groups[0];
-  const visible = useFilteredRows(active.items, query);
 
   if (!rows.length) return <NoTracked open={open} />;
+
+  const saved = [everything, ...queues];
+  const active = saved.find(queue => queue.id === filter) ?? [...defaultQueues, notDone].find(queue => queue.id === filter) ?? everything;
+  const cards = saved.includes(active) ? saved : [...saved, active];
+  const visible = byUrgency(queueRows(active, rows, accountId).filter(row => matchesQuery(row, query)));
 
   const clear = () => {
     setQuery('');
@@ -175,7 +169,7 @@ export function Requirements({ rows, more, select, open, openFor, queues, accoun
 
   return (
     <div className="page-stack">
-      <QueueCards groups={groups} active={active.queue} total={rows.length} pick={setFilter} />
+      <QueueCards queues={cards} active={active} rows={rows} accountId={accountId} pick={setFilter} />
 
       <div>
         <div className="board-head">

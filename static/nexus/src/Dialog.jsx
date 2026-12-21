@@ -103,52 +103,47 @@ function initialForm(action, row, project) {
   };
 }
 
-function useOptions(load, target, delay = 0) {
-  const [result, setResult] = useState(null);
-  const current = result?.target === target ? result : null;
+function useChoices(kind, project, creating, issue, update) {
+  const [types, setTypes] = useState([]);
+  const [relations, setRelations] = useState([]);
+  const [moves, setMoves] = useState([]);
+  const [loadError, setLoadError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!target || current) return;
     let active = true;
-    async function request() {
+    async function load() {
+      setLoading(true);
+      setLoadError('');
       try {
-        const options = await load(target);
-        if (active) setResult({ target, options });
+        if (kind === 'work') {
+          const links = await jira.linkTypes();
+          if (!active) return;
+          setRelations(links);
+          update(f => ({ ...f, relation: f.relation || links.find(l => l.value === 'Relates')?.value || '' }));
+        }
+        if (kind === 'transition') {
+          const options = await jira.transitions(issue);
+          if (active) setMoves(options);
+        }
+        if (creating && project) {
+          const options = await jira.issueTypes(project);
+          if (!active) return;
+          setTypes(options);
+          const preferred = kind === 'new' ? 'Story' : 'Task';
+          const choice = options.find(t => t.label === preferred) ?? options.find(t => t.label === 'Task');
+          update(f => ({ ...f, type: choice?.value ?? options[0].value }));
+        }
       } catch (error) {
-        if (active) setResult({ target, error: error.message || 'Unable to load Jira options.' });
+        if (active) setLoadError(error.message);
+      } finally {
+        if (active) setLoading(false);
       }
     }
-    const timer = delay ? setTimeout(request, delay) : null;
-    if (!delay) request();
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [load, target, delay, current]);
-
-  return {
-    options: current?.options ?? [],
-    loading: Boolean(target && !current),
-    error: current?.error,
-    retry: () => setResult(null),
-  };
-}
-
-function useChoices(kind, draft, creating, issue) {
-  const links = useOptions(jira.linkTypes, kind === 'work');
-  const transitions = useOptions(jira.transitions, kind === 'transition' && issue);
-  const types = useOptions(jira.issueTypes, creating && draft.project, kind === 'new' ? 150 : 0);
-  const preferred = kind === 'new' ? 'Story' : 'Task';
-  const type = types.options.find(t => t.label === preferred) ?? types.options.find(t => t.label === 'Task') ?? types.options[0];
-  const relation = links.options.find(l => l.value === 'Relates');
-  return {
-    form: { ...draft, type: draft.type || type?.value || '', relation: draft.relation || relation?.value || '' },
-    types: types.options,
-    relations: links.options,
-    moves: transitions.options,
-    loading: types.loading || links.loading || transitions.loading,
-    failed: [types, links, transitions].find(item => item.error),
-  };
+    load();
+    return () => { active = false; };
+  }, [kind, project, creating, issue, update]);
+  return { types, relations, moves, loading, loadError };
 }
 
 async function applyAction(action, row, form, rememberWork, actor) {
@@ -192,13 +187,13 @@ function canSave(kind, f, creating) {
 export function Dialog({ action, row, projects, project, close: unmount, saved, actor }) {
   const { kind, issue, index } = action;
   const { ref, leave, className } = useModal();
-  const [draft, update] = useState(() => initialForm(action, row, project));
+  const [form, update] = useState(() => initialForm(action, row, project));
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState('');
   const [pendingRemoval, setPendingRemoval] = useState(null);
   const [error, setError] = useState('');
-  const creating = kind === 'new' || (kind === 'work' && draft.mode === 'new');
-  const { form, types, relations, moves, loading, failed } = useChoices(kind, draft, creating, issue);
+  const creating = kind === 'new' || (kind === 'work' && form.mode === 'new');
+  const { types, relations, moves, loading, loadError } = useChoices(kind, form.project, creating, issue, update);
 
   const close = () => leave(unmount);
 
@@ -206,7 +201,7 @@ export function Dialog({ action, row, projects, project, close: unmount, saved, 
     name,
     value: form[name],
     disabled: saving,
-    change: value => update(old => old[name] === value ? old : { ...old, [name]: value, ...(name === 'project' && { type: '' }) }),
+    change: value => update(old => ({ ...old, [name]: value, ...(name === 'project' && { type: '' }) })),
   });
 
   const rememberWork = key => {
@@ -216,7 +211,7 @@ export function Dialog({ action, row, projects, project, close: unmount, saved, 
 
   const submit = async event => {
     event.preventDefault();
-    if (disabled) return;
+    if (saving) return;
     setSaving(true);
     setError('');
     try {
@@ -237,7 +232,7 @@ export function Dialog({ action, row, projects, project, close: unmount, saved, 
     }
   };
 
-  const disabled = loading || saving || Boolean(failed) || (kind === 'review' && !actor?.accountId) || !canSave(kind, form, creating);
+  const disabled = loading || saving || Boolean(loadError) || (kind === 'review' && !actor?.accountId) || !canSave(kind, form, creating);
   const removing = kind === 'criteria' && pendingRemoval === form.criteria;
   const label = removing ? 'Remove evidence and save' : kind === 'work' && creating ? 'Create and link' : buttons[kind];
 
@@ -286,7 +281,7 @@ export function Dialog({ action, row, projects, project, close: unmount, saved, 
                   { label: 'Create and link a new Jira issue', value: 'new' },
                 ]}
               />
-              <Choice {...field('relation')} options={relations} disabled={saving || !relations.length} label="Issue link relationship" />
+              <Choice {...field('relation')} options={relations} label="Issue link relationship" />
               {created && (
                 <div className="callout callout-warn enter">
                   <div className="callout-body">
@@ -305,7 +300,7 @@ export function Dialog({ action, row, projects, project, close: unmount, saved, 
           {creating && (
             <>
               {kind === 'work' && <p className="muted small">New delivery issue will be created in project {form.project}.</p>}
-              <Choice {...field('type')} options={types} disabled={saving || !types.length} label="Issue type" />
+              <Choice {...field('type')} options={types} label="Issue type" />
               <Field {...field('summary')} label="Summary" placeholder="Short requirement or task summary" />
               <p className="hint">If your Jira project enforces custom required fields, create the issue in Jira first and track its key.</p>
             </>
@@ -414,19 +409,18 @@ export function Dialog({ action, row, projects, project, close: unmount, saved, 
               {moves.length > 0 ? (
                 <Choice {...field('transition')} options={moves} label="Target transition" />
               ) : (
-                !loading && !failed && <p className="hint">No direct screenless transitions available. Open the issue in Jira to transition with required fields.</p>
+                !loading && <p className="hint">No direct screenless transitions available. Open the issue in Jira to transition with required fields.</p>
               )}
             </>
           )}
 
           {loading && <p className="muted small" role="status">Loading Jira options…</p>}
 
-          {(failed?.error || error) && (
+          {(error || loadError) && (
             <div className="callout callout-err enter" role="alert">
               <div className="callout-body">
                 <Icon name="warn" size={18} weight="bold" />
-                <div><strong>Action failed.</strong> {failed?.error || error}</div>
-                {failed && <button type="button" className="btn btn-sm" onClick={failed.retry}>Retry options</button>}
+                <div><strong>Action failed.</strong> {error || loadError}</div>
               </div>
             </div>
           )}

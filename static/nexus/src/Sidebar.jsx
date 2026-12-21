@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Avatar, Icon, Logo } from './ui.jsx';
 import { plural } from './lib/format.js';
 import { queueRows } from './lib/queues.js';
@@ -37,7 +37,6 @@ function PrimaryNav({ current, total, goto }) {
 }
 
 function QueueNav({ queues, rows, accountId, activeId, goto, edit }) {
-  const counts = useMemo(() => queues.map(queue => queueRows(queue, rows, accountId).length), [queues, rows, accountId]);
   return (
     <nav className="nav-section nav-filters" aria-label="Status queue">
       <div className="nav-heading-row">
@@ -53,7 +52,7 @@ function QueueNav({ queues, rows, accountId, activeId, goto, edit }) {
           <Icon name="sliders" size={16} />
         </button>
       </div>
-      {queues.map((queue, index) => {
+      {queues.map(queue => {
         const active = activeId === queue.id;
         return (
           <button
@@ -66,7 +65,7 @@ function QueueNav({ queues, rows, accountId, activeId, goto, edit }) {
           >
             <span className={'status-dot dot-' + queue.color} aria-hidden="true" />
             <span className="nav-text">{queue.name}</span>
-            <span className="nav-count">{counts[index]}</span>
+            <span className="nav-count">{queueRows(queue, rows, accountId).length}</span>
           </button>
         );
       })}

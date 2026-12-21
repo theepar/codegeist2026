@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { ReleaseHero, StatCard } from './Hero.jsx';
 import { Pager, usePaging } from './Pager.jsx';
-import { ListHead, QueueTabs, RequirementRow, useQueueGroups } from './RequirementList.jsx';
+import { everything, ListHead, QueueTabs, RequirementRow } from './RequirementList.jsx';
 import { Avatar, decisionTone, Icon, Pill } from './ui.jsx';
 import { ago, plural } from './lib/format.js';
 import { smoothly } from './lib/motion.js';
@@ -81,7 +81,7 @@ function Stats({ rows, tasks, goto, select, openFor }) {
 }
 
 function ReleaseJourney({ rows }) {
-  const steps = useMemo(() => releaseSteps(rows), [rows]);
+  const steps = releaseSteps(rows);
   const stop = steps.find(step => !step.minor && step.through < rows.length);
   return (
     <section className="card" aria-labelledby="journey-title">
@@ -114,8 +114,9 @@ function ReleaseJourney({ rows }) {
 
 function ListCard({ rows, queues, accountId, select, goto, editQueues }) {
   const [filter, setFilter] = useState('all');
-  const tabs = useQueueGroups(rows, queues, accountId);
-  const { queue: active, items: matching } = tabs.find(group => group.queue.id === filter) ?? tabs[0];
+  const tabs = [everything, ...queues];
+  const active = tabs.find(queue => queue.id === filter) ?? everything;
+  const matching = byUrgency(queueRows(active, rows, accountId));
   const paging = usePaging(matching, LIST_PAGE);
   const pick = id => smoothly('list', () => {
     setFilter(id);
@@ -124,7 +125,7 @@ function ListCard({ rows, queues, accountId, select, goto, editQueues }) {
   return (
     <section className="card list-card" aria-label="Requirements">
       <header className="section-head">
-        <QueueTabs tabs={tabs} active={active} accountId={accountId} pick={pick} edit={editQueues} />
+        <QueueTabs tabs={tabs} active={active} rows={rows} accountId={accountId} pick={pick} edit={editQueues} />
         <button type="button" className="btn btn-subtle" onClick={() => goto('requirements', active.id)}>
           {matching.length > LIST_PAGE ? 'Show all ' + matching.length : 'Open list'}
         </button>
@@ -165,8 +166,7 @@ function DecisionItem({ item, select }) {
 }
 
 function Decisions({ rows, select }) {
-  const decisions = useMemo(() => recentDecisions(rows), [rows]);
-  const paging = usePaging(decisions, DECISION_PAGE);
+  const paging = usePaging(recentDecisions(rows), DECISION_PAGE);
   return (
     <section className="card decisions-card" aria-labelledby="decisions-title">
       <header className="section-head">
@@ -216,8 +216,8 @@ function AskBox({ ask }) {
 }
 
 export function Overview({ rows, queues, accountId, select, openFor, goto, ask, open, editQueues }) {
-  const totals = useMemo(() => releaseTotals(rows), [rows]);
   if (!rows.length) return <EmptyBoard open={open} goto={goto} />;
+  const totals = releaseTotals(rows);
   const left = totals.requirements.done < totals.requirements.total;
   return (
     <div className="page-stack">

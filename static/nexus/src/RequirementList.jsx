@@ -1,24 +1,16 @@
-import React, { memo, useMemo } from 'react';
+import React from 'react';
 import { ProgressBadge } from './ProgressRing.jsx';
 import { Avatar, Icon, Pill, toneFor, TraceMini } from './ui.jsx';
 import { ago, person } from './lib/format.js';
-import { byUrgency, nextAction } from './lib/progress.js';
+import { nextAction } from './lib/progress.js';
 import { queueRows } from './lib/queues.js';
 
-const everything = { id: 'all', name: 'All', stages: [], statuses: [], owner: 'any' };
+export const everything = { id: 'all', name: 'All', stages: [], statuses: [], owner: 'any' };
 
-export function useQueueGroups(rows, queues, accountId) {
-  const ordered = useMemo(() => byUrgency(rows), [rows]);
-  return useMemo(() => [
-    { queue: everything, items: ordered },
-    ...queues.map(queue => ({ queue, items: queueRows(queue, ordered, accountId) })),
-  ], [ordered, queues, accountId]);
-}
-
-export function QueueTabs({ tabs, active, accountId, pick, edit }) {
+export function QueueTabs({ tabs, active, rows, accountId, pick, edit }) {
   return (
     <div className="tabs" role="group" aria-label="Filter requirements">
-      {tabs.map(({ queue, items }) => (
+      {tabs.map(queue => (
         <button
           key={queue.id}
           type="button"
@@ -27,7 +19,7 @@ export function QueueTabs({ tabs, active, accountId, pick, edit }) {
           onClick={() => pick(queue.id)}
         >
           <span>{queue.name}</span>
-          <span className="tab-count">{items.length}</span>
+          <span className="tab-count">{queueRows(queue, rows, accountId).length}</span>
         </button>
       ))}
       <button
@@ -56,7 +48,7 @@ export function ListHead() {
   );
 }
 
-export const RequirementRow = memo(function RequirementRow({ row, select }) {
+export function RequirementRow({ row, select }) {
   const owner = person(row.issue);
   return (
     <li className="req-row" style={{ '--row-name': 'req-' + row.issue.key }}>
@@ -82,4 +74,4 @@ export const RequirementRow = memo(function RequirementRow({ row, select }) {
       <Pill tone={toneFor(row)}>{row.stage}</Pill>
     </li>
   );
-});
+}

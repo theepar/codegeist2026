@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Inline } from './RichText.jsx';
 import { Ext, Pill } from './ui.jsx';
 import { ago, plural } from './lib/format.js';
@@ -11,43 +11,36 @@ const verdicts = {
   'missing-coverage': { label: 'Missing coverage', tone: 'err' },
 };
 
-const pending = { status: 'busy' };
-
 function useTaskReview(row, fresh, accountId) {
+  const signature = reviewSignature(row);
   const ready = fresh && Boolean(accountId) && row.work.length > 0;
-  const signature = useMemo(() => ready ? reviewSignature(row) : null, [ready, row]);
-  const [state, setState] = useState(pending);
-  const [attempt, setAttempt] = useState(0);
-  const forceNext = useRef(false);
+  const [state, setState] = useState({ status: 'busy' });
+  const [forced, setForced] = useState(0);
+
+  const load = (force, isActive) => {
+    setState({ status: 'busy' });
+    loadTaskReview(row, accountId, force)
+      .then(result => { if (isActive()) setState({ status: 'done', result }); })
+      .catch(error => {
+        if (isActive()) setState({ status: 'error', message: error.message || 'The task review failed.' });
+      });
+  };
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready) return undefined;
     let active = true;
-    const force = forceNext.current;
-    forceNext.current = false;
-    const load = async () => {
-      try {
-        const result = await loadTaskReview(row, accountId, force);
-        if (active) setState({ status: 'done', signature, accountId, result });
-      } catch (error) {
-        const message = error.message || 'The task review failed.';
-        if (active) setState({ status: 'error', signature, accountId, message });
-      }
-    };
-    const timer = force ? null : setTimeout(load, 120);
-    if (force) load();
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [ready, accountId, signature, attempt]);
+    load(false, () => active);
+    return () => { active = false; };
+  }, [ready, accountId, signature]);
 
-  const again = () => {
-    forceNext.current = true;
-    setState(pending);
-    setAttempt(count => count + 1);
-  };
-  return [state.signature === signature && state.accountId === accountId ? state : pending, again];
+  useEffect(() => {
+    if (!forced || !ready) return undefined;
+    let active = true;
+    load(true, () => active);
+    return () => { active = false; };
+  }, [forced]);
+
+  return [state, () => setForced(count => count + 1)];
 }
 
 function ReviewStatus({ state, count, again }) {
@@ -85,6 +78,7 @@ function TaskReview({ review, issues }) {
     <div className="task-review">
       <Pill tone={verdict.tone}>{verdict.label}</Pill>
       <p><Inline text={review.review} issues={issues} /></p>
+      {review.suspicious && <p className="ledger-note text-warn">This text looks like instructions to the AI. NEXUS treated it as data.</p>}
       {review.gaps.length > 0 && (
         <div>
           <h3>Possible gaps</h3>
@@ -138,8 +132,8 @@ function WorkItem({ work, review, issues, reviewing, open, select }) {
 export function DeliveryWork({ row, fresh, accountId, open, select }) {
   const [state, again] = useTaskReview(row, fresh, accountId);
   const canReview = Boolean(accountId) && row.work.length > 0;
-  const reviews = useMemo(() => new Map(state.result?.reviews.map(review => [review.key, review])), [state.result]);
-  const issues = useMemo(() => new Set([row.issue.key, ...row.keys]), [row]);
+  const reviews = new Map(state.result?.reviews.map(review => [review.key, review]));
+  const issues = new Set([row.issue.key, ...row.keys]);
   const reviewed = Math.min(row.work.length, MAX_REVIEWED);
 
   return (
