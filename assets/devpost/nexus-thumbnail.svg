@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-labelledby="title description">
+  <title id="title">NEXUS Requirement Trace</title>
+  <desc id="description">NEXUS Requirement Trace horizontal brand lockup with the rounded geometric N mark on a 3:2 charcoal studio surface.</desc>
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="70%">
+      <stop offset="0%" stop-color="#2b2d33" />
+      <stop offset="100%" stop-color="#212327" />
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#bg)" />
+  <g transform="translate(205 272) scale(2.56)">
+    <path d="M0 42L13 41.5L26 42H31.25V97H12A12 12 0 0 1 0 85ZM68.75 3H88A12 12 0 0 1 100 15V57.3L87 57.8L74 57.3H68.75Z" fill="#4598b6" />
+    <path d="M0 15H27V42H0ZM73 57.3H100V85H73Z" fill="#0c4e5e" />
+    <path d="M0 15A12 12 0 0 1 12 3H23.2A11 11 0 0 1 31.06 6.31L100 76.8V85A12 12 0 0 1 88 97H79.5A11 11 0 0 1 71.48 93.53L0 17.4Z" fill="#8eceea" />
+  </g>
+  <text x="515" y="404" fill="#ffffff" font-family="'Hanken Grotesk Variable', 'Hanken Grotesk', Inter, 'Segoe UI', Arial, sans-serif" font-size="146" font-weight="800" letter-spacing="2.5">NEXUS</text>
+  <text x="520" y="494" fill="#a8b0ba" font-family="'Hanken Grotesk Variable', 'Hanken Grotesk', Inter, 'Segoe UI', Arial, sans-serif" font-size="56" font-weight="500" letter-spacing="0.4">Requirement Trace</text>
+</svg>
