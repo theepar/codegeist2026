@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Icon } from './ui.jsx';
 import { FLAGS, emptyStats } from './lib/chatData.js';
 import { ago } from './lib/format.js';
+import { audienceLabel } from './lib/sharedChats.js';
 
 const DAY = 86400000;
 
@@ -59,6 +60,29 @@ function ChatItem({ chat, active, status, open, remove }) {
   );
 }
 
+function SharedList({ shared, roles, open }) {
+  if (!shared.chats.length) return null;
+  return (
+    <section aria-label="Shared chats">
+      <h3>Shared chats</h3>
+      <ul>
+        {shared.chats.map(chat => {
+          const active = chat.id === shared.openId;
+          const owner = chat.mine ? 'You' : shared.names.get(chat.owner) ?? 'A teammate';
+          return (
+            <li key={chat.id} className={'chat-item chat-item-shared' + (active ? ' chat-item-on' : '')}>
+              <button type="button" className="chat-open" aria-current={active ? 'true' : undefined} title={chat.title} onClick={() => open(chat.id)}>
+                <span className="chat-title">{chat.title}</span>
+                <small className="chat-title">{owner}, {audienceLabel(chat.audience, roles)}</small>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function Safety({ stats }) {
   const flagged = FLAGS.reduce((sum, kind) => sum + stats[kind], 0);
   const quiet = safetyRows.every(row => !stats[row.kind]);
@@ -86,7 +110,9 @@ const chatStatus = (id, busy, waiting) => {
   return waiting.includes(id) ? 'Waiting' : null;
 };
 
-export function ChatHistory({ chats, activeId, busy, waiting = [], stats = emptyStats(), loaded, sync, shown, start, open, remove, saveAll }) {
+export function ChatHistory({
+  chats, activeId, busy, waiting = [], stats = emptyStats(), loaded, sync, shown, start, open, remove, saveAll, shared, roles, openShared,
+}) {
   return (
     <aside className={'card history' + (shown ? ' history-shown' : '')} aria-label="Chat history">
       <button type="button" className="btn btn-primary" onClick={start}>
@@ -94,6 +120,7 @@ export function ChatHistory({ chats, activeId, busy, waiting = [], stats = empty
         New chat
       </button>
       <div className="history-list">
+        <SharedList shared={shared} roles={roles} open={openShared} />
         {!loaded && !chats.length && (
           <div aria-hidden="true" className="history-loading">
             <span className="skeleton-line" />

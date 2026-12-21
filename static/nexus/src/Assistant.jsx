@@ -1,19 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
+import { AskAgent } from './AskAgent.jsx';
 import { ChatHistory } from './ChatHistory.jsx';
+import { Answering, Composer, Message, OpeningChat, ThreadEnd } from './ChatParts.jsx';
 import { ProgressBadge } from './ProgressRing.jsx';
-import { RichText } from './RichText.jsx';
+import { ShareDialog } from './ShareDialog.jsx';
+import { SharedChat } from './SharedChat.jsx';
 import { Icon } from './ui.jsx';
 import { plural } from './lib/format.js';
-import { reducedMotion, smoothly } from './lib/motion.js';
+import { smoothly } from './lib/motion.js';
 import { byUrgency, nextAction } from './lib/progress.js';
+import { turnsFrom } from './lib/sharedChats.js';
+import { useSharedChats } from './lib/useSharedChats.js';
 
 const SUGGESTED_ROWS = 3;
-
-const flagLabels = {
-  'prompt-injection': 'Blocked: looked like a prompt injection',
-  'suspicious-data': 'Jira text treated as data',
-  'off-topic': 'Off topic',
-};
 
 const starters = [
   { tone: 'sky', icon: 'warn', title: 'Find blockers', text: 'What blocks release readiness right now?' },
@@ -21,31 +20,6 @@ const starters = [
   { tone: 'plain', icon: 'shield', title: 'Spot missing evidence', text: 'Which criteria still need evidence?' },
   { tone: 'navy', icon: 'list', title: 'Draft criteria', text: 'Draft acceptance criteria for a password reset flow' },
 ];
-
-function Message({ message, links, run, retry }) {
-  return (
-    <div className={'msg enter msg-' + message.role + (message.error ? ' msg-error' : '')} role={message.error ? 'alert' : undefined}>
-      {message.role === 'user' ? <p>{message.text}</p> : <RichText text={message.text} {...links} />}
-      {message.flags?.length > 0 && (
-        <ul className="msg-flags" aria-label="Safety notes">
-          {message.flags.map(flag => <li key={flag} className="lozenge lozenge-warn">{flagLabels[flag]}</li>)}
-        </ul>
-      )}
-      {retry && (
-        <div className="msg-actions">
-          <button type="button" className="btn" onClick={retry}>Try again</button>
-        </div>
-      )}
-      {message.actions?.length > 0 && (
-        <div className="msg-actions">
-          {message.actions.map((action, index) => (
-            <button key={index} type="button" className="btn" onClick={() => run(action)}>{action.label}</button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 function Welcome({ rows, send }) {
   return (
@@ -101,73 +75,66 @@ function WaitNotice({ answering, cancel }) {
   );
 }
 
-function Thread({ messages, links, run, retry, answering, queued }) {
-  const end = useRef(null);
-
-  useEffect(() => {
-    if (messages.length) end.current?.scrollIntoView({ block: 'end', behavior: reducedMotion() ? 'auto' : 'smooth' });
-  }, [messages.length, answering, Boolean(queued)]);
-
+function Thread({ messages, author, links, run, retry, answering, queued }) {
   return (
     <>
       {messages.map((message, index) => (
         <Message
           key={index}
           message={message}
+          author={author}
           links={links}
           run={run}
           retry={message.error && !answering && !queued && index === messages.length - 1 ? () => retry(message.question) : undefined}
         />
       ))}
-      {answering && (
-        <p className="msg-busy enter" role="status">
-          <span className="spinner" aria-hidden="true" />
-          <span>Reading your requirements</span>
-        </p>
-      )}
+      {answering && <Answering />}
       {queued && <WaitNotice {...queued} />}
-      <div ref={end} className="thread-end" />
+      <ThreadEnd count={messages.length} state={answering ? 'answering' : queued ? 'queued' : 'idle'} />
     </>
   );
 }
 
-function Composer({ locked, send }) {
-  const [text, setText] = useState('');
-  const input = useRef(null);
-
-  useEffect(() => {
-    input.current?.focus({ preventScroll: true });
-  }, []);
-
-  const submit = event => {
-    event.preventDefault();
-    const value = text.trim();
-    if (!value || locked) return;
-    setText('');
-    send(value);
-  };
-
+function PrivateChat({ chat, messages, activeId, author, rows, links, answering, queued, notice, menu, share, send, run }) {
+  const shareable = !answering && !queued && turnsFrom(messages ?? []).length > 0;
+  const lastQuestion = messages?.findLast(message => message.role === 'user')?.text;
   return (
-    <form className="composer chat-input" onSubmit={submit}>
-      <label className="sr" htmlFor="assistant-input">Message the assistant</label>
-      <input
-        ref={input}
-        id="assistant-input"
-        type="text"
-        value={text}
-        maxLength={800}
-        placeholder="Ask what blocks sign-off, or describe a requirement"
-        onChange={event => setText(event.target.value)}
-      />
-      <button type="submit" className="send-btn" disabled={locked || !text.trim()} aria-label="Send">
-        <Icon name="send" size={18} />
-      </button>
-    </form>
+    <section className="card chat" aria-label="Conversation">
+      <header className="chat-head">
+        {menu}
+        <h2 className="section-title">{chat?.title ?? 'New chat'}</h2>
+        <span className="lozenge" title="Only you can see this chat">Only you</span>
+        {share && shareable && <button type="button" className="btn btn-sm" onClick={share}>Share</button>}
+        <AskAgent className="btn btn-sm" prompt={lastQuestion ?? 'What blocks the release right now?'} />
+      </header>
+      {notice && <p className="callout callout-warn" role="status">{notice}</p>}
+      <div className="thread" role="log" aria-live="polite">
+        {!activeId && <Welcome rows={rows} send={send} />}
+        {activeId && !messages && <OpeningChat />}
+        {activeId && messages && (
+          <Thread
+            key={activeId}
+            messages={messages}
+            author={author}
+            links={links}
+            run={run}
+            retry={send}
+            answering={answering}
+            queued={queued}
+          />
+        )}
+      </div>
+      <Composer key={activeId ?? 'new'} locked={answering || Boolean(queued) || Boolean(activeId && !messages)} send={send} />
+    </section>
   );
 }
 
-export function Assistant({ state, store, rows, send, run, select }) {
+export function Assistant({ state, store, rows, project, send, run, select, actor, roles }) {
   const [historyShown, setHistoryShown] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const shared = useSharedChats(actor?.accountId, roles?.mine);
+  const roleList = roles?.roles ?? [];
+  const author = actor?.displayName ?? 'You';
   const { chats, threads, activeId, busy, waiting, message } = state;
   const active = chats.find(chat => chat.id === activeId);
   const messages = threads[activeId];
@@ -184,40 +151,71 @@ export function Assistant({ state, store, rows, send, run, select }) {
     smoothly('list', change);
   };
 
+  const showPrivate = change => show(() => {
+    shared.close();
+    change();
+  });
+
+  const menu = (
+    <button type="button" className="btn btn-sm chat-menu" aria-expanded={historyShown} onClick={() => setHistoryShown(shown => !shown)}>
+      <Icon name="sidebar" size={14} />
+      Chats ({chats.length + shared.chats.length})
+    </button>
+  );
+
   return (
     <div className="assistant">
       <ChatHistory
         {...state}
+        activeId={shared.chat ? null : activeId}
         shown={historyShown}
-        start={() => show(store.start)}
-        open={id => show(() => { store.open(id); })}
+        shared={shared}
+        roles={roleList}
+        openShared={id => show(() => shared.open(id))}
+        start={() => showPrivate(store.start)}
+        open={id => showPrivate(() => { store.open(id); })}
         remove={id => { store.remove(id); }}
         saveAll={store.saveAll}
       />
-      <section className="card chat" aria-label="Conversation">
-        <header className="chat-head">
-          <button type="button" className="btn btn-sm chat-menu" aria-expanded={historyShown} onClick={() => setHistoryShown(shown => !shown)}>
-            <Icon name="sidebar" size={14} />
-            Chats ({chats.length})
-          </button>
-          <h2 className="section-title">{active?.title ?? 'New chat'}</h2>
-        </header>
-        {message && <p className="callout callout-warn" role="status">{message}</p>}
-        <div className="thread" role="log" aria-live="polite">
-          {!activeId && <Welcome rows={rows} send={send} />}
-          {activeId && !messages && (
-            <div className="history-loading" role="status">
-              <span className="sr">Opening chat</span>
-              <span className="skeleton-line" />
-              <span className="skeleton-line" />
-            </div>
-          )}
-          {activeId && messages && (
-            <Thread key={activeId} messages={messages} links={links} run={run} retry={send} answering={answering} queued={queued} />
-          )}
-        </div>
-        <Composer key={activeId ?? 'new'} locked={answering || Boolean(queued) || Boolean(activeId && !messages)} send={send} />
-      </section>
+      {shared.chat ? (
+        <SharedChat
+          shared={shared}
+          accountId={actor.accountId}
+          actorName={author}
+          roles={roleList}
+          project={project}
+          links={links}
+          run={run}
+          menu={menu}
+          edit={() => setSharing(true)}
+        />
+      ) : (
+        <PrivateChat
+          chat={active}
+          messages={messages}
+          activeId={activeId}
+          author={author}
+          rows={rows}
+          links={links}
+          answering={answering}
+          queued={queued}
+          notice={message || shared.notice}
+          menu={menu}
+          share={actor?.accountId ? () => setSharing(true) : undefined}
+          send={send}
+          run={run}
+        />
+      )}
+      {sharing && (
+        <ShareDialog
+          audience={shared.chat?.audience}
+          people={shared.chat?.people}
+          roles={roleList}
+          save={shared.chat ? shared.changeAudience : audience => shared.share(active.title, messages, audience)}
+          stop={shared.chat?.mine ? shared.stop : undefined}
+          close={() => setSharing(false)}
+        />
+      )}
     </div>
   );
 }

@@ -1,0 +1,110 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { RichText } from './RichText.jsx';
+import { Icon } from './ui.jsx';
+import { stamp } from './lib/format.js';
+import { reducedMotion } from './lib/motion.js';
+
+const flagLabels = {
+  'prompt-injection': 'Blocked: looked like a prompt injection',
+  'suspicious-data': 'Jira text treated as data',
+  'off-topic': 'Off topic',
+};
+
+export function Message({ message, author, note, peer = false, links, run, retry }) {
+  const fromUser = message.role === 'user';
+  const side = fromUser ? (peer ? 'peer' : 'mine') : 'assistant';
+  return (
+    <div className={'turn enter turn-' + side}>
+      <p className="msg-meta">
+        <strong>{fromUser ? author : 'Assistant'}</strong>
+        {message.at && <time dateTime={message.at}>{stamp(message.at)}</time>}
+        {note && <span>{note}</span>}
+      </p>
+      <div
+        className={'msg msg-' + message.role + (peer ? ' msg-peer' : '') + (message.error ? ' msg-error' : '')}
+        role={message.error ? 'alert' : undefined}
+      >
+        {fromUser ? <p>{message.text}</p> : <RichText text={message.text} {...links} />}
+        {message.flags?.length > 0 && (
+          <ul className="msg-flags" aria-label="Safety notes">
+            {message.flags.map(flag => <li key={flag} className="lozenge lozenge-warn">{flagLabels[flag]}</li>)}
+          </ul>
+        )}
+        {retry && (
+          <div className="msg-actions">
+            <button type="button" className="btn" onClick={retry}>Try again</button>
+          </div>
+        )}
+        {message.actions?.length > 0 && (
+          <div className="msg-actions">
+            {message.actions.map((action, index) => (
+              <button key={index} type="button" className="btn" onClick={() => run(action)}>{action.label}</button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function Answering() {
+  return (
+    <p className="msg-busy enter" role="status">
+      <span className="spinner" aria-hidden="true" />
+      <span>Reading your requirements</span>
+    </p>
+  );
+}
+
+export function OpeningChat() {
+  return (
+    <div className="history-loading" role="status">
+      <span className="sr">Opening chat</span>
+      <span className="skeleton-line" />
+      <span className="skeleton-line" />
+    </div>
+  );
+}
+
+export function ThreadEnd({ count, state = '' }) {
+  const end = useRef(null);
+  useEffect(() => {
+    if (count) end.current?.scrollIntoView({ block: 'end', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }, [count, state]);
+  return <div ref={end} className="thread-end" />;
+}
+
+export function Composer({ locked, send, placeholder = 'Ask what blocks sign-off, or describe a requirement' }) {
+  const [text, setText] = useState('');
+  const input = useRef(null);
+
+  useEffect(() => {
+    input.current?.focus({ preventScroll: true });
+  }, []);
+
+  const submit = event => {
+    event.preventDefault();
+    const value = text.trim();
+    if (!value || locked) return;
+    setText('');
+    send(value);
+  };
+
+  return (
+    <form className="composer chat-input" onSubmit={submit}>
+      <label className="sr" htmlFor="assistant-input">Message the assistant</label>
+      <input
+        ref={input}
+        id="assistant-input"
+        type="text"
+        value={text}
+        maxLength={800}
+        placeholder={placeholder}
+        onChange={event => setText(event.target.value)}
+      />
+      <button type="submit" className="send-btn" disabled={locked || !text.trim()} aria-label="Send">
+        <Icon name="send" size={18} />
+      </button>
+    </form>
+  );
+}

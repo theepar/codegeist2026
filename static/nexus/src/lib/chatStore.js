@@ -64,7 +64,7 @@ export function createChatStore({ ask, now = () => new Date().toISOString(), new
     try {
       const result = await ask(question, history, rows);
       const flags = cleanFlags(result.flags);
-      return { id: newId(), role: 'assistant', text: result.reply, actions: result.actions, ...(flags.length && { flags }) };
+      return { id: newId(), role: 'assistant', text: result.reply, at: now(), actions: result.actions, ...(flags.length && { flags }) };
     } catch (error) {
       return { id: newId(), role: 'assistant', error: true, question, text: error.message };
     }
@@ -103,7 +103,7 @@ export function createChatStore({ ask, now = () => new Date().toISOString(), new
     }
     const thread = threadOf(state, id) ?? [];
     const before = thread.at(-1)?.error ? splitThread(thread).done : thread;
-    const asked = { id: newId(), role: 'user', text: question };
+    const asked = { id: newId(), role: 'user', text: question, at: now() };
     set({ activeId: id, message: '', threads: { ...state.threads, [id]: [...before, asked] } });
     const job = { id, question, rows, asked, history: before.map(({ role, text }) => ({ role, text })) };
     await (state.busy.length < MAX_ANSWERING ? answer(job) : wait(job));

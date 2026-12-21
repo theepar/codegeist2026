@@ -1,6 +1,8 @@
 import light from '@tokens/atlassian-light-brand-refresh.js';
 import dark from '@tokens/atlassian-dark-brand-refresh.js';
 import { samples } from '../../scripts/sample-data.mjs';
+import * as roles from '../../src/roles.js';
+import * as sharedChats from '../../src/sharedChats.js';
 import { buildIssues, people } from './sample-issues.js';
 import { TRACE_KEY } from '../../static/nexus/src/lib/trace.js';
 
@@ -30,56 +32,48 @@ export const view = {
   },
 };
 
+export const rovo = {
+  isEnabled: async () => !query.has('noRovo'),
+  open: async payload => { window.testCalls.push(['rovo', payload]); },
+};
+
 export const router = { open: async url => { window.testCalls.push(['open', url]); } };
 
 const ok = body => ({ ok: true, status: 200, json: async () => body });
 const fail = status => ({ ok: false, status, json: async () => ({}) });
 const paragraph = text => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
 
-const startingRoles = [
-  { id: 'product-owner', name: 'Product owner', note: 'Writes requirements and acceptance criteria' },
-  { id: 'developer', name: 'Developer', note: 'Links and finishes the delivery work' },
-  { id: 'tester', name: 'Tester', note: 'Records evidence for each criterion' },
-  { id: 'reviewer', name: 'Reviewer', note: 'Verifies requirements or asks for follow-up' },
-];
+const me = query.has('teammate') ? people[1] : people[0];
 
-const saved = (name, fallback) => JSON.parse(localStorage.getItem(name) ?? 'null') ?? fallback;
-
-function roleState() {
-  const roles = saved('test-roles', startingRoles);
-  const chosen = saved('test-role', query.has('newcomer') ? null : 'reviewer');
-  const mine = roles.some(role => role.id === chosen) ? chosen : null;
-  return { roles, mine, removed: Boolean(chosen) && !mine };
+function seed(key, value) {
+  if (localStorage.getItem('kvs:' + key) === null) localStorage.setItem('kvs:' + key, JSON.stringify(value));
 }
 
-function saveRoles(roles) {
-  localStorage.setItem('test-roles', JSON.stringify(roles));
-  return roleState();
-}
+seed('member:' + people[1].accountId, 'product-owner');
+if (!query.has('newcomer')) seed('member:' + people[0].accountId, 'reviewer');
 
-const roleReplies = {
-  getRoles: () => {
-    if (query.has('rolesDown') && !window.rolesFailed) {
-      window.rolesFailed = true;
-      throw new Error('Storage unavailable');
-    }
-    return roleState();
-  },
-  chooseRole: ({ role }) => {
-    if (!roleState().roles.some(item => item.id === role)) throw new Error('That role no longer exists. Choose another one.');
-    localStorage.setItem('test-role', JSON.stringify(role));
-    return roleState();
-  },
-  createRole: ({ name, note }) => {
-    const { roles } = roleState();
-    if (roles.some(role => role.name === name)) throw new Error('There was an error invoking the function - A role with that name already exists.');
-    return saveRoles([...roles, { id: 'role-' + roles.length, name, note }]);
-  },
-  deleteRole: ({ role }) => saveRoles(roleState().roles.filter(item => item.id !== role)),
-  listMembers: () => ({
-    members: people.slice(1).map((person, index) => ({ accountId: person.accountId, role: startingRoles[index % 3].id })),
-  }),
+const backend = { ...roles, ...sharedChats };
+
+window.testJira = async (path, options) => {
+  if (path.startsWith('mypermissions')) return ok({ permissions: { ADMINISTER: { havePermission: !query.has('member') } } });
+  const body = JSON.parse(options.body);
+  if (path === 'permissions/project') return ok({ projects: query.has('noProjects') ? [] : [{ id: 1, key: 'PAY' }] });
+  if (path === 'issue/bulkfetch') return ok({ issues: body.issueIdsOrKeys.map(key => ({ key })) });
+  return ok({ issues: searchIssues(body.jql) });
 };
+
+async function callBackend(name, payload) {
+  await wait(name === 'deleteRole' && query.has('slowRoles') ? 700 : 20);
+  if (name === 'getRoles' && query.has('rolesDown') && !window.rolesFailed) {
+    window.rolesFailed = true;
+    throw new Error('Storage unavailable');
+  }
+  try {
+    return JSON.parse(JSON.stringify(await backend[name]({ payload, context: { accountId: me.accountId } })));
+  } catch (error) {
+    throw new Error('There was an error invoking the function - ' + error.message);
+  }
+}
 
 function findPeople(path) {
   if (query.has('namesDown')) return fail(500);
@@ -94,7 +88,7 @@ function searchIssues(jql) {
 }
 
 function userProperty(path, options) {
-  const name = 'test-property:' + decodeURIComponent(path.split('/')[2].split('?')[0]);
+  const name = 'test-property:' + (me === people[0] ? '' : me.accountId + ':') + decodeURIComponent(path.split('/')[2].split('?')[0]);
   if (query.has('denied') && options?.method !== 'GET') return fail(403);
   if (options?.method === 'PUT') {
     localStorage.setItem(name, options.body);
@@ -135,7 +129,7 @@ export async function requestJira(url, options) {
   await wait(20);
   const path = url.replace('/rest/api/3/', '');
   if (query.has('offline')) return fail(500);
-  if (path === 'myself') return ok(people[0]);
+  if (path === 'myself') return ok(me);
   if (path.startsWith('user/properties/')) return userProperty(path, options);
   if (path.startsWith('user/bulk')) return findPeople(path);
   if (path.startsWith('mypermissions')) return ok({ permissions: { ADMINISTER: { havePermission: !query.has('member') } } });
@@ -198,10 +192,7 @@ const replies = {
 
 export async function invoke(name, payload) {
   window.testCalls.push([name, payload]);
-  if (roleReplies[name]) {
-    await wait(name === 'deleteRole' && query.has('slowRoles') ? 700 : 20);
-    return roleReplies[name](payload ?? {});
-  }
+  if (backend[name]) return callBackend(name, payload);
   const slow = name === 'assistant' && query.has('slowAi');
   window.answering = (window.answering ?? 0) + (slow ? 1 : 0);
   window.mostAnswering = Math.max(window.mostAnswering ?? 0, window.answering);

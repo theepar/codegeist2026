@@ -55,7 +55,12 @@ function cleanAction(action) {
 function cleanMessage(message, id) {
   const actions = (Array.isArray(message.actions) ? message.actions : []).slice(0, 4).flatMap(cleanAction);
   const flags = message.role === 'assistant' ? cleanFlags(message.flags) : [];
-  return { id, role: message.role, text: message.text.slice(0, 4000), ...(actions.length && { actions }), ...(flags.length && { flags }) };
+  return {
+    id, role: message.role, text: message.text.slice(0, 4000),
+    ...(validDate(message.at) && { at: message.at }),
+    ...(actions.length && { actions }),
+    ...(flags.length && { flags }),
+  };
 }
 
 export function cleanMessages(messages) {

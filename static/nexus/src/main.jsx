@@ -12,6 +12,7 @@ import './styles/dialog.css';
 import './styles/roles.css';
 import './styles/pager.css';
 import './styles/safety.css';
+import './styles/sharing.css';
 import './styles/motion.css';
 
 const THEME_WAIT_MS = 1200;

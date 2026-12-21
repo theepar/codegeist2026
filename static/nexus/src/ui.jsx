@@ -23,6 +23,7 @@ import {
   SlidersHorizontal,
   SquaresFour,
   Trash,
+  Users,
   WarningCircle,
   X,
 } from '@phosphor-icons/react';
@@ -139,6 +140,7 @@ const icons = {
   close: X,
   sliders: SlidersHorizontal,
   trash: Trash,
+  users: Users,
   rows: Rows,
 };
 

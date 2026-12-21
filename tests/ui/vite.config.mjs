@@ -14,6 +14,9 @@ export default {
   resolve: {
     alias: {
       '@forge/bridge': path.join(here, 'bridge.js'),
+      '@forge/kvs': path.join(here, 'forge-kvs.js'),
+      '@forge/api': path.join(here, 'forge-api.js'),
+      '@forge/llm': path.join(here, 'forge-llm.js'),
       '@tokens': path.join(app, 'node_modules/@atlaskit/tokens/dist/esm/artifacts/themes'),
     },
   },

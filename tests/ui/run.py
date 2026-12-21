@@ -28,8 +28,8 @@ def serve(folder):
 
 
 class App:
-    def __init__(self, browser, base, width=1440, height=900, **query):
-        self.context = browser.new_context(viewport={'width': width, 'height': height}, reduced_motion='reduce')
+    def __init__(self, browser, base, width=1440, height=900, motion='reduce', context=None, **query):
+        self.context = context or browser.new_context(viewport={'width': width, 'height': height}, reduced_motion=motion)
         self.page = self.context.new_page()
         self.page.set_default_timeout(6000)
         self.errors = []
@@ -106,6 +106,20 @@ def layout(browser, base, widths):
         if page.locator('.chat-menu').is_visible():
             page.click('.chat-menu')
             check('chat list')
+        page.click('.chat-head button:text-is("Share")')
+        page.click('.role-option:has-text("Only some roles")')
+        check('share dialog')
+        for role in ('Product owner', 'Tester'):
+            page.click(f'.chip:text-is("{role}")')
+        page.click('button:has-text("Share chat")')
+        page.wait_for_selector('dialog', state='detached')
+        page.wait_for_selector('.chat-audience')
+        check('shared chat')
+        page.click('.chat-head button:text-is("Access")')
+        page.click('button:has-text("Stop sharing")')
+        check('access dialog')
+        page.keyboard.press('Escape')
+        page.wait_for_selector('dialog', state='detached')
         app.open_step('Ready for review')
         page.click('.next-step .btn')
         page.wait_for_selector('dialog[open]')
@@ -170,6 +184,14 @@ def theme_and_access(browser, base):
         page.keyboard.press('Enter')
         page.wait_for_selector('.rich ol')
         check('conversation')
+        page.click('.chat-head button:text-is("Share")')
+        page.click('.role-option:has-text("Only some roles")')
+        page.click('.chip:text-is("Tester")')
+        check('share dialog')
+        page.click('button:has-text("Share chat")')
+        page.wait_for_selector('.chat-audience')
+        page.wait_for_selector('dialog', state='detached')
+        check('shared chat')
         app.nav('Requirements')
         page.wait_for_selector('.board-head')
         page.click('.board-head button:has-text("Customize queues")')
@@ -598,7 +620,7 @@ def flow_role_edges(browser, base):
     app = App(browser, base, newcomer=1)
     page = app.page
     page.wait_for_selector('.role-welcome')
-    page.evaluate("localStorage.setItem('test-roles', JSON.stringify([{ id: 'lead', name: 'Team lead', note: '' }]))")
+    page.evaluate("localStorage.setItem('kvs:roles', JSON.stringify([{ id: 'lead', name: 'Team lead', note: '' }]))")
     page.click('.role-option:has-text("Developer")')
     page.click('button:has-text("Continue")')
     page.wait_for_selector('.callout-err:has-text("no longer exists")')
@@ -645,6 +667,179 @@ def flow_card_actions(browser, base):
     app.close()
 
 
+def flow_shared_chat_without_access(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.nav('Assistant')
+    ask(page, 'Secret question')
+    page.click('.chat-head button:text-is("Share")')
+    page.click('.role-option:has-text("Everyone")')
+    page.click('button:has-text("Share chat")')
+    page.wait_for_selector('.msg-meta:has-text("copied from a private chat")')
+    mate = App(browser, base, context=app.context, teammate=1, noProjects=1)
+    other = mate.page
+    other.wait_for_selector('.hero')
+    mate.nav('Assistant')
+    other.click('.chat-item-shared')
+    other.wait_for_selector('.chat-hidden:has-text("Amira Hassan is hidden")')
+    expect(other.locator('.msg').count() == 0, 'hidden answers should not be in the page')
+    expect(not app.errors and not mate.errors, [app.errors, mate.errors])
+    app.close()
+
+
+def flow_message_details(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.nav('Assistant')
+    ask(page, 'Who asked this?')
+    meta = page.locator('.msg-meta').all_inner_texts()
+    expect(len(meta) == 2 and 'Amira Hassan' in meta[0] and 'Assistant' in meta[1], f'each message should name its author, got {meta}')
+    expect(all('Today, ' in text for text in meta), f'each message should show its time, got {meta}')
+    page.wait_for_selector('text=Synced with your Jira account')
+    before = page.locator('.msg-meta time').first.get_attribute('datetime')
+    page.reload()
+    page.wait_for_selector('.hero')
+    app.nav('Assistant')
+    page.click('.chat-open:has-text("Who asked this?")')
+    page.wait_for_selector('.msg-meta time')
+    expect(page.locator('.msg-meta time').first.get_attribute('datetime') == before, 'the original time should be kept after a reload')
+    expect(page.locator('.chat-item-shared').count() == 0, 'a chat should stay private by default')
+    app.close()
+
+
+def flow_shared_chat(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.nav('Assistant')
+    expect(page.locator('.chat-head button:text-is("Share")').count() == 0, 'an empty chat cannot be shared')
+    ask(page, 'Private question')
+    page.click('.chat-head button:text-is("Share")')
+    expect(page.locator('button:has-text("Share chat")').is_disabled(), 'an audience should be required')
+    page.click('.role-option:has-text("Only some roles")')
+    expect(page.locator('button:has-text("Share chat")').is_disabled(), 'a role should be required')
+    page.click('.chip:text-is("Product owner")')
+    page.click('button:has-text("Share chat")')
+    page.wait_for_selector('.chat-audience:has-text("Product owner")')
+    page.wait_for_selector('dialog', state='detached')
+
+    mate = App(browser, base, context=app.context, teammate=1)
+    other = mate.page
+    other.wait_for_selector('.hero')
+    mate.nav('Assistant')
+    expect(other.locator('.chat-item:not(.chat-item-shared)').count() == 0, 'private chats of others should not be listed')
+    other.click('.chat-item-shared:has-text("Amira Hassan, Product owner")')
+    other.wait_for_selector('.turn-peer:has-text("Private question")')
+    expect(other.locator('.chat-head button:text-is("Access")').count() == 0, 'only the owner should change access')
+    ask(other, 'Question from Jonas')
+    expect('Jonas Lindqvist' in other.locator('.turn-mine .msg-meta').last.inner_text(), 'the asker should be named')
+
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    page.wait_for_selector('.turn-peer .msg-meta:has-text("Jonas Lindqvist")')
+    expect('Today, ' in page.locator('.turn-peer .msg-meta').last.inner_text(), 'a teammate question should show its time')
+    expect(page.locator('.turn-mine').count() == 1, 'own and other questions should be told apart')
+
+    page.click('.chat-head button:text-is("Access")')
+    page.click('.chip:text-is("Product owner")')
+    page.click('.chip:text-is("Tester")')
+    page.click('button:has-text("Save access")')
+    page.wait_for_selector('.chat-audience:has-text("Tester")')
+    other.evaluate("window.dispatchEvent(new Event('focus'))")
+    other.wait_for_selector('text=no longer shared with you')
+    expect(other.locator('.chat-item-shared').count() == 0, 'losing access should remove the chat')
+
+    page.wait_for_selector('dialog', state='detached')
+    page.click('.chat-head button:text-is("Access")')
+    page.click('button:has-text("Stop sharing")')
+    page.click('button:has-text("Delete shared chat")')
+    page.wait_for_selector('.chat-item-shared', state='detached')
+    page.wait_for_selector('dialog', state='detached')
+    page.wait_for_selector('.lozenge:has-text("Only you")')
+    expect(page.locator('.chat-item').count() == 1, 'the private chat should stay')
+    left = page.evaluate("Object.keys(localStorage).filter(key => /^kvs:(chat|turn):/.test(key)).length")
+    expect(left == 0, 'a shared chat should be deleted completely')
+    expect(not app.errors and not mate.errors, [app.errors, mate.errors])
+    app.close()
+
+
+def flow_shared_failure(browser, base):
+    app = App(browser, base, lag=60000)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.nav('Assistant')
+    ask(page, 'First')
+    page.click('.chat-head button:text-is("Share")')
+    page.click('.role-option:has-text("Everyone")')
+    page.click('button:has-text("Share chat")')
+    page.wait_for_selector('.chat-audience:has-text("Everyone")')
+    page.wait_for_selector('dialog', state='detached')
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    page.wait_for_timeout(200)
+    expect(page.locator('.turn-mine:has-text("First")').is_visible(), 'a chat should stay open while storage catches up')
+    page.fill('#assistant-input', 'please fail')
+    page.keyboard.press('Enter')
+    page.wait_for_selector('.msg-error:has-text("usage limit")')
+    page.click('.msg-error button')
+    page.wait_for_selector('.msg-assistant:has-text("Shared answer to: please fail")')
+    expect(page.locator('.msg-error').count() == 0, 'a retry should replace the error')
+    app.close()
+
+
+def flow_agent(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.open_step('Ready for review')
+    page.click('.profile button:has-text("Ask Rovo agent")')
+    call = app.calls('rovo')[0]
+    manifest = (ROOT / 'manifest.yml').read_text(encoding='utf8')
+    expect(f"- key: {call['agentKey']}\n      name: {call['agentName']}" in manifest, 'the button should open the agent in the manifest')
+    expect('PAY-' in call['prompt'], 'the agent should get the issue key')
+    app.nav('Assistant')
+    ask(page, 'Send this one along')
+    page.click('.chat-head button:has-text("Ask Rovo agent")')
+    expect(app.calls('rovo')[1]['prompt'] == 'Send this one along', 'the last question should be handed over')
+    app.close()
+    app = App(browser, base, noRovo=1)
+    app.page.wait_for_selector('.hero')
+    app.open_step('Ready for review')
+    app.page.wait_for_timeout(200)
+    expect(app.page.locator('text=Ask Rovo agent').count() == 0, 'the button should be hidden without Rovo')
+    app.close()
+
+
+def flow_smooth_ai_check(browser, base):
+    app = App(browser, base, motion='no-preference')
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.nav('Requirements')
+    page.click('.req-card:has-text("dark mode") .row-btn')
+    page.wait_for_selector('.ledger-ai')
+    page.evaluate("""() => {
+      const panel = document.querySelector('.ledger-ai');
+      window.heights = [];
+      const sample = () => {
+        window.heights.push(panel.isConnected ? Math.round(panel.getBoundingClientRect().height) : -1);
+        window.sampling = requestAnimationFrame(sample);
+      };
+      sample();
+    }""")
+    page.wait_for_selector('.ledger-ai .lozenge')
+    page.wait_for_timeout(700)
+    page.locator('button:has-text("AI is wrong")').first.click()
+    page.wait_for_selector('#dispute-0')
+    page.wait_for_timeout(700)
+    heights = page.evaluate('(cancelAnimationFrame(window.sampling), window.heights)')
+    expect(-1 not in heights, 'the panel should stay in place while its content changes')
+    steps = [abs(b - a) for a, b in zip(heights, heights[1:])]
+    distance = max(heights) - min(heights)
+    expect(distance > 20 and len(set(heights)) > 5, f'the panel should resize in steps, got {sorted(set(heights))}')
+    expect(max(steps) < distance * 0.7, f'the panel should not jump, largest step {max(steps)} of {distance}')
+    app.close()
+
+
 def flow_tab_title(browser, base):
     app = App(browser, base)
     page = app.page
@@ -657,7 +852,7 @@ def flow_tab_title(browser, base):
     app.close()
 
 
-FLOWS = [flow_welcome, flow_roles, flow_role_edges, flow_card_actions, flow_tab_title, flow_overview_paging, flow_chat_limit, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
+FLOWS = [flow_shared_chat, flow_shared_chat_without_access, flow_message_details, flow_shared_failure, flow_agent, flow_smooth_ai_check, flow_welcome, flow_roles, flow_role_edges, flow_card_actions, flow_tab_title, flow_overview_paging, flow_chat_limit, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
 
 
 def flows(browser, base):

@@ -253,7 +253,7 @@ export function App() {
 
           <Suspense fallback={<Loading />}>
           {view === 'assistant' && !key ? (
-            <Assistant state={chatState} store={chatStore} rows={rows} send={send} run={run} select={select} />
+            <Assistant state={chatState} store={chatStore} rows={rows} project={project} send={send} run={run} select={select} actor={actor} roles={roles} />
           ) : state.error ? (
             <div className="callout callout-warn" role="alert">
               <div className="callout-body">

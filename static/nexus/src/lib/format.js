@@ -35,4 +35,10 @@ export function adfText(node) {
   return blockNodes.has(node.type) ? text + '\n' : text;
 }
 
+export function stamp(value, now = Date.now()) {
+  const date = new Date(value);
+  if (date.toDateString() !== new Date(now).toDateString()) return when(value);
+  return 'Today, ' + date.toLocaleTimeString(undefined, { timeStyle: 'short' });
+}
+
 export const when = value => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });

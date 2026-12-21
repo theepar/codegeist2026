@@ -1,0 +1,174 @@
+import { kvs } from '@forge/kvs';
+import { digest } from '../static/nexus/src/lib/digest.js';
+import { ask } from './assistant.js';
+import { browsableProjects, openableIssues, projectOf, trackedRows } from './jiraUser.js';
+import { clip, textOf, tidyBlock } from './llm.js';
+import { getRoles, listMembers, requireAccount } from './roles.js';
+import { readAll, removeAll, writeAll } from './storage.js';
+
+const CHAT_PREFIX = 'chat:';
+const TURN_PREFIX = 'turn:';
+const HISTORY_TURNS = 3;
+const MAX_QUESTION = 800;
+const MAX_REPLY = 4000;
+const MAX_TITLE = 60;
+const MAX_IMPORTED = 50;
+export const MAX_TURNS = 200;
+export const MAX_SHARED = 50;
+export const MAX_PEOPLE = 2000;
+const FLAGS = ['prompt-injection', 'suspicious-data', 'off-topic'];
+const ID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const KEY_PATTERN = /\b[A-Z][A-Z0-9_]*-\d+\b/g;
+const NO_ACCESS = 'This chat is no longer shared with you.';
+
+const chatKey = id => CHAT_PREFIX + id;
+const turnPrefix = id => TURN_PREFIX + id + ':';
+const unique = list => [...new Set(list)];
+const newest = (a, b) => b.createdAt.localeCompare(a.createdAt);
+const inOrder = (a, b) => (a.askedAt ?? '').localeCompare(b.askedAt ?? '') || a.id.localeCompare(b.id);
+
+const isOpenTo = (chat, accountId, role) => chat.owner === accountId || chat.audience === 'all' ||
+  (chat.audience.includes(role) && chat.members.includes(accountId));
+
+const present = ({ members, ...chat }, accountId) => ({
+  ...chat, mine: chat.owner === accountId, ...(chat.owner === accountId && { people: members.length }),
+});
+
+const readTurns = async id => (await readAll(turnPrefix(id))).map(entry => ({ id: entry.id, ...entry.value })).sort(inOrder);
+
+function needsOf(projects, ...texts) {
+  const mentioned = texts.flatMap(text => text.match(KEY_PATTERN) ?? []).filter(key => projects.includes(projectOf(key)));
+  return { projects, issues: unique(mentioned) };
+}
+
+async function readableCheck(turns) {
+  const projects = unique(turns.flatMap(turn => turn.needs.projects));
+  const issues = unique(turns.flatMap(turn => turn.needs.issues));
+  if (!projects.length) return () => true;
+  const [open, found] = await Promise.all([browsableProjects(), openableIssues(issues)]);
+  return turn => turn.needs.projects.every(project => open.has(project)) && turn.needs.issues.every(key => found.has(key));
+}
+
+const visibleTurn = ({ needs, ...turn }) => turn;
+const hiddenTurn = ({ id, author, askedAt, answeredAt }) => ({ id, author, askedAt, answeredAt, hidden: true });
+
+async function openChat(value, accountId) {
+  const id = textOf(value);
+  const [chat, { mine }] = await Promise.all([
+    ID_PATTERN.test(id) ? kvs.get(chatKey(id)) : undefined,
+    getRoles({ context: { accountId } }),
+  ]);
+  if (!chat || !isOpenTo(chat, accountId, mine)) throw new Error(NO_ACCESS);
+  return chat;
+}
+
+async function openOwnChat(id, accountId) {
+  const chat = await openChat(id, accountId);
+  if (chat.owner !== accountId) throw new Error('Only the person who shared this chat can change it.');
+  return chat;
+}
+
+async function accessFor(value, context) {
+  if (value === 'all') return { audience: 'all', members: [] };
+  const [{ roles }, { members }] = await Promise.all([getRoles({ context }), listMembers({ context })]);
+  const audience = roles.map(role => role.id).filter(id => Array.isArray(value) && value.includes(id));
+  if (!audience.length) throw new Error('Choose who can see this chat.');
+  const people = members.filter(member => audience.includes(member.role)).map(member => member.accountId);
+  if (people.length > MAX_PEOPLE) throw new Error('Too many people have these roles. Choose fewer roles.');
+  return { audience, members: people };
+}
+
+function pastDate(value, latest) {
+  const time = Date.parse(textOf(value));
+  return Number.isFinite(time) && time <= Date.parse(latest) ? new Date(time).toISOString() : null;
+}
+
+function importTurns(list, { author, sharedAt, projects }) {
+  return (Array.isArray(list) ? list : []).slice(-MAX_IMPORTED).flatMap(turn => {
+    const question = clip(turn?.question, MAX_QUESTION);
+    const reply = tidyBlock(turn?.reply, MAX_REPLY);
+    if (!question || !reply) return [];
+    return [{
+      author, question, reply, copied: true, actions: [],
+      flags: FLAGS.filter(flag => Array.isArray(turn.flags) && turn.flags.includes(flag)),
+      askedAt: pastDate(turn.askedAt, sharedAt), answeredAt: pastDate(turn.answeredAt, sharedAt),
+      needs: needsOf(projects, question, reply),
+    }];
+  });
+}
+
+async function trackedData(project) {
+  const tracked = await trackedRows(project);
+  if (!tracked) throw new Error('Jira did not return the tracked requirements. Check your project access.');
+  return tracked.rows;
+}
+
+const projectsIn = rows => unique(rows.flatMap(row => [row.issue.key, ...row.work.map(work => work.key)]).map(projectOf));
+
+export async function listSharedChats({ context }) {
+  const accountId = requireAccount(context);
+  const [entries, { mine }] = await Promise.all([readAll(CHAT_PREFIX), getRoles({ context })]);
+  const chats = entries.map(entry => entry.value).filter(chat => isOpenTo(chat, accountId, mine)).sort(newest);
+  return { chats: chats.map(chat => present(chat, accountId)) };
+}
+
+export async function readSharedChat({ payload, context }) {
+  const accountId = requireAccount(context);
+  const chat = await openChat(payload?.id, accountId);
+  const turns = await readTurns(chat.id);
+  const readable = await readableCheck(turns);
+  return { chat: present(chat, accountId), turns: turns.map(turn => (readable(turn) ? visibleTurn(turn) : hiddenTurn(turn))) };
+}
+
+export async function shareChat({ payload, context }) {
+  const accountId = requireAccount(context);
+  const access = await accessFor(payload?.audience, context);
+  const sharedAt = new Date().toISOString();
+  const projects = projectsIn(await trackedData());
+  const turns = importTurns(payload?.turns, { author: accountId, sharedAt, projects });
+  if (!turns.length) throw new Error('Ask a question first, then share the chat.');
+  const shared = (await readAll(CHAT_PREFIX)).filter(entry => entry.value.owner === accountId);
+  if (shared.length >= MAX_SHARED) throw new Error('You already share ' + MAX_SHARED + ' chats. Stop sharing one first.');
+  const chat = { id: crypto.randomUUID(), title: clip(payload?.title, MAX_TITLE) || 'Shared chat', owner: accountId, ...access, createdAt: sharedAt };
+  const entries = turns.map((turn, index) => ({ id: (turn.askedAt ?? '0') + ':' + String(index).padStart(3, '0'), value: turn }));
+  await writeAll(entries.map(({ id, value }) => ({ key: turnPrefix(chat.id) + id, value })));
+  await kvs.set(chatKey(chat.id), chat);
+  return { chat: present(chat, accountId), turns: entries.map(({ id, value }) => visibleTurn({ id, ...value })) };
+}
+
+export async function askSharedChat({ payload, context }, run) {
+  const accountId = requireAccount(context);
+  const chat = await openChat(payload?.id, accountId);
+  const [turns, rows] = await Promise.all([readTurns(chat.id), trackedData(textOf(payload?.project))]);
+  if (turns.length >= MAX_TURNS) throw new Error('This chat is full. Share a new one to continue.');
+  const recent = turns.slice(-HISTORY_TURNS);
+  const known = recent.filter(await readableCheck(recent));
+  const askedAt = new Date().toISOString();
+  const history = known.flatMap(turn => [{ role: 'user', text: turn.question }, { role: 'assistant', text: turn.reply }]);
+  const question = clip(payload?.question, MAX_QUESTION);
+  const answer = await ask({ question, digest: digest(rows), history }, run);
+  await openChat(chat.id, accountId);
+  const projects = unique([...projectsIn(rows), ...known.flatMap(turn => turn.needs.projects)]);
+  const turn = {
+    author: accountId, question, ...answer, askedAt, answeredAt: new Date().toISOString(),
+    needs: needsOf(projects, question, answer.reply),
+  };
+  const id = askedAt + ':' + crypto.randomUUID();
+  await kvs.set(turnPrefix(chat.id) + id, turn);
+  return { turn: visibleTurn({ id, ...turn }) };
+}
+
+export async function setChatAudience({ payload, context }) {
+  const accountId = requireAccount(context);
+  const chat = await openOwnChat(payload?.id, accountId);
+  const updated = { ...chat, ...(await accessFor(payload?.audience, context)) };
+  await kvs.set(chatKey(chat.id), updated);
+  return { chat: present(updated, accountId) };
+}
+
+export async function stopSharing({ payload, context }) {
+  const chat = await openOwnChat(payload?.id, requireAccount(context));
+  await kvs.delete(chatKey(chat.id));
+  await removeAll((await readTurns(chat.id)).map(turn => turnPrefix(chat.id) + turn.id));
+  return { id: chat.id };
+}
