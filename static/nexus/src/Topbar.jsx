@@ -47,6 +47,9 @@ export function Topbar({ title, scope, issueKey, rows, picker, loading, query, s
         <button type="button" className="btn btn-sm role-switch" disabled={!roles} aria-label={'Your role: ' + roleLabel(roles)} onClick={openRoles}>
           <span>{roleLabel(roles)}</span>
         </button>
+        <button type="button" className="icon-btn icon-btn-solid" aria-label="Speak or paste notes" onClick={() => open({ kind: 'plan' })}>
+          <Icon name="mic" size={18} />
+        </button>
       </div>
       <div className="heading">
         <h1>{title}</h1>
@@ -87,6 +90,10 @@ export function Topbar({ title, scope, issueKey, rows, picker, loading, query, s
           onClick={refresh}
         >
           <Icon name="refresh" size={16} />
+        </button>
+        <button type="button" className="btn toolbar-speak" title="Speak or paste notes" onClick={() => open({ kind: 'plan' })}>
+          <Icon name="mic" size={16} />
+          Speak
         </button>
         <button type="button" className="btn" onClick={() => open({ kind: 'track' })}>
           Track<span className="hide-xs">issue</span>

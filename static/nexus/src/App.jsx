@@ -31,6 +31,7 @@ const Assistant = lazy(() => import('./Assistant.jsx').then(module => ({ default
 const Detail = lazy(() => import('./Detail.jsx').then(module => ({ default: module.Detail })));
 const Dialog = lazy(() => import('./Dialog.jsx').then(module => ({ default: module.Dialog })));
 const Requirements = lazy(() => import('./Requirements.jsx').then(module => ({ default: module.Requirements })));
+const PlanDialog = lazy(() => import('./PlanDialog.jsx').then(module => ({ default: module.PlanDialog })));
 const RoleDialog = lazy(() => import('./RoleDialog.jsx').then(module => ({ default: module.RoleDialog })));
 const QueueEditor = lazy(() => import('./QueueEditor.jsx').then(module => ({ default: module.QueueEditor })));
 
@@ -156,8 +157,16 @@ export function App() {
     show(next, next + ' · ' + notices[kind]);
   };
 
+  const planned = (target, keys) => showPage(() => {
+    open(null);
+    setProject(target);
+    setFilter('all');
+    setView('requirements');
+    reload('', plural(keys.length, 'requirement', 'requirements') + ' created from your notes: ' + keys.join(', ') + '.');
+  });
+
   const send = (question, options) => {
-    const begin = () => { chatStore.send(question, rows, options); };
+    const begin = () => { chatStore.send(question, project, options); };
     if (view === 'assistant' && !key) {
       begin();
       return;
@@ -334,7 +343,8 @@ export function App() {
           close={() => setChoosingRole(false)}
         />
       )}
-      {action && (
+      {action?.kind === 'plan' && <PlanDialog project={project} projects={choices} close={() => open(null)} saved={planned} />}
+      {action && action.kind !== 'plan' && (
         <Dialog
           key={action.kind + (action.index ?? '') + (action.issue?.key ?? '') + (action.prefill ? 'p' : '')}
           action={action}

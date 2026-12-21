@@ -126,6 +126,15 @@ def layout(browser, base, widths):
         check('decision dialog')
         page.keyboard.press('Escape')
         page.wait_for_selector('dialog', state='detached')
+        page.locator('button:visible:has-text("Speak"), button[aria-label="Speak or paste notes"]:visible').first.click()
+        page.wait_for_selector('#plan-notes')
+        check('voice notes')
+        page.fill('#plan-notes', 'Customers want to download invoices.')
+        page.click('button:has-text("Break it down")')
+        page.wait_for_selector('.plan-draft')
+        check('voice drafts')
+        page.keyboard.press('Escape')
+        page.wait_for_selector('dialog', state='detached')
         open_roles(page)
         check('roles')
         page.click('button:has-text("Add role")')
@@ -198,6 +207,15 @@ def theme_and_access(browser, base):
         page.wait_for_selector('dialog[open]')
         page.locator('.queue-toggle').first.click()
         check('queue editor')
+        page.keyboard.press('Escape')
+        page.wait_for_selector('dialog', state='detached')
+        page.click('.toolbar-speak')
+        page.click('.plan-mic')
+        check('voice notes')
+        page.fill('#plan-notes', 'Customers want to download invoices.')
+        page.click('button:has-text("Break it down")')
+        page.wait_for_selector('.plan-draft')
+        check('voice drafts')
         page.keyboard.press('Escape')
         page.wait_for_selector('dialog', state='detached')
         open_roles(page)
@@ -840,6 +858,70 @@ def flow_smooth_ai_check(browser, base):
     app.close()
 
 
+def flow_voice_to_jira(browser, base):
+    app = App(browser, base, failSecondTask=1)
+    page = app.page
+    page.wait_for_selector('.hero')
+    page.click('.toolbar-speak')
+    page.select_option('#plan-language', 'id-ID')
+    page.click('.plan-mic')
+    page.wait_for_function("document.querySelector('#plan-notes').value === 'pelanggan ingin mengunduh faktur satu berkas untuk setiap bulan'")
+    expect(page.evaluate('window.spokenLanguage') == 'id-ID', 'the chosen language should reach the browser')
+    page.click('button:has-text("Break it down")')
+    page.wait_for_selector('.plan-draft')
+    expect('mengunduh faktur' in page.evaluate('window.brokenDown') and 'PAY-104' in page.evaluate('window.brokenDown'), 'the AI should get the notes and the existing requirements')
+    expect(page.locator('.plan-include input').nth(1).is_checked() is False, 'a likely duplicate should be left out')
+    expect('already exists' in page.locator('.plan-draft').nth(1).inner_text(), 'a likely duplicate should be explained')
+    expect('PDF atau CSV' in page.inner_text('.plan-questions'), 'open questions should be shown')
+    expect(len(app.calls('create')) == 0, 'nothing should be created before the user confirms')
+    page.fill('#draft-0-criteria', '')
+    expect(page.locator('dialog button[type="submit"]').is_disabled(), 'a requirement needs a criterion')
+    page.fill('#draft-0-criteria', 'Hanya data pelanggan itu.')
+    page.click('button:has-text("Create 1 requirement")')
+    page.wait_for_selector('.callout-err:has-text("What was created is kept")')
+    page.click('button:has-text("Create 1 requirement")')
+    page.wait_for_selector('.callout-ok:has-text("1 requirement created from your notes: PAY-901.")')
+    created = [call['summary'] for call in app.calls('create')]
+    expect(created == ['Unduh faktur bulanan', 'Buat berkas faktur', 'Tambah tombol unduh'], f'a retry should not create anything twice, got {created}')
+    expect(len(app.calls('link')) == 2, 'each task should be linked once')
+    expect(not app.errors, app.errors)
+    app.close()
+
+
+def flow_voice_limits(browser, base):
+    app = App(browser, base, noSpeech=1)
+    page = app.page
+    page.wait_for_selector('.hero')
+    page.click('.toolbar-speak')
+    page.wait_for_selector('text=no speech recognition')
+    expect(page.locator('.mic').count() == 0, 'no microphone should be offered without support')
+    page.fill('#plan-notes', 'there is nothing to do here')
+    page.click('button:has-text("Break it down")')
+    page.wait_for_selector('.callout-err:has-text("No work was found")')
+    app.close()
+    app = App(browser, base, micBlocked=1)
+    page = app.page
+    page.wait_for_selector('.hero')
+    page.click('.toolbar-speak')
+    page.click('.plan-mic')
+    page.wait_for_selector('.callout-err:has-text("microphone is blocked")')
+    expect(page.locator('.mic-on').count() == 0, 'listening should stop when the microphone is blocked')
+    app.close()
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.nav('Assistant')
+    page.select_option('.composer .mic-language', 'en-US')
+    page.click('.composer .mic')
+    page.wait_for_function("document.querySelector('#assistant-input').value === 'what blocks the release'")
+    page.click('.composer .mic')
+    page.reload()
+    page.wait_for_selector('.hero')
+    app.nav('Assistant')
+    expect(page.locator('.composer .mic-language').input_value() == 'en-US', 'the language should be remembered')
+    app.close()
+
+
 def flow_tab_title(browser, base):
     app = App(browser, base)
     page = app.page
@@ -852,7 +934,7 @@ def flow_tab_title(browser, base):
     app.close()
 
 
-FLOWS = [flow_shared_chat, flow_shared_chat_without_access, flow_message_details, flow_shared_failure, flow_agent, flow_smooth_ai_check, flow_welcome, flow_roles, flow_role_edges, flow_card_actions, flow_tab_title, flow_overview_paging, flow_chat_limit, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
+FLOWS = [flow_voice_to_jira, flow_voice_limits, flow_shared_chat, flow_shared_chat_without_access, flow_message_details, flow_shared_failure, flow_agent, flow_smooth_ai_check, flow_welcome, flow_roles, flow_role_edges, flow_card_actions, flow_tab_title, flow_overview_paging, flow_chat_limit, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
 
 
 def flows(browser, base):

@@ -1,6 +1,7 @@
 import light from '@tokens/atlassian-light-brand-refresh.js';
 import dark from '@tokens/atlassian-dark-brand-refresh.js';
 import { samples } from '../../scripts/sample-data.mjs';
+import { breakDown } from '../../src/breakdown.js';
 import * as roles from '../../src/roles.js';
 import * as sharedChats from '../../src/sharedChats.js';
 import { buildIssues, people } from './sample-issues.js';
@@ -52,7 +53,50 @@ function seed(key, value) {
 seed('member:' + people[1].accountId, 'product-owner');
 if (!query.has('newcomer')) seed('member:' + people[0].accountId, 'reviewer');
 
-const backend = { ...roles, ...sharedChats };
+const backend = { ...roles, ...sharedChats, breakDown };
+
+const speech = {
+  'id-ID': ['pelanggan ingin mengunduh faktur', 'satu berkas untuk setiap bulan'],
+  'en-US': ['what blocks the release'],
+};
+
+class FakeRecognition {
+  start() {
+    window.spokenLanguage = this.lang;
+    if (query.has('micBlocked')) {
+      setTimeout(() => this.onerror({ error: 'not-allowed' }), 20);
+      return;
+    }
+    (speech[this.lang] ?? ['hello']).forEach((transcript, index) => {
+      const result = Object.assign([{ transcript }], { isFinal: true });
+      this.timers = [...(this.timers ?? []), setTimeout(() => this.onresult({ resultIndex: 0, results: [result] }), 30 * (index + 1))];
+    });
+  }
+
+  stop() {
+    this.timers?.forEach(clearTimeout);
+  }
+
+  abort() {
+    this.stop();
+  }
+}
+
+window.SpeechRecognition = query.has('noSpeech') ? undefined : FakeRecognition;
+window.webkitSpeechRecognition = undefined;
+
+let createdIssues = 0;
+
+function createIssue(options) {
+  const { fields } = JSON.parse(options.body);
+  if (query.has('failSecondTask') && createdIssues === 2 && !window.createFailed) {
+    window.createFailed = true;
+    return fail(500);
+  }
+  createdIssues += 1;
+  window.testCalls.push(['create', fields]);
+  return ok({ key: 'PAY-' + (900 + createdIssues) });
+}
 
 window.testJira = async (path, options) => {
   if (path.startsWith('mypermissions')) return ok({ permissions: { ADMINISTER: { havePermission: !query.has('member') } } });
@@ -136,6 +180,11 @@ export async function requestJira(url, options) {
   if (path.startsWith('project/search')) return ok({ values: [{ name: 'Payments', key: 'PAY' }, { name: 'Mobile', key: 'MOB' }], isLast: true });
   if (path === 'search/jql') return ok({ issues: searchIssues(JSON.parse(options.body).jql) });
   if (path.includes('/transitions')) return ok({ transitions: [{ id: '1', name: 'Finish', to: { id: 'x', name: 'Done' }, fields: {} }] });
+  if (path === 'issue' && options?.method === 'POST') return createIssue(options);
+  if (path === 'issueLink') {
+    window.testCalls.push(['link', JSON.parse(options.body)]);
+    return ok(null);
+  }
   if (path.startsWith('issueLinkType')) return ok({ issueLinkTypes: [{ name: 'Relates' }, { name: 'Blocks' }] });
   if (path.includes('createmeta')) return ok({ issueTypes: [{ id: '1', name: 'Story' }, { id: '2', name: 'Task' }] });
   if (path.includes('/properties/') && options?.method === 'PUT') return saveProperty(path, options);

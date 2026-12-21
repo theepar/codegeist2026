@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { QuestionMic } from './MicButton.jsx';
 import { RichText } from './RichText.jsx';
 import { Icon } from './ui.jsx';
 import { stamp } from './lib/format.js';
@@ -74,6 +75,8 @@ export function ThreadEnd({ count, state = '' }) {
   return <div ref={end} className="thread-end" />;
 }
 
+const MAX_QUESTION = 800;
+
 export function Composer({ locked, send, placeholder = 'Ask what blocks sign-off, or describe a requirement' }) {
   const [text, setText] = useState('');
   const input = useRef(null);
@@ -98,10 +101,11 @@ export function Composer({ locked, send, placeholder = 'Ask what blocks sign-off
         id="assistant-input"
         type="text"
         value={text}
-        maxLength={800}
+        maxLength={MAX_QUESTION}
         placeholder={placeholder}
         onChange={event => setText(event.target.value)}
       />
+      <QuestionMic add={spoken => setText(old => (old ? old.trimEnd() + ' ' + spoken : spoken).slice(0, MAX_QUESTION))} />
       <button type="submit" className="send-btn" disabled={locked || !text.trim()} aria-label="Send">
         <Icon name="send" size={18} />
       </button>

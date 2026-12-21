@@ -15,6 +15,7 @@ import {
   LinkSimple,
   ListChecks,
   MagnifyingGlass,
+  Microphone,
   PaperPlaneTilt,
   Plus,
   Rows,
@@ -22,6 +23,7 @@ import {
   SidebarSimple,
   SlidersHorizontal,
   SquaresFour,
+  Stop,
   Trash,
   Users,
   WarningCircle,
@@ -141,6 +143,8 @@ const icons = {
   sliders: SlidersHorizontal,
   trash: Trash,
   users: Users,
+  mic: Microphone,
+  stop: Stop,
   rows: Rows,
 };
 
