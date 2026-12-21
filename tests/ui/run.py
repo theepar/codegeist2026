@@ -583,6 +583,68 @@ def flow_roles(browser, base):
     app.close()
 
 
+def flow_role_edges(browser, base):
+    app = App(browser, base, slowRoles=1)
+    page = app.page
+    page.wait_for_selector('.hero')
+    open_roles(page)
+    page.click('button[aria-label="Delete Reviewer"]')
+    page.click('.role-confirm button:has-text("Delete role")')
+    for _ in range(4):
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(60)
+    page.wait_for_selector('dialog[open] .role-welcome:has-text("Choose a new role")')
+    app.close()
+    app = App(browser, base, newcomer=1)
+    page = app.page
+    page.wait_for_selector('.role-welcome')
+    page.evaluate("localStorage.setItem('test-roles', JSON.stringify([{ id: 'lead', name: 'Team lead', note: '' }]))")
+    page.click('.role-option:has-text("Developer")')
+    page.click('button:has-text("Continue")')
+    page.wait_for_selector('.callout-err:has-text("no longer exists")')
+    page.click('.role-option:has-text("Team lead")')
+    page.click('button:has-text("Continue")')
+    page.wait_for_selector('.actor-card:has-text("Team lead")')
+    app.close()
+    app = App(browser, base, namesDown=1)
+    page = app.page
+    page.wait_for_selector('.hero')
+    open_roles(page)
+    expect('1 person' in page.inner_text('.role-row:has-text("Reviewer")'), 'people should be counted when names are unavailable')
+    page.click('button[aria-label="Delete Reviewer"]')
+    expect('1 person has this role' in page.inner_text('.role-confirm'), 'the delete warning should not need names')
+    app.close()
+
+
+def flow_card_actions(browser, base):
+    app = App(browser, base, emptied=1)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.nav('Requirements')
+    page.locator('.req-card button:text-is("Add evidence")').first.click()
+    page.wait_for_selector('.profile')
+    page.wait_for_timeout(200)
+    expect(page.locator('dialog').count() == 0, 'a removed criterion should not open the evidence form')
+    expect(page.locator('.profile').is_visible(), 'a removed criterion should not replace the page with an error')
+    expect(not app.errors, app.errors)
+    app.close()
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.nav('Requirements')
+    card = page.locator('.req-card').filter(has=page.locator('button:text-is("Add evidence")')).first
+    card.wait_for()
+    page.evaluate('window.failNextIssue = true')
+    card.locator('button:text-is("Add evidence")').click()
+    page.wait_for_selector('text=Could not load Jira data')
+    page.click('.callout button:text-is("Back")')
+    card.locator('.row-btn').click()
+    page.wait_for_selector('.profile')
+    page.wait_for_timeout(300)
+    expect(page.locator('dialog').count() == 0, 'an abandoned action should not open later')
+    app.close()
+
+
 def flow_tab_title(browser, base):
     app = App(browser, base)
     page = app.page
@@ -595,7 +657,7 @@ def flow_tab_title(browser, base):
     app.close()
 
 
-FLOWS = [flow_welcome, flow_roles, flow_tab_title, flow_overview_paging, flow_chat_limit, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
+FLOWS = [flow_welcome, flow_roles, flow_role_edges, flow_card_actions, flow_tab_title, flow_overview_paging, flow_chat_limit, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
 
 
 def flows(browser, base):

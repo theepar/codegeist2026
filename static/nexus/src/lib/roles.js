@@ -34,5 +34,9 @@ export async function loadPeople(accountId) {
   const { members } = await call('listMembers');
   const groups = groupByRole(members, { accountId });
   const visible = [...groups.values()].flatMap(ids => ids.slice(0, NAMES_SHOWN));
-  return { members, names: await userNames([...new Set([accountId, ...visible])]) };
+  const names = await userNames([...new Set([accountId, ...visible])]).catch(error => {
+    console.warn('Jira did not return the names of these people.', error);
+    return new Map();
+  });
+  return { members, names };
 }

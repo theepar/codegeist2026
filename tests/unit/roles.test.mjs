@@ -154,3 +154,11 @@ test('names are read in batches and admin access comes from Jira', async () => {
   assert.equal(names.get('u69'), 'Name u69');
   assert.equal(await canManageRoles(), true);
 });
+
+test('members are still listed when Jira does not return names', async () => {
+  const members = [{ accountId: 'ana', role: 'tester' }];
+  respondWith(async () => Response.json({}, { status: 500 }), async () => ({ members }));
+  const people = await loadPeople('me');
+  assert.deepEqual(people.members, members);
+  assert.equal(people.names.size, 0);
+});

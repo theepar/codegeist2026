@@ -70,23 +70,23 @@ export async function createRole({ payload, context }) {
   await requireJiraAdmin();
   const name = clip(payload?.name, MAX_NAME);
   if (!name) throw new Error('Give the role a name.');
-  const roles = await readRoles();
+  const [roles, chosen] = await Promise.all([readRoles(), kvs.get(memberKey(accountId))]);
   if (roles.length >= MAX_ROLES) throw new Error('NEXUS keeps up to ' + MAX_ROLES + ' roles. Delete one first.');
   if (roles.some(role => role.name.toLowerCase() === name.toLowerCase())) {
     throw new Error('A role with that name already exists.');
   }
   const next = [...roles, { id: crypto.randomUUID(), name, note: clip(payload?.note, MAX_NOTE) }];
   await kvs.set(ROLES_KEY, next);
-  return describe(next, await kvs.get(memberKey(accountId)));
+  return describe(next, chosen);
 }
 
 export async function deleteRole({ payload, context }) {
   const accountId = requireAccount(context);
   await requireJiraAdmin();
   const id = textOf(payload?.role);
-  const roles = await readRoles();
+  const [roles, chosen] = await Promise.all([readRoles(), kvs.get(memberKey(accountId))]);
   const next = roles.filter(role => role.id !== id);
   if (!next.length) throw new Error('Keep at least one role, so everyone can choose one.');
   if (next.length < roles.length) await kvs.set(ROLES_KEY, next);
-  return describe(next, await kvs.get(memberKey(accountId)));
+  return describe(next, chosen);
 }

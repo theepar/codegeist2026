@@ -2,6 +2,7 @@ import light from '@tokens/atlassian-light-brand-refresh.js';
 import dark from '@tokens/atlassian-dark-brand-refresh.js';
 import { samples } from '../../scripts/sample-data.mjs';
 import { buildIssues, people } from './sample-issues.js';
+import { TRACE_KEY } from '../../static/nexus/src/lib/trace.js';
 
 const query = new URLSearchParams(location.search);
 const wait = ms => new Promise(resolve => { setTimeout(resolve, ms); });
@@ -65,6 +66,7 @@ const roleReplies = {
     return roleState();
   },
   chooseRole: ({ role }) => {
+    if (!roleState().roles.some(item => item.id === role)) throw new Error('That role no longer exists. Choose another one.');
     localStorage.setItem('test-role', JSON.stringify(role));
     return roleState();
   },
@@ -80,6 +82,7 @@ const roleReplies = {
 };
 
 function findPeople(path) {
+  if (query.has('namesDown')) return fail(500);
   const ids = new URLSearchParams(path.split('?')[1]).getAll('accountId');
   return ok({ values: people.filter(person => ids.includes(person.accountId)) });
 }
@@ -111,7 +114,14 @@ function readIssue(path) {
   if (path.includes('/comment')) {
     return ok({ comments: (task?.comments ?? []).map(text => ({ created: '2026-12-20T00:00:00Z', body: paragraph(text) })) });
   }
+  if (window.failNextIssue) {
+    window.failNextIssue = false;
+    return fail(500);
+  }
   const issue = task ?? requirements.find(item => item.key === key);
+  if (query.has('emptied') && issue?.properties?.[TRACE_KEY]) {
+    return ok({ ...issue, properties: { ...issue.properties, [TRACE_KEY]: { ...issue.properties[TRACE_KEY], criteria: [] } } });
+  }
   return issue ? ok(issue) : fail(404);
 }
 
@@ -189,7 +199,7 @@ const replies = {
 export async function invoke(name, payload) {
   window.testCalls.push([name, payload]);
   if (roleReplies[name]) {
-    await wait(20);
+    await wait(name === 'deleteRole' && query.has('slowRoles') ? 700 : 20);
     return roleReplies[name](payload ?? {});
   }
   const slow = name === 'assistant' && query.has('slowAi');

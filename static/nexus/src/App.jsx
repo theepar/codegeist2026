@@ -107,7 +107,8 @@ export function App() {
 
   useEffect(() => {
     if (pending && state.row?.issue.key === pending.key) {
-      open(pending.action);
+      const { kind, index } = pending.action;
+      if (kind !== 'proof' || state.row.criteria[index]) open(pending.action);
       setPending(null);
     }
   }, [pending, state.row]);
@@ -115,6 +116,7 @@ export function App() {
   const reload = (next, message = '') => {
     setNotice(message);
     setState({});
+    setPending(current => (current?.key === next ? current : null));
     setKey(next);
     setTick(t => t + 1);
   };

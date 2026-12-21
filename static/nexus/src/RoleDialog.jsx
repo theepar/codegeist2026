@@ -3,16 +3,20 @@ import { Icon, Logo } from './ui.jsx';
 import { plural } from './lib/format.js';
 import { canManageRoles } from './lib/jira.js';
 import {
-  chooseRole, createRole, deleteRole, describePeople, groupByRole, loadPeople, MAX_ROLE_NAME, MAX_ROLE_NOTE,
+  chooseRole, createRole, deleteRole, describePeople, groupByRole, loadPeople, loadRoles, MAX_ROLE_NAME, MAX_ROLE_NOTE,
 } from './lib/roles.js';
 import { useModal } from './lib/useModal.js';
+
+function deleteImpact(count) {
+  if (count === null) return ' People with this role will choose again.';
+  return count ? ' ' + plural(count, 'person has', 'people have') + ' this role and will choose again.' : '';
+}
 
 function DeleteConfirm({ role, count, busy, remove, keep }) {
   return (
     <div className="role-confirm enter">
       <span>
-        {'Delete ' + role.name + '?'}
-        {count > 0 && ' ' + plural(count, 'person has', 'people have') + ' this role and will choose again.'}
+        {'Delete ' + role.name + '?' + deleteImpact(count)}
       </span>
       <button type="button" className="btn btn-sm btn-danger" autoFocus disabled={busy} onClick={remove}>Delete role</button>
       <button type="button" className="btn btn-sm btn-subtle" disabled={busy} onClick={keep}>Keep</button>
@@ -146,6 +150,7 @@ export function RoleDialog({ state, accountId, change, close }) {
       done(await request());
     } catch (failure) {
       setError(failure.message);
+      await loadRoles().then(change).catch(problem => console.warn('Could not refresh the roles.', problem));
     }
     setBusy(false);
   };
@@ -181,9 +186,6 @@ export function RoleDialog({ state, accountId, change, close }) {
         event.preventDefault();
         if (!required && !busy) leave(close);
       }}
-      onClose={() => {
-        if (required && ref.current && !ref.current.open) ref.current.showModal();
-      }}
     >
       {required ? <Welcome removed={state.removed} /> : (
         <header className="modal-head">
@@ -205,7 +207,7 @@ export function RoleDialog({ state, accountId, change, close }) {
               <DeleteConfirm
                 key={role.id}
                 role={role}
-                count={groups?.get(role.id)?.length ?? 0}
+                count={groups ? groups.get(role.id)?.length ?? 0 : null}
                 busy={busy}
                 remove={() => remove(role)}
                 keep={() => setDeleting(null)}
