@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Inline } from './RichText.jsx';
+import { Swap } from './Swap.jsx';
 import { Ext, Pill } from './ui.jsx';
 import { ago, plural } from './lib/format.js';
 import { loadTaskReview, MAX_REVIEWED, reviewSignature } from './lib/taskReview.js';
@@ -95,7 +96,7 @@ function TaskReview({ review, issues }) {
   );
 }
 
-function WorkItem({ work, review, issues, reviewing, open, select }) {
+function WorkItem({ work, review, reviewedAt, issues, reviewable, open, select }) {
   return (
     <li className="work-item">
       <p className="work-title">{work.fields.summary}</p>
@@ -118,12 +119,15 @@ function WorkItem({ work, review, issues, reviewing, open, select }) {
           </button>
         )}
       </div>
-      {review && <TaskReview review={review} issues={issues} />}
-      {reviewing && (
-        <div className="task-review task-review-busy" aria-hidden="true">
-          <span className="skeleton-line" />
-          <span className="skeleton-line" />
-        </div>
+      {reviewable && (
+        <Swap id={reviewedAt ?? 'busy'} className="task-swap">
+          {review ? <TaskReview review={review} issues={issues} /> : (
+            <div className="task-review task-review-busy" aria-hidden="true">
+              <span className="skeleton-line" />
+              <span className="skeleton-line" />
+            </div>
+          )}
+        </Swap>
       )}
     </li>
   );
@@ -147,7 +151,11 @@ export function DeliveryWork({ row, fresh, accountId, open, select }) {
       {row.keys.length !== row.work.length && (
         <p className="ledger-note text-warn">Some linked issues are not visible to you. Check project access, then refresh.</p>
       )}
-      {canReview && <ReviewStatus state={state} count={reviewed} again={again} />}
+      {canReview && (
+        <Swap id={state.status}>
+          <ReviewStatus state={state} count={reviewed} again={again} />
+        </Swap>
+      )}
       {row.work.length > MAX_REVIEWED && (
         <p className="ledger-note">The AI reviews the first {MAX_REVIEWED} tasks.</p>
       )}
@@ -158,8 +166,9 @@ export function DeliveryWork({ row, fresh, accountId, open, select }) {
             key={work.key}
             work={work}
             review={reviews.get(work.key)}
+            reviewedAt={state.result?.at}
             issues={issues}
-            reviewing={canReview && index < reviewed && state.status === 'busy'}
+            reviewable={canReview && index < reviewed && state.status !== 'error'}
             open={open}
             select={select}
           />

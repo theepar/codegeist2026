@@ -293,6 +293,10 @@ div.empty-inline { display: grid; justify-items: start; gap: 8px; }
 .ledger .callout, .ledger + .callout { margin-bottom: 12px; }
 .ai-check-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .dispute { display: grid; gap: 8px; width: 100%; }
+.ledger-part { display: grid; justify-items: start; gap: 8px; }
+.ledger-part .skeleton-line { width: 100%; }
+.ledger-part .skeleton-line:last-child { width: 64%; }
+.task-swap { width: auto; margin: 8px -8px 0; }
 
 .work-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .work-item { padding: 16px 20px 12px; border-radius: 16px; background: var(--inset); }
@@ -319,7 +323,6 @@ div.empty-inline { display: grid; justify-items: start; gap: 8px; }
   display: grid;
   justify-items: start;
   gap: 8px;
-  margin: 8px -8px 0;
   padding: 12px;
   border-radius: 12px;
   background: var(--bg-neutral);

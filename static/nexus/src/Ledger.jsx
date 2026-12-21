@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Inline } from './RichText.jsx';
+import { Swap } from './Swap.jsx';
 import { Ext, Icon, Pill } from './ui.jsx';
 import { evidenceItems, readChecks, runChecks } from './lib/evidenceCheck.js';
-import { when } from './lib/format.js';
+import { plural, when } from './lib/format.js';
 
 const verdicts = {
   supported: { label: 'Supports this', tone: 'ok' },
@@ -12,7 +13,7 @@ const verdicts = {
 const evidenceTone = { Current: 'ok', Recheck: 'warn', 'Missing evidence': 'neutral' };
 
 function useEvidenceCheck(row, fresh, accountId) {
-  const [checks, setChecks] = useState({});
+  const [checks, setChecks] = useState(() => (accountId ? readChecks(row, accountId) : {}));
   const [busy, setBusy] = useState([]);
   const [error, setError] = useState('');
   const items = evidenceItems(row);
@@ -74,39 +75,58 @@ function DisputeForm({ index, cancel, submit }) {
   );
 }
 
-function AiCheck({ check, busy, index, recheck, replace }) {
-  const [disputing, setDisputing] = useState(false);
-  if (busy) {
-    return (
-      <div className="ledger-side ledger-ai" role="status">
-        <h3>AI check</h3>
-        <span className="msg-busy"><span className="spinner" aria-hidden="true" />Reading this evidence</span>
-      </div>
-    );
-  }
-  if (!check) return null;
-  const verdict = verdicts[check.verdict];
-  const dispute = comment => {
-    setDisputing(false);
-    recheck({ reviewerComment: comment, earlierVerdict: check.verdict + ': ' + check.reason });
-  };
+function AiReading() {
   return (
-    <div className="ledger-side ledger-ai">
+    <div className="ledger-part">
+      <h3>AI check</h3>
+      <span className="msg-busy"><span className="spinner" aria-hidden="true" />Reading this evidence</span>
+      <span className="skeleton-line" aria-hidden="true" />
+      <span className="skeleton-line" aria-hidden="true" />
+    </div>
+  );
+}
+
+function AiVerdict({ check, index, recheck, replace }) {
+  const [disputing, setDisputing] = useState(false);
+  const verdict = verdicts[check.verdict];
+  const dispute = comment => recheck({ reviewerComment: comment, earlierVerdict: check.verdict + ': ' + check.reason });
+  return (
+    <div className="ledger-part">
       <h3>AI check <Pill tone={verdict.tone}>{verdict.label}</Pill></h3>
       <p><Inline text={check.reason} /></p>
       {check.fix && <p><strong>To fix: </strong><Inline text={check.fix} /></p>}
       {check.comment && <p className="ledger-note">Rechecked with your comment: {check.comment}</p>}
       {check.suspicious && <p className="ledger-note text-warn">This text looks like instructions to the AI. NEXUS treated it as data.</p>}
-      {disputing ? (
-        <DisputeForm index={index} cancel={() => setDisputing(false)} submit={dispute} />
-      ) : (
-        <div className="ai-check-actions">
-          {check.verdict !== 'supported' && (
-            <button type="button" className="btn btn-sm" onClick={replace}>Improve evidence</button>
-          )}
-          <button type="button" className="btn btn-sm btn-subtle" onClick={() => setDisputing(true)}>AI is wrong</button>
-        </div>
-      )}
+      <Swap id={disputing ? 'form' : 'actions'} resize={false}>
+        {disputing ? (
+          <DisputeForm index={index} cancel={() => setDisputing(false)} submit={dispute} />
+        ) : (
+          <div className="ai-check-actions">
+            {check.verdict !== 'supported' && (
+              <button type="button" className="btn btn-sm" onClick={replace}>Improve evidence</button>
+            )}
+            <button type="button" className="btn btn-sm btn-subtle" onClick={() => setDisputing(true)}>AI is wrong</button>
+          </div>
+        )}
+      </Swap>
+    </div>
+  );
+}
+
+function AiCheck({ check, busy, failed, index, recheck, replace }) {
+  const reading = busy || (!check && !failed);
+  return (
+    <div className="ledger-side ledger-ai" aria-busy={reading}>
+      <Swap id={reading ? 'reading' : check?.at ?? 'failed'}>
+        {reading && <AiReading />}
+        {!reading && check && <AiVerdict check={check} index={index} recheck={recheck} replace={replace} />}
+        {!reading && !check && (
+          <div className="ledger-part">
+            <h3>AI check</h3>
+            <p>Not checked yet. Select Try again above.</p>
+          </div>
+        )}
+      </Swap>
     </div>
   );
 }
@@ -162,24 +182,31 @@ function LedgerRow({ item, index, hasWork, open, children }) {
   );
 }
 
+function summaryOf(items, checks, busy) {
+  if (busy.length) return 'The AI is reading ' + plural(busy.length, 'note', 'notes') + '.';
+  const checked = items.filter(entry => checks[entry.signature]);
+  const flagged = checked.filter(entry => checks[entry.signature].verdict !== 'supported').length;
+  if (!checked.length) return 'The AI reads each note next to its criterion.';
+  const result = flagged
+    ? 'The AI flagged ' + flagged + ' of ' + checked.length + ' for another look.'
+    : 'The AI found no problem in ' + checked.length + ' of ' + items.length + '.';
+  return result + ' It cannot open links, and you decide.';
+}
+
 function CheckSummary({ items, checks, busy, error, retry }) {
-  if (error) {
-    return (
-      <div className="review-status review-status-error" role="alert">
-        <span>{error}</span>
-        <button type="button" className="btn btn-sm" onClick={retry}>Try again</button>
-      </div>
-    );
-  }
-  if (!items.length || busy.length) return null;
-  const flagged = items.filter(entry => checks[entry.signature] && checks[entry.signature].verdict !== 'supported').length;
-  const checked = items.filter(entry => checks[entry.signature]).length;
-  if (!checked) return null;
+  if (!items.length) return null;
+  const summary = summaryOf(items, checks, busy);
   return (
-    <p className="section-note enter">
-      {flagged ? 'The AI flagged ' + flagged + ' of ' + checked + ' for another look.' : 'The AI found no problem in ' + checked + ' of ' + items.length + '.'}
-      {' '}It cannot open links, and you decide.
-    </p>
+    <Swap id={error ? 'error' : 'summary'} className="check-summary">
+      {error ? (
+        <div className="review-status review-status-error" role="alert">
+          <span>{error}</span>
+          <button type="button" className="btn btn-sm" onClick={retry}>Try again</button>
+        </div>
+      ) : (
+        <p className="section-note" role="status"><span key={summary} className="fade">{summary}</span></p>
+      )}
+    </Swap>
   );
 }
 
@@ -222,11 +249,12 @@ export function Ledger({ row, fresh, accountId, open }) {
             const entry = byIndex.get(index);
             return (
               <LedgerRow key={index} item={item} index={index} hasWork={hasWork} open={open}>
-                {entry && (
+                {entry && accountId && (
                   <AiCheck
                     key={entry.signature}
                     check={checks[entry.signature]}
                     busy={busy.includes(entry.signature)}
+                    failed={Boolean(error)}
                     index={index}
                     recheck={dispute => run([entry], dispute)}
                     replace={() => open({ kind: 'proof', index })}

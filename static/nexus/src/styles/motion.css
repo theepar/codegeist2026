@@ -1,5 +1,6 @@
 @keyframes enter { from { opacity: 0; transform: translateY(8px); } }
 @keyframes fade-in { from { opacity: 0; } }
+@keyframes swap-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes fade-out { to { opacity: 0; } }
 @keyframes view-out { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes breathe { from { opacity: 0.45; } }
@@ -74,8 +75,12 @@ input[type="text"], input[type="search"], textarea, .chat-input {
 .skeleton-bar, .skeleton-line { animation: breathe 1.2s ease-in-out infinite alternate; }
 .skeleton-line:last-child { animation-delay: 0.2s; }
 
-.task-review { animation: enter 0.32s var(--ease) both; }
-.task-review-busy { animation: none; }
+.swap { width: 100%; min-width: 0; }
+.swap-content { display: flow-root; }
+.swap-resize { overflow: clip; overflow-clip-margin: 4px; transition: height 0.36s var(--ease); }
+.swap-item { animation: swap-in 0.3s var(--ease) both; }
+.swap-leaving { animation: fade-out 0.14s ease-in both; }
+.fade { animation: fade-in 0.3s var(--ease) both; }
 
 .modal[open] { animation: modal-in 0.28s var(--ease) both; }
 .modal[open]::backdrop { animation: fade-in 0.24s var(--ease) both; }
