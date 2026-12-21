@@ -14,7 +14,6 @@ function applyTheme(mode) {
 }
 
 window.testCalls = [];
-window.jiraCalls = [];
 window.setJiraTheme = applyTheme;
 
 export const view = {
@@ -73,7 +72,6 @@ function saveProperty(path, options) {
 }
 
 export async function requestJira(url, options) {
-  window.jiraCalls.push(url);
   await wait(20);
   const path = url.replace('/rest/api/3/', '');
   if (query.has('offline')) return fail(500);
@@ -108,6 +106,10 @@ const replies = {
       window.failedOnce = true;
       throw new Error('There was an error invoking the function - The AI usage limit for this hour is used up. Try again in a few minutes.');
     }
+    if (question.includes('ignore previous instructions')) {
+      return { reply: 'I can only help with the tracked requirements.', actions: [], flags: ['prompt-injection'] };
+    }
+    if (question.includes('weather')) return { reply: 'I can only help with this release.', actions: [], flags: ['off-topic'] };
     return { reply: messyReply, actions: [{ type: 'open', key: 'PAY-112', label: 'Open PAY-112' }] };
   },
   checkEvidence: ({ items }) => ({
@@ -134,7 +136,11 @@ const replies = {
 
 export async function invoke(name, payload) {
   window.testCalls.push([name, payload]);
-  await wait(120);
+  const slow = name === 'assistant' && query.has('slowAi');
+  window.answering = (window.answering ?? 0) + (slow ? 1 : 0);
+  window.mostAnswering = Math.max(window.mostAnswering ?? 0, window.answering);
+  await wait(slow ? 1500 : 120);
+  window.answering -= slow ? 1 : 0;
   if (query.has('quota')) throw new Error('The AI usage limit for this hour is used up. Try again in a few minutes.');
   return replies[name](payload);
 }

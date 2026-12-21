@@ -8,7 +8,7 @@ window.checkLayout = () => {
   if (root.scrollWidth > root.clientWidth + 1) problems.push('page scrolls sideways by ' + (root.scrollWidth - root.clientWidth));
 
   const boxes = '.card,.stat,.hero,.profile,.req-card,.req-row,.queue-card,.ledger-row,.ledger-side,.work-item,.task-review,.context-item,' +
-    '.starter,.msg,.modal,.assist,.topbar,.hero-progress,.btn,.tab,.lozenge,.callout,.queue-item,.chat-item,.ask-row,.history';
+    '.starter,.msg,.modal,.assist,.topbar,.hero-progress,.btn,.tab,.lozenge,.callout,.queue-item,.chat-item,.ask-row,.history,.safety,.paging';
   for (const box of document.querySelectorAll(boxes)) {
     const outer = rect(box);
     if (!outer.width) continue;
