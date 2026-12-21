@@ -23,7 +23,7 @@ The review is advice. It does not read code, change Jira or verify anything. It 
 
 ## AI check of your evidence
 
-The AI reads each evidence note next to the criterion and the linked task. It answers **Supports this**, **Weak evidence** or **Unclear**, with a reason and a suggested fix. Select **Improve evidence** to rewrite the note, or **AI is wrong** to explain what it missed. It then checks again with your comment. It cannot open links, and only a person can verify a requirement.
+The AI reads each evidence note next to the criterion and the linked task. It answers **Supports this**, **Weak evidence** or **Unclear**, with a reason and a suggested fix. For weak or unclear evidence, select **Improve evidence** to rewrite the note. If you disagree with any result, select **AI is wrong**, explain what it missed and select **Recheck with this**. It then checks again with your comment. It cannot open links, and only a person can verify a requirement.
 
 ## Assistant chats
 
@@ -37,7 +37,7 @@ Jira admins can add and delete roles there, up to 20. When a role is deleted, th
 
 ## Status queues
 
-Select the slider icon next to **Status queue** to add, edit, reorder or delete queues. A queue filters requirements by trace step, Jira status and assignee. There is no fixed limit on the number of queues. They are saved to your own Jira account and appear in the sidebar and as tabs in **Requirements**.
+Select the slider icon next to **Status queue** to add, edit, reorder or delete queues. A queue filters requirements by trace step, Jira status and assignee. There is no fixed limit on the number of queues. They are saved to your own Jira account and appear in the sidebar, as tabs in **Release overview** and as cards in **Requirements**.
 
 ## What happens after an edit
 

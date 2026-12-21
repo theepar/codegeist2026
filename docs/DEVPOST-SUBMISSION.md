@@ -40,7 +40,7 @@ NEXUS runs on Atlassian Forge using a Jira global page with **Forge Custom UI** 
 - Jira REST APIs run via `@forge/bridge` as the signed-in user with minimal scopes (`read:jira-work`, `read:jira-user`, `write:jira-work`, plus `storage:app` for roles). No external backend, database or API key is required.
 - Forge storage (`@forge/kvs`) keeps the shared role list and each person's choice. The resolver checks the Jira admin permission before a role is added or deleted.
 - Jira issue properties store criteria, current evidence and sign-off history (up to 20 recent decisions). Jira user properties store each person's chats and status queues. Each evidence record stores a fingerprint of the criterion, requirement content and linked task at the time it was written.
-- A prompt-injection guard (`src/llm.js`) normalizes text and flags suspicious instructions or markup across Jira data before the model evaluates it, while schema validation and allowlists constrain every model reply.
+- A prompt-injection guard (`src/llm.js`) blocks suspicious assistant questions before they reach the model. Jira text is sent as escaped data, and a result is flagged when the guard finds suspicious text in it. Schema validation and allowlists constrain every model reply.
 
 ## Challenges and lessons
 

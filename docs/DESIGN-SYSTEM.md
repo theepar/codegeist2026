@@ -183,7 +183,7 @@ Follow [trace.js](../static/nexus/src/lib/trace.js) and [jira.js](../static/nexu
 | Personal queues | Jira user property `com.codegeist.nexus.queues`. Validate names, stages, statuses, colors and ownership before use |
 | Chat | User property `com.codegeist.nexus.chats` stores index and counters. `com.codegeist.nexus.chat.<id>` stores each thread. Keep at most 100 chats and trim messages to the storage budget |
 | AI checks | Local evidence and task review caches use account and issue identifiers. Validate signatures and verdicts before reuse. Keep caches separate from Jira decisions |
-| Runtime | Forge bridge for Jira, [resolvers](../src/index.js) for `assistant`, `checkEvidence` and `reviewTasks`. Use the configured Forge model. Keep model credentials out of the browser |
+| Runtime | Forge bridge for Jira, [resolvers](../src/index.js) for `assistant`, `checkEvidence` and `reviewTasks`, and for roles: `getRoles`, `chooseRole`, `listMembers`, `createRole` and `deleteRole`. Keep shared roles in Forge storage. Use the configured Forge model. Keep model credentials out of the browser |
 
 Treat issue text, comments, saved properties and model output as untrusted data. Render text through React. Validate suggested keys and actions. A stale revision requires a refresh before saving. Preserve unreadable data and show a recovery message. Concurrent Jira property writes are not atomic.
 
@@ -191,14 +191,14 @@ Treat issue text, comments, saved properties and model output as untrusted data.
 
 | Interaction | Rule |
 | --- | --- |
-| Startup | Render the shell while Jira applies its theme. Load profile, projects and dashboard independently. Defer Requirements, Detail, Assistant, QueueEditor and Dialog bundles until opened |
-| Project changes | Wait 160 ms after the last change. Discard late responses. Delay issue-type requests in the creation form by 150 ms. Never combine writes |
-| Refresh | Disable while loading and for one second after the click. Allow immediate retry after failure. Reuse the board for up to 30 seconds on return from detail. Refresh, scope changes, saves and errors invalidate reuse |
+| Startup | Render the shell while Jira applies its theme. Load the profile and roles separately from projects and the dashboard, which arrive together. Defer Requirements, Detail, Assistant, QueueEditor, RoleDialog and Dialog bundles until opened |
+| Project changes | Discard late responses. Never combine writes |
+| Refresh | Fetch again on Refresh, on return from detail and after a save. Keep the previous board visible while it loads. Allow immediate retry after failure |
 | Detail | Show the board preview while fetching fresh issue data. Merge the result by key. Always re-read the revision for guarded changes |
-| Search and lists | Update input immediately. Debounce filtering by 120 ms. Submit and clear immediately. Reuse computed queue groups and filtered rows. Let the browser defer offscreen card and row rendering |
+| Search and lists | Update input and filter on every change. Submit and clear immediately. |
 | Jira reads | Share identical requests in flight. Search linked keys in batches of 50, up to three batches at once per load. Limit task context reads to six concurrently |
 | AI | Reuse matching checks. Review up to 12 tasks in groups of four, with up to three recent comments per task. The Assistant uses up to 40 requirements and six prior messages. Run two answers at once and queue additional ones |
-| Chat sync | Connect history when Assistant is first used. Poll every 20 seconds only while visible in Assistant. Coalesce focus and visibility refreshes over one second. Use account-specific cross-tab notifications |
+| Chat sync | Connect history once the profile loads. Poll every 20 seconds only while visible in Assistant. Refresh on focus and when the page becomes visible. Use account-specific cross-tab notifications |
 | Motion | Use `--ease` at `cubic-bezier(0.22, 1, 0.36, 1)`. Skip superseded view transitions. Limit hover updates to one per animation frame. Honor reduced motion. Never depend on animation for correctness |
 
 ## Build from zero
@@ -206,7 +206,7 @@ Treat issue text, comments, saved properties and model output as untrusted data.
 ### Architecture and order
 
 1. Use Node.js 26, npm and a Forge CLI set up for your development account. For a clean implementation with a distinct identity, start in an empty parent directory with `forge create -t jira-global-page-ui-kit nexus-rebuild`. Confirm the directory is unused first. Keep the new app ID. Follow the NEXUS Custom UI configuration below for the page.
-2. Use [manifest.yml](../manifest.yml) as the structural reference. Declare `jira:globalPage` with key `nexus-home`, layout `blank`, resource `main` at `static/nexus/build` and resolver `index.handler`. Use `nodejs26.x`, ARM64 and 256 MB. The current scopes are `read:jira-work`, `read:jira-user` and `write:jira-work`. Keep deployment identities separate.
+2. Use [manifest.yml](../manifest.yml) as the structural reference. Declare `jira:globalPage` with key `nexus-home`, layout `blank`, resource `main` at `static/nexus/build` and resolver `index.handler`. Use `nodejs26.x`, ARM64 and 256 MB. The current scopes are `read:jira-work`, `read:jira-user`, `write:jira-work` and `storage:app`. Keep deployment identities separate.
 3. Follow [root dependencies](../package.json) for Forge resolver and LLM packages. Follow the [UI package](../static/nexus/package.json) for React 18, React DOM, Forge bridge, Vite 8, Phosphor and Hanken Grotesk. Bundle with [relative asset paths](../static/nexus/vite.config.js). Preserve both lockfiles.
 4. Start with [main.jsx](../static/nexus/src/main.jsx), the error boundary and theme. Load tokens first, then controls, shell, views, dialog, pager, safety and motion. Build the sidebar and top bar before the page content.
 5. Implement trace validation and progress calculation first. Then add [the workspace](../static/nexus/src/App.jsx), scope selection, the release board, queues, requirement detail and write dialogs. Verify the full review cycle without AI.

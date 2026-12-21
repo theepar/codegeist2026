@@ -4,7 +4,7 @@ Last updated December 22, 2026
 
 ## Jira data
 
-NEXUS reads project names, issue types, available transitions, issue keys, labels, summaries, descriptions, status, update times, links, the latest comments on linked delivery tasks and its own issue properties. The Forge bridge uses the signed-in user's Jira access.
+NEXUS reads project names, issue types, available transitions, issue keys, labels, summaries, descriptions, status, update times, links, the latest comments on linked delivery tasks and its own issue properties. It also reads the priority and assignee of issues, the creator of linked tasks, the account ID and display name of the signed-in user, and the display names of people who chose a role. The Forge bridge uses the signed-in user's Jira access.
 
 A user can create issues, add a tracking label, link issues and choose Jira transitions. Jira records those changes according to the site's configuration.
 
@@ -24,7 +24,7 @@ NEXUS uses Forge LLMs, Atlassian's hosted AI service for Forge apps. AI results 
 - **Evidence check** runs automatically when a user opens a requirement with recorded evidence, and again when that evidence, the criterion or the linked task changes. It sends the requirement's key and summary, each criterion and evidence note, the date, the host name of any evidence link, and the linked task's summary, description, status and three latest comments. When a user disagrees with a result, their comment is sent with the next check. The AI does not write evidence.
 - **Assistant** runs when a user sends a question. It sends the question, recent chat messages and a summary of tracked requirements.
 
-The latest delivery task review and evidence check, including a user's comment on a result, are kept in that user's browser storage, so they are not requested again until something changes. Clearing browser site data removes it.
+The latest delivery task review and evidence check, including a user's comment on a result, are kept in that user's browser storage, so they are not requested again until something changes. The browser also stores a random device ID, counts of blocked or delayed assistant questions, and the choice between the Cards and List views. Clearing browser site data removes all of it.
 
 ## Personal settings and chats
 
@@ -33,7 +33,7 @@ NEXUS stores personal data on the signed-in user's own Jira account, as Jira use
 - **Status queues:** `com.codegeist.nexus.queues` contains the queue names, colors, order and filter choices.
 - **Assistant chats:** `com.codegeist.nexus.chats` contains the list of chats with their titles and dates. Each chat has its own `com.codegeist.nexus.chat.<id>` property with its messages and suggested actions. A title is the start of the first question. NEXUS keeps the 100 most recent chats and drops the oldest messages of a very long chat.
 
-Deleting a chat in the assistant deletes its property and removes it from the list. Failed answers are not saved.
+Deleting a chat in the assistant deletes its messages and title. The chat list property keeps the ID and deletion date of up to 200 deleted chats, so that other devices remove them too. It also keeps counts of blocked or delayed questions for each browser, under that browser's random device ID. Failed answers are not saved.
 
 ## Roles
 
@@ -41,7 +41,7 @@ NEXUS keeps the list of roles, and the Jira account ID and chosen role of each u
 
 ## Storage and deletion
 
-Apart from roles, NEXUS keeps its data in Jira Cloud and has no separate project database. Apart from the AI features described above, it does not send issue contents to another service. An external evidence link opens its destination when a user follows it. NEXUS does not fetch or validate the target content.
+Apart from roles and the browser storage described above, NEXUS keeps its data in Jira Cloud and has no separate project database. Apart from the AI features described above, it does not send issue contents to another service. An external evidence link opens its destination when a user follows it. NEXUS does not fetch or validate the target content.
 
 Issue properties remain in Jira after uninstallation. An authorized Jira user can remove the properties using the Jira issue property REST API. Removing them deletes the saved review data for that issue. Jira issues, labels, transitions and links are managed separately in Jira.
 
