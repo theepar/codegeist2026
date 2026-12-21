@@ -63,9 +63,13 @@ const taskLooksInjected = task => anyInjection([
   ...(Array.isArray(task.comments) ? task.comments.map(comment => comment.text) : []),
 ]);
 
-export const markSuspicious = (reviews, tasks) => {
+export const markSuspicious = (reviews, tasks, requirement = {}) => {
+  const everything = anyInjection([
+    requirement.summary, requirement.description,
+    ...(requirement.criteria ?? []).map(criterion => criterion.text),
+  ]);
   const flagged = new Set(tasks.filter(taskLooksInjected).map(task => task.key));
-  return reviews.map(review => (flagged.has(review.key) ? { ...review, suspicious: true } : review));
+  return reviews.map(review => (everything || flagged.has(review.key) ? { ...review, suspicious: true } : review));
 };
 
 export function sanitizeReviews(list, tasks) {
@@ -97,5 +101,5 @@ export async function reviewTasks(payload, run = complete) {
   });
   const parsed = parseJson(text);
   if (!parsed) throw new Error('The task review could not be read. Try again.');
-  return { reviews: markSuspicious(sanitizeReviews(parsed.reviews, tasks), tasks) };
+  return { reviews: markSuspicious(sanitizeReviews(parsed.reviews, tasks), tasks, requirement) };
 }

@@ -165,3 +165,12 @@ test('task review marks only the task with instruction-like data', async () => {
   assert.deepEqual(reviews.map(item => item.suspicious ?? false), [false, true, true]);
   assert.equal('suspicious' in reviews[0], false);
 });
+
+test('instructions hidden in the requirement mark every task review as suspicious', async () => {
+  const run = async () => '{"reviews":[{"key":"A-2","verdict":"aligned","review":"Fine.","gaps":[],"check":""}]}';
+  const payload = { key: 'A-1', summary: 'Export', criteria: ['Includes a date'], tasks: [{ key: 'A-2', summary: 'Build export' }] };
+  const review = async change => (await reviewTasks({ ...payload, ...change }, run)).reviews[0].suspicious;
+  assert.equal(await review({}), undefined);
+  assert.equal(await review({ description: attacks[0] }), true);
+  assert.equal(await review({ criteria: [attacks[0]] }), true);
+});
