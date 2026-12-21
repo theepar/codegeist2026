@@ -23,13 +23,17 @@ function requirement(key, { proven = 2, summary = 'Export a report', signed = fa
   return issue;
 }
 
-function serve(issues, requests = []) {
+const doc = text => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
+const comment = (created, text) => ({ created, body: doc(text) });
+
+function serve(issues, requests = [], texts = []) {
   jira.respond = async (path, options) => {
     requests.push({ path, method: options.method, body: options.body && JSON.parse(options.body) });
     if (path.includes('/search/jql')) {
       const { jql } = JSON.parse(options.body);
       return Response.json({ issues: jql.startsWith('key in') ? [task] : issues });
     }
+    if (path.includes('bulkfetch')) return Response.json({ issues: texts });
     const issue = issues.find(item => path.includes('/' + item.key + '?'));
     return issue ? Response.json(issue) : Response.json({}, { status: 404 });
   };
@@ -58,6 +62,19 @@ test('a changed requirement is reported as needing a recheck', async () => {
   assert.deepEqual(result.tasks, [{ key: 'APP-7', summary: 'Build export', status: 'Done', done: true }]);
 });
 
+test('one requirement comes with its description, evidence notes and latest open comments', async () => {
+  const hidden = [{ ...comment('2026-12-05T00:00:00Z', 'Leads only'), visibility: { type: 'role', value: 'Leads' } }, { ...comment('2026-12-06T00:00:00Z', 'Internal'), jsdPublic: false }];
+  const comments = [...hidden, comment('2026-12-01T00:00:00Z', 'Oldest'), comment('2026-12-04T00:00:00Z', 'Newest'), comment('2026-12-02T00:00:00Z', 'Second'), comment('2026-12-03T00:00:00Z', 'Third')];
+  serve([requirement('APP-1')], [], [
+    { key: 'APP-1', fields: { description: doc('Finance needs this by Friday.'), comment: { comments: [] } } },
+    { key: 'APP-7', fields: { description: null, comment: { comments } } },
+  ]);
+  const result = await checkRequirement({ issueKey: 'APP-1' });
+  assert.equal(result.description, 'Finance needs this by Friday.');
+  assert.equal(result.criteria[0].observed, 'Checked 1 on staging.');
+  assert.deepEqual(result.tasks[0].recentComments.map(item => item.text), ['Newest', 'Third', 'Second']);
+});
+
 test('the open Jira issue is used when no key is given', async () => {
   serve([requirement('APP-1')]);
   assert.equal((await checkRequirement({ context: { jira: { issueKey: 'APP-1' } } })).key, 'APP-1');
@@ -83,7 +100,7 @@ test('input cannot change the query and the agent only reads', async () => {
   await listRequirements({ project: 'app' });
   await checkRequirement({ issueKey: 'APP-1' });
   assert.match(requests[0].body.jql, /^project = "APP" AND labels = "nexus-requirement"/);
-  assert.ok(requests.every(({ path, method }) => method === 'GET' || path === '/rest/api/3/search/jql'));
+  assert.ok(requests.every(({ path, method }) => method === 'GET' || ['/rest/api/3/search/jql', '/rest/api/3/issue/bulkfetch'].includes(path)));
 });
 
 test('instructions hidden in Jira text add a caution', async () => {

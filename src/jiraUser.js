@@ -1,9 +1,12 @@
 import api, { route } from '@forge/api';
+import { adfText } from '../static/nexus/src/lib/format.js';
 import { inspect, issueFields, LABEL, linkedKeys, traceProperties, workFields } from '../static/nexus/src/lib/trace.js';
+import { clip } from './llm.js';
 
 const MAX_TRACKED = 50;
 const WORK_BATCH = 50;
 const FETCH_BATCH = 100;
+const RECENT_COMMENTS = 3;
 const PROJECT_PATTERN = /^[A-Z][A-Z0-9_]{1,50}$/;
 const NOT_AVAILABLE = new Set([400, 403, 404]);
 
@@ -53,8 +56,25 @@ export async function browsableProjects() {
   return new Set(result.projects.map(project => project.key));
 }
 
-export async function openableIssues(keys) {
+async function fetchIssues(keys, fields) {
   const pages = await Promise.all(batchesOf(keys, FETCH_BATCH).map(batch =>
-    jiraAsUser(route`/rest/api/3/issue/bulkfetch`, { issueIdsOrKeys: batch, fields: ['summary'] })));
-  return new Set(pages.flatMap(page => page?.issues ?? []).map(issue => issue.key));
+    jiraAsUser(route`/rest/api/3/issue/bulkfetch`, { issueIdsOrKeys: batch, fields })));
+  return pages.flatMap(page => page?.issues ?? []);
+}
+
+export const openableIssues = async keys => new Set((await fetchIssues(keys, ['summary'])).map(issue => issue.key));
+
+const isOpenComment = comment => !comment.visibility && comment.jsdPublic !== false;
+
+const recentComments = field => (field?.comments ?? []).filter(isOpenComment)
+  .sort((a, b) => b.created.localeCompare(a.created))
+  .slice(0, RECENT_COMMENTS)
+  .map(comment => ({ on: comment.created.slice(0, 10), text: clip(adfText(comment.body), 300) }));
+
+export async function issueTexts(keys) {
+  const issues = await fetchIssues(keys, ['description', 'comment']);
+  return new Map(issues.map(({ key, fields }) => [key, {
+    description: clip(adfText(fields?.description), 800),
+    recentComments: recentComments(fields?.comment),
+  }]));
 }

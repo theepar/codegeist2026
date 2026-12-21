@@ -1,8 +1,7 @@
 import { kvs } from '@forge/kvs';
-import { digest } from '../static/nexus/src/lib/digest.js';
-import { ask } from './assistant.js';
-import { browsableProjects, openableIssues, projectOf, trackedRows } from './jiraUser.js';
+import { browsableProjects, openableIssues, projectOf } from './jiraUser.js';
 import { clip, textOf, tidyBlock } from './llm.js';
+import { askRelease, keysIn, projectsIn, readRelease } from './release.js';
 import { getRoles, listMembers, requireAccount } from './roles.js';
 import { readAll, removeAll, writeAll } from './storage.js';
 
@@ -18,7 +17,6 @@ export const MAX_SHARED = 50;
 export const MAX_PEOPLE = 2000;
 const FLAGS = ['prompt-injection', 'suspicious-data', 'off-topic'];
 const ID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const KEY_PATTERN = /\b[A-Z][A-Z0-9_]*-\d+\b/g;
 const NO_ACCESS = 'This chat is no longer shared with you.';
 
 const chatKey = id => CHAT_PREFIX + id;
@@ -36,10 +34,10 @@ const present = ({ members, ...chat }, accountId) => ({
 
 const readTurns = async id => (await readAll(turnPrefix(id))).map(entry => ({ id: entry.id, ...entry.value })).sort(inOrder);
 
-function needsOf(projects, ...texts) {
-  const mentioned = texts.flatMap(text => text.match(KEY_PATTERN) ?? []).filter(key => projects.includes(projectOf(key)));
-  return { projects, issues: unique(mentioned) };
-}
+const needsOf = (projects, texts, issues = []) => ({
+  projects,
+  issues: unique([...issues, ...texts.flatMap(keysIn).filter(key => projects.includes(projectOf(key)))]),
+});
 
 async function readableCheck(turns) {
   const projects = unique(turns.flatMap(turn => turn.needs.projects));
@@ -92,18 +90,10 @@ function importTurns(list, { author, sharedAt, projects }) {
       author, question, reply, copied: true, actions: [],
       flags: FLAGS.filter(flag => Array.isArray(turn.flags) && turn.flags.includes(flag)),
       askedAt: pastDate(turn.askedAt, sharedAt), answeredAt: pastDate(turn.answeredAt, sharedAt),
-      needs: needsOf(projects, question, reply),
+      needs: needsOf(projects, [question, reply]),
     }];
   });
 }
-
-async function trackedData(project) {
-  const tracked = await trackedRows(project);
-  if (!tracked) throw new Error('Jira did not return the tracked requirements. Check your project access.');
-  return tracked.rows;
-}
-
-const projectsIn = rows => unique(rows.flatMap(row => [row.issue.key, ...row.work.map(work => work.key)]).map(projectOf));
 
 export async function listSharedChats({ context }) {
   const accountId = requireAccount(context);
@@ -124,7 +114,7 @@ export async function shareChat({ payload, context }) {
   const accountId = requireAccount(context);
   const access = await accessFor(payload?.audience, context);
   const sharedAt = new Date().toISOString();
-  const projects = projectsIn(await trackedData());
+  const projects = projectsIn(await readRelease());
   const turns = importTurns(payload?.turns, { author: accountId, sharedAt, projects });
   if (!turns.length) throw new Error('Ask a question first, then share the chat.');
   const shared = (await readAll(CHAT_PREFIX)).filter(entry => entry.value.owner === accountId);
@@ -139,19 +129,19 @@ export async function shareChat({ payload, context }) {
 export async function askSharedChat({ payload, context }, run) {
   const accountId = requireAccount(context);
   const chat = await openChat(payload?.id, accountId);
-  const [turns, rows] = await Promise.all([readTurns(chat.id), trackedData(textOf(payload?.project))]);
+  const turns = await readTurns(chat.id);
   if (turns.length >= MAX_TURNS) throw new Error('This chat is full. Share a new one to continue.');
   const recent = turns.slice(-HISTORY_TURNS);
   const known = recent.filter(await readableCheck(recent));
   const askedAt = new Date().toISOString();
   const history = known.flatMap(turn => [{ role: 'user', text: turn.question }, { role: 'assistant', text: turn.reply }]);
   const question = clip(payload?.question, MAX_QUESTION);
-  const answer = await ask({ question, digest: digest(rows), history }, run);
+  const { answer, projects, issues } = await askRelease({ question, history, project: payload?.project }, run);
   await openChat(chat.id, accountId);
-  const projects = unique([...projectsIn(rows), ...known.flatMap(turn => turn.needs.projects)]);
+  const sources = unique([...projects, ...known.flatMap(turn => turn.needs.projects)]);
   const turn = {
     author: accountId, question, ...answer, askedAt, answeredAt: new Date().toISOString(),
-    needs: needsOf(projects, question, answer.reply),
+    needs: needsOf(sources, [question, answer.reply], [...issues, ...known.flatMap(turn => turn.needs.issues)]),
   };
   const id = askedAt + ':' + crypto.randomUUID();
   await kvs.set(turnPrefix(chat.id) + id, turn);

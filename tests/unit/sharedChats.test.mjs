@@ -23,7 +23,7 @@ async function answerJira(path, options) {
   if (path.includes('mypermissions')) return Response.json({ permissions: { ADMINISTER: { havePermission: true } } });
   const body = JSON.parse(options.body);
   if (path.includes('permissions/project')) return Response.json({ projects: site.projects.map((key, id) => ({ id, key })) });
-  if (path.includes('bulkfetch')) return Response.json({ issues: body.issueIdsOrKeys.filter(key => !site.closedIssues.includes(key)).map(key => ({ key })) });
+  if (path.includes('bulkfetch')) return Response.json({ issues: body.issueIdsOrKeys.filter(key => !site.closedIssues.includes(key)).map(key => ({ key, fields: {} })) });
   const wanted = body.jql.match(/project = "(\w+)"/)?.[1];
   return Response.json({ issues: site.projects.filter(key => !wanted || key === wanted).map(key => requirement(key + '-1')) });
 }

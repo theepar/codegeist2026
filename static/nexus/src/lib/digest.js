@@ -1,4 +1,4 @@
-export const MAX_DIGEST = 40;
+const MAX_DIGEST = 40;
 
 export function digest(rows) {
   return rows.slice(0, MAX_DIGEST).map(row => ({
