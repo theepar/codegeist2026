@@ -42,7 +42,7 @@
 
 .brand:hover { background: var(--bg-subtle-hover); }
 .brand-mark { width: 28px; height: 28px; flex: none; }
-.brand-bg { fill: var(--blue); }
+.mobile-brand { display: none; }
 .brand-copy { display: grid; min-width: 0; line-height: 1.2; }
 .brand-name { font-size: 14px; font-weight: 700; letter-spacing: 0.01em; color: var(--text); }
 .brand-sub { font-size: 11px; color: var(--text-subtlest); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -287,6 +287,7 @@
   .nav-short { display: block; }
   .nav-section.nav-filters { display: none; }
   .topbar { flex-wrap: wrap; gap: 12px; padding: 16px; }
+  .mobile-brand { display: flex; flex: 1 0 100%; align-items: center; gap: 10px; min-height: 28px; }
   .toolbar { flex: 1 1 100%; flex-wrap: wrap; }
   .mobile-picker { display: block; flex: 1; min-width: 120px; }
   .search-box { order: 9; flex: 1 1 100%; }

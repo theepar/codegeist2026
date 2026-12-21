@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Dropdown } from './Dropdown.jsx';
-import { Icon } from './ui.jsx';
+import { Icon, Logo } from './ui.jsx';
 
 function Pager({ issueKey, rows, select }) {
   const index = useMemo(() => rows.findIndex(row => row.issue.key === issueKey), [rows, issueKey]);
@@ -79,6 +79,9 @@ function RequirementSearch({ query, setQuery, search }) {
 export function Topbar({ title, scope, issueKey, rows, picker, loading, cooldown, query, setQuery, search, select, leave, refresh, open }) {
   return (
     <header className="topbar">
+      <div className="mobile-brand">
+        <Logo />
+      </div>
       <div className="heading">
         <h1>{title}</h1>
         {issueKey ? (

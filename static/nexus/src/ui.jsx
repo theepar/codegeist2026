@@ -146,11 +146,9 @@ export function Icon({ name, size = 16, weight = 'regular' }) {
 }
 
 export const Logo = () => (
-  <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-    <rect width="32" height="32" rx="6" className="brand-bg" />
-    <path d="M9.5 22.5V9.5L22.5 22.5V9.5" fill="none" stroke="#ffffff" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-    <circle cx="9.5" cy="9.5" r="2.1" fill="#ffffff" />
-    <circle cx="22.5" cy="22.5" r="2.1" fill="#ffffff" />
-    <circle cx="22.5" cy="9.5" r="2.1" fill="#edb943" />
+  <svg className="brand-mark" viewBox="0 0 100 100" aria-hidden="true">
+    <path d="M0 42L13 41.5L26 42H31.25V97H12A12 12 0 0 1 0 85ZM68.75 3H88A12 12 0 0 1 100 15V57.3L87 57.8L74 57.3H68.75Z" fill="#4598b6" />
+    <path d="M0 15H27V42H0ZM73 57.3H100V85H73Z" fill="#0c4e5e" />
+    <path d="M0 15A12 12 0 0 1 12 3H23.2A11 11 0 0 1 31.06 6.31L100 76.8V85A12 12 0 0 1 88 97H79.5A11 11 0 0 1 71.48 93.53L0 17.4Z" fill="#8eceea" />
   </svg>
 );

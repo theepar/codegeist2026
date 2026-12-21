@@ -13,7 +13,7 @@ The reference is the dark Release overview shown in Jira. These images come from
 ## Identity
 
 - Use **NEXUS** as the wordmark and **Requirement Trace** beneath it. Use **Assistant** in navigation. Write interface text in English sentence case.
-- Reuse [Logo and Icon](../static/nexus/src/ui.jsx). The 28 px logo uses a 32-unit square with 6-unit corners, a blue field, a white N with a 2.8-unit rounded stroke, two white nodes and one gold node.
+- Reuse [Logo and Icon](../static/nexus/src/ui.jsx). The 28 px logo uses a 100-unit viewBox with 12-unit outer corner radii, `#4598b6` vertical stems, `#0c4e5e` fold shadows and an `#8eceea` diagonal ribbon; matching vector masters and multi-resolution exports live in [assets/brand](../assets/brand).
 - Use Phosphor regular icons at 16 px by default. Use bold for emphasized controls such as Add. Keep visible text for primary actions. Give every icon-only button an accessible name.
 - Give the release summary the most space. Use sky for the main panel, ink for its inset, gold for the completion arc and the next review, and navy for attention. Reserve orange for follow-up and stale results.
 - Use flat surfaces and whitespace to group related facts. Use shadows on overlays. Keep one visible route from each status to the next useful action.
