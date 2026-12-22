@@ -12,6 +12,8 @@ test('formula-like cells are neutralised and special characters are quoted', () 
   }
   assert.equal(csvCell('=HYPERLINK("x")'), '"\'=HYPERLINK(""x"")"');
   assert.equal(csvCell('a,b'), '"a,b"');
+  assert.equal(csvCell('Refunds;=1+1;x'), '"Refunds;\'=1+1;x"');
+  assert.equal(csvCell('one\n@two'), '"one\n\'@two"');
   assert.equal(csvCell('line 1\nline 2'), '"line 1\nline 2"');
   assert.equal(csvCell(undefined), '');
   assert.equal(csvCell(0), '0');

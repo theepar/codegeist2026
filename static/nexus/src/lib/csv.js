@@ -7,9 +7,10 @@ const columns = [
 ];
 
 const formulaStart = /^(\s*[=+\-@]|[\t\r])/;
+const formulaAfterSeparator = /([;,\t\r\n]\s*)(?=[=+\-@])/g;
 
 export function csvCell(value) {
-  const text = String(value ?? '');
+  const text = String(value ?? '').replace(formulaAfterSeparator, "$1'");
   const safe = formulaStart.test(text) ? "'" + text : text;
   return /[",;\r\n]/.test(safe) ? '"' + safe.replaceAll('"', '""') + '"' : safe;
 }
