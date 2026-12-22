@@ -32,6 +32,10 @@ To limit cost, NEXUS counts AI requests. It stores the user's Jira account ID an
 
 NEXUS reads the pull requests linked to delivery tasks through the Atlassian Teamwork Graph, with the permissions of the signed-in user. It reads the title, number, status, link and last update. They appear under **Delivery work**, and the AI task review, the assistant and the Rovo agent use them as facts. Shared chats do not include them. NEXUS does not store them. Pull requests appear only when the site connects a code tool such as GitHub, GitLab or Bitbucket to Jira.
 
+## CSV export
+
+The export is built in your browser from the requirements you can see. It contains summaries, criteria, evidence notes, links, decisions and reviewer names. NEXUS does not store it or send it anywhere. You decide where the file or copied text goes.
+
 ## Rovo agent and MCP tools
 
 NEXUS adds a Rovo agent and two read-only tools. They read tracked requirements, evidence, tasks, comments and decisions with the Jira permissions of the person who asks, and return them to Atlassian Rovo. They cannot change anything. A site admin can choose to open the same tools to other AI clients through the Atlassian MCP server. That is off by default. What such a client does with the data depends on that client.
