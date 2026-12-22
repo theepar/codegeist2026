@@ -255,7 +255,7 @@ export function App() {
   };
   const run = suggestion => runners[suggestion.type]?.(suggestion);
   command.current = (suggestion, aloud) => {
-    if (!action && (aloud || (view === 'assistant' && !key))) run(suggestion);
+    if (!action && (aloud ? voice : view === 'assistant' && !key)) run(suggestion);
   };
 
   const showOnly = change => {
