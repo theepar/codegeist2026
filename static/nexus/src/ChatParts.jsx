@@ -48,11 +48,11 @@ export function Message({ message, author, note, peer = false, links, run, retry
   );
 }
 
-export function Answering() {
+export function Answering({ text = 'Reading your requirements' }) {
   return (
     <p className="msg-busy enter" role="status">
       <span className="spinner" aria-hidden="true" />
-      <span>Reading your requirements</span>
+      <span>{text}</span>
     </p>
   );
 }

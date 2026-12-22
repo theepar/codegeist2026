@@ -12,10 +12,15 @@ export function turnsFrom(messages) {
   });
 }
 
+const inOrder = (a, b) => (a.askedAt ?? '').localeCompare(b.askedAt ?? '') || a.id.localeCompare(b.id);
+
+export const addTurn = (turns = [], turn) => [...turns.filter(item => item.id !== turn.id), turn].sort(inOrder);
+
 export function mergeTurns(stored, local = []) {
-  const known = new Set(stored.map(turn => turn.id));
-  return [...stored, ...local.filter(turn => !known.has(turn.id))]
-    .sort((a, b) => (a.askedAt ?? '').localeCompare(b.askedAt ?? '') || a.id.localeCompare(b.id));
+  const answered = new Map(local.filter(turn => !turn.pending).map(turn => [turn.id, turn]));
+  const current = stored.map(turn => (turn.pending ? answered.get(turn.id) ?? turn : turn));
+  const known = new Set(current.map(turn => turn.id));
+  return [...current, ...[...answered.values()].filter(turn => !known.has(turn.id))].sort(inOrder);
 }
 
 export function audienceLabel(audience, roles) {

@@ -5,7 +5,7 @@ import { mergeMessages, splitThread, threadOf, without } from './chatThread.js';
 const SAVE_ATTEMPTS = 3;
 const GONE_MESSAGE = 'That chat was deleted on another device.';
 
-export function createChatSync({ getState, set, now, device, release }) {
+export function createChatSync({ getState, set, now, device }) {
   let storage = null;
   let scope = null;
   let announce = () => {};
@@ -22,7 +22,7 @@ export function createChatSync({ getState, set, now, device, release }) {
   const thread = id => threadOf(getState(), id);
   const entryOf = id => getState().chats.find(chat => chat.id === id);
   const knows = id => Boolean(entryOf(id));
-  const occupied = id => getState().busy.includes(id) || getState().waiting.includes(id);
+  const occupied = id => getState().busy.includes(id);
   const completed = id => splitThread(thread(id) ?? []).done;
   const waitsForSave = id => !occupied(id) && (completed(id).length > 0 || known.has(id));
   const status = () => ([...unsaved].some(waitsForSave) || tally.failed() ? 'error' : 'saved');
@@ -53,7 +53,6 @@ export function createChatSync({ getState, set, now, device, release }) {
       threads: without(threads, ids),
       ...(ids.includes(activeId) && { activeId: null, message: GONE_MESSAGE }),
     });
-    ids.forEach(release);
   }
 
   function applyIndex(index) {
@@ -284,8 +283,7 @@ export function createChatSync({ getState, set, now, device, release }) {
   function remove(id) {
     const chat = entryOf(id);
     if (!chat) return Promise.resolve();
-    const job = release(id);
-    const local = thread(id)?.filter(message => message !== job?.asked);
+    const local = thread(id);
     const wasUnsaved = unsaved.delete(id);
     removed.add(id);
     const { chats, threads, activeId } = getState();
@@ -307,7 +305,5 @@ export function createChatSync({ getState, set, now, device, release }) {
       return save(id);
     },
     track: id => { unsaved.add(id); },
-    untrack: id => { unsaved.delete(id); },
-    isKnown: id => known.has(id),
   };
 }

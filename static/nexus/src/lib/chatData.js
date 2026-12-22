@@ -12,7 +12,6 @@ const MAX_TITLE = 60;
 const idPattern = /^(?=.{3,64}$)[a-z0-9]+(?:-[a-z0-9]+)+$/i;
 
 export const FLAGS = ['prompt-injection', 'suspicious-data', 'off-topic'];
-export const STAT_KINDS = [...FLAGS, 'waited'];
 
 export const validId = value => typeof value === 'string' && idPattern.test(value);
 
@@ -73,11 +72,11 @@ export function cleanDeleted(value) {
 
 const countValue = value => (Number.isSafeInteger(value) && value >= 0 ? Math.min(value, MAX_COUNT) : 0);
 
-export const cleanStats = value => Object.fromEntries(STAT_KINDS.map(kind => [kind, countValue(isRecord(value) ? value[kind] : undefined)]));
+export const cleanStats = value => Object.fromEntries(FLAGS.map(kind => [kind, countValue(isRecord(value) ? value[kind] : undefined)]));
 
 export const emptyStats = () => cleanStats(null);
 
-export const addCounts = (a, b) => Object.fromEntries(STAT_KINDS.map(kind => [kind, Math.min(MAX_COUNT, a[kind] + b[kind])]));
+export const addCounts = (a, b) => Object.fromEntries(FLAGS.map(kind => [kind, Math.min(MAX_COUNT, a[kind] + b[kind])]));
 
 export function foldDevices({ base, devices }) {
   const ranked = Object.entries(devices).sort(([, a], [, b]) => Date.parse(b.at) - Date.parse(a.at));

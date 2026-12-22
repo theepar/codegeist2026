@@ -12,6 +12,7 @@ const MAX_QUESTION = 800;
 const MAX_REPLY = 4000;
 const MAX_TITLE = 60;
 const MAX_IMPORTED = 50;
+const PENDING_MS = 60000;
 export const MAX_TURNS = 200;
 export const MAX_SHARED = 50;
 export const MAX_PEOPLE = 2000;
@@ -47,6 +48,7 @@ async function readableCheck(turns) {
   return turn => turn.needs.projects.every(project => open.has(project)) && turn.needs.issues.every(key => found.has(key));
 }
 
+const isAsking = turn => Date.now() - Date.parse(turn.askedAt) < PENDING_MS;
 const visibleTurn = ({ needs, ...turn }) => turn;
 const hiddenTurn = ({ id, author, askedAt, answeredAt }) => ({ id, author, askedAt, answeredAt, hidden: true });
 
@@ -106,8 +108,9 @@ export async function readSharedChat({ payload, context }) {
   const accountId = requireAccount(context);
   const chat = await openChat(payload?.id, accountId);
   const turns = await readTurns(chat.id);
-  const readable = await readableCheck(turns);
-  return { chat: present(chat, accountId), turns: turns.map(turn => (readable(turn) ? visibleTurn(turn) : hiddenTurn(turn))) };
+  const readable = await readableCheck(turns.filter(turn => !turn.pending));
+  const show = turn => (turn.pending || readable(turn) ? visibleTurn(turn) : hiddenTurn(turn));
+  return { chat: present(chat, accountId), turns: turns.filter(turn => !turn.pending || isAsking(turn)).map(show) };
 }
 
 export async function shareChat({ payload, context }) {
@@ -126,26 +129,38 @@ export async function shareChat({ payload, context }) {
   return { chat: present(chat, accountId), turns: entries.map(({ id, value }) => visibleTurn({ id, ...value })) };
 }
 
-export async function askSharedChat({ payload, context }, run) {
-  const accountId = requireAccount(context);
-  const chat = await openChat(payload?.id, accountId);
-  const turns = await readTurns(chat.id);
+async function answerIn(chat, { question, project }, run) {
+  const turns = (await readTurns(chat.id)).filter(turn => !turn.pending);
   if (turns.length >= MAX_TURNS) throw new Error('This chat is full. Share a new one to continue.');
   const recent = turns.slice(-HISTORY_TURNS);
   const known = recent.filter(await readableCheck(recent));
-  const askedAt = new Date().toISOString();
   const history = known.flatMap(turn => [{ role: 'user', text: turn.question }, { role: 'assistant', text: turn.reply }]);
-  const question = clip(payload?.question, MAX_QUESTION);
-  const { answer, projects, issues } = await askRelease({ question, history, project: payload?.project }, run);
-  await openChat(chat.id, accountId);
+  const { answer, projects, issues } = await askRelease({ question, history, project }, run);
   const sources = unique([...projects, ...known.flatMap(turn => turn.needs.projects)]);
-  const turn = {
-    author: accountId, question, ...answer, askedAt, answeredAt: new Date().toISOString(),
+  return {
+    question, ...answer, answeredAt: new Date().toISOString(),
     needs: needsOf(sources, [question, answer.reply], [...issues, ...known.flatMap(turn => turn.needs.issues)]),
   };
-  const id = askedAt + ':' + crypto.randomUUID();
-  await kvs.set(turnPrefix(chat.id) + id, turn);
-  return { turn: visibleTurn({ id, ...turn }) };
+}
+
+export async function askSharedChat({ payload, context }, run) {
+  const accountId = requireAccount(context);
+  const chat = await openChat(payload?.id, accountId);
+  const question = clip(payload?.question, MAX_QUESTION);
+  if (!question) throw new Error('Ask a question first.');
+  const asked = { author: accountId, askedAt: new Date().toISOString() };
+  const id = asked.askedAt + ':' + crypto.randomUUID();
+  const key = turnPrefix(chat.id) + id;
+  await kvs.set(key, { ...asked, pending: true });
+  try {
+    const turn = { ...asked, ...(await answerIn(chat, { question, project: payload?.project }, run)) };
+    await openChat(chat.id, accountId);
+    await kvs.set(key, turn);
+    return { turn: visibleTurn({ id, ...turn }) };
+  } catch (error) {
+    await kvs.delete(key).catch(failure => console.warn('An unanswered question could not be cleared.', failure?.message));
+    throw error;
+  }
 }
 
 export async function setChatAudience({ payload, context }) {

@@ -1,6 +1,7 @@
 import { chat } from '@forge/llm';
 
 const MODEL = 'claude-sonnet-5-5';
+export const FAST_MODEL = 'claude-haiku-5-5';
 
 export function textOf(value) {
   if (typeof value === 'string') return value;
@@ -161,17 +162,16 @@ export function salvageString(text, field) {
 
 function failureMessage(error) {
   const detail = String(error?.context?.responseText ?? error?.message ?? '');
-  if (detail.includes('USAGE_QUOTA_EXCEEDED') || detail.includes('RATE_LIMIT_EXCEEDED')) {
-    return 'The AI usage limit for this hour is used up. Try again in a few minutes.';
-  }
+  if (detail.includes('USAGE_QUOTA_EXCEEDED')) return 'The AI usage limit for this hour is used up. Try again in the next hour.';
+  if (/(?:RATE|TOKEN)_LIMIT_EXCEEDED/.test(detail)) return 'Too many AI requests at the same moment. Try again in a minute.';
   return 'The AI service is unavailable right now. Try again in a moment.';
 }
 
-export async function complete({ system, messages, maxTokens }) {
+export async function complete({ system, messages, maxTokens, model = MODEL }) {
   let response;
   try {
     response = await chat({
-      model: MODEL,
+      model,
       max_completion_tokens: maxTokens,
       messages: [{ role: 'system', content: system }, ...messages],
     });

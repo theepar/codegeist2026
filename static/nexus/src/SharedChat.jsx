@@ -7,6 +7,7 @@ import { audienceLabel } from './lib/sharedChats.js';
 function Turn({ turn, accountId, actorName, names, links, run }) {
   const mine = turn.author === accountId;
   const author = mine ? actorName : names.get(turn.author) ?? 'A teammate';
+  if (turn.pending) return <Answering text={mine ? 'Answering your question' : author + ' is asking the assistant'} />;
   if (turn.hidden) {
     return <p className="chat-hidden">A question by {author} is hidden. It uses Jira issues you cannot open.</p>;
   }
@@ -23,12 +24,23 @@ function Turn({ turn, accountId, actorName, names, links, run }) {
   );
 }
 
+function OwnQuestion({ item, actorName, links, retry }) {
+  return (
+    <>
+      <Message message={{ role: 'user', text: item.question, at: item.askedAt }} author={actorName} />
+      {item.error
+        ? <Message message={{ role: 'assistant', error: true, text: item.error }} links={links} retry={retry} />
+        : <Answering />}
+    </>
+  );
+}
+
 export function SharedChat({ shared, accountId, actorName, roles, project, links, run, menu, edit }) {
-  const { chat, turns, names, asking, failure } = shared;
-  const answering = asking?.id === chat.id;
-  const pending = answering ? asking : failure;
+  const { chat, turns, names, questions } = shared;
+  const waiting = questions.filter(item => !item.error).length;
+  const shown = turns?.filter(turn => !(turn.pending && turn.author === accountId && waiting));
   const audience = audienceLabel(chat.audience, roles);
-  const lastQuestion = turns?.findLast(turn => !turn.hidden)?.question;
+  const lastQuestion = turns?.findLast(turn => turn.question)?.question;
   return (
     <section className="card chat" aria-label="Shared conversation">
       <header className="chat-head">
@@ -43,19 +55,13 @@ export function SharedChat({ shared, accountId, actorName, roles, project, links
       </header>
       <div className="thread" role="log" aria-live="polite">
         {!turns && <OpeningChat />}
-        {turns?.map(turn => (
+        {shown?.map(turn => (
           <Turn key={turn.id} turn={turn} accountId={accountId} actorName={actorName} names={names} links={links} run={run} />
         ))}
-        {pending && <Message message={{ role: 'user', text: pending.question, at: pending.askedAt }} author={actorName} />}
-        {answering && <Answering />}
-        {failure && !answering && (
-          <Message
-            message={{ role: 'assistant', error: true, text: failure.text }}
-            links={links}
-            retry={() => shared.ask(failure.question, project)}
-          />
-        )}
-        <ThreadEnd count={turns?.length} state={answering ? 'answering' : failure ? 'failed' : 'idle'} />
+        {questions.map(item => (
+          <OwnQuestion key={item.key} item={item} actorName={actorName} links={links} retry={() => shared.ask(item.question, project)} />
+        ))}
+        <ThreadEnd count={turns?.filter(turn => !turn.pending).length} state={questions.length + ':' + waiting} />
       </div>
       <p className="section-note chat-reach">
         {chat.mine ? 'You shared this chat.' : (names.get(chat.owner) ?? 'A teammate') + ' shared this chat.'}
@@ -63,7 +69,7 @@ export function SharedChat({ shared, accountId, actorName, roles, project, links
       </p>
       <Composer
         key={chat.id}
-        locked={Boolean(asking) || !turns}
+        locked={!turns}
         send={question => shared.ask(question, project)}
         placeholder="Ask in this shared chat"
       />

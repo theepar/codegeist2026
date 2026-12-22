@@ -23,7 +23,6 @@ const safetyRows = [
   { kind: 'prompt-injection', label: 'Prompt injection blocked' },
   { kind: 'suspicious-data', label: 'Suspicious Jira text' },
   { kind: 'off-topic', label: 'Off-topic questions' },
-  { kind: 'waited', label: 'Waited for a free slot' },
 ];
 
 function byPeriod(chats) {
@@ -85,9 +84,8 @@ function SharedList({ shared, roles, open }) {
 
 function Safety({ stats }) {
   const flagged = FLAGS.reduce((sum, kind) => sum + stats[kind], 0);
-  const quiet = safetyRows.every(row => !stats[row.kind]);
   return (
-    <section className={'safety' + (quiet ? ' safety-quiet' : '')} aria-labelledby="safety-title">
+    <section className={'safety' + (flagged ? '' : ' safety-quiet')} aria-labelledby="safety-title">
       <div className="safety-head">
         <Icon name="shield" size={16} />
         <h3 id="safety-title">Safety</h3>
@@ -105,13 +103,8 @@ function Safety({ stats }) {
   );
 }
 
-const chatStatus = (id, busy, waiting) => {
-  if (busy.includes(id)) return 'Answering';
-  return waiting.includes(id) ? 'Waiting' : null;
-};
-
 export function ChatHistory({
-  chats, activeId, busy, waiting = [], stats = emptyStats(), loaded, sync, shown, start, open, remove, saveAll, shared, roles, openShared,
+  chats, activeId, busy, stats = emptyStats(), loaded, sync, shown, start, open, remove, saveAll, shared, roles, openShared,
 }) {
   return (
     <aside className={'card history' + (shown ? ' history-shown' : '')} aria-label="Chat history">
@@ -137,7 +130,7 @@ export function ChatHistory({
                   key={chat.id}
                   chat={chat}
                   active={chat.id === activeId}
-                  status={chatStatus(chat.id, busy, waiting)}
+                  status={busy.includes(chat.id) ? 'Answering' : null}
                   open={() => open(chat.id)}
                   remove={() => remove(chat.id)}
                 />

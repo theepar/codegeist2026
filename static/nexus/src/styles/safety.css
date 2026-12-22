@@ -24,10 +24,6 @@
 }
 .safety-row-on { color: var(--text); }
 .safety-row-on dd { background: var(--warn-bg); color: var(--warn-text); }
-.safety-waited.safety-row-on dd { background: var(--info-bg); color: var(--info-text); }
 
 .msg-flags { display: flex; flex-wrap: wrap; gap: 6px; }
 .msg-flags .lozenge { height: auto; min-height: 24px; padding-block: 2px; line-height: 20px; white-space: normal; }
-.msg-wait { flex-wrap: wrap; }
-.msg-wait .icon { flex: none; }
-.msg-wait .btn { margin-left: 4px; }

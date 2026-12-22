@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AskAgent } from './AskAgent.jsx';
 import { ChatHistory } from './ChatHistory.jsx';
 import { Answering, Composer, Message, OpeningChat, ThreadEnd } from './ChatParts.jsx';
@@ -65,17 +65,7 @@ function Welcome({ rows, send }) {
   );
 }
 
-function WaitNotice({ answering, cancel }) {
-  return (
-    <div className="msg-busy msg-wait enter">
-      <Icon name="clock" size={16} />
-      <span role="status">Waiting for a free slot. {plural(answering, 'chat is answering', 'chats are answering')}.</span>
-      <button type="button" className="btn btn-sm" onClick={cancel}>Cancel</button>
-    </div>
-  );
-}
-
-function Thread({ messages, author, links, run, retry, answering, queued }) {
+function Thread({ messages, author, links, run, retry, answering }) {
   return (
     <>
       {messages.map((message, index) => (
@@ -85,18 +75,17 @@ function Thread({ messages, author, links, run, retry, answering, queued }) {
           author={author}
           links={links}
           run={run}
-          retry={message.error && !answering && !queued && index === messages.length - 1 ? () => retry(message.question) : undefined}
+          retry={message.error && !answering && index === messages.length - 1 ? () => retry(message.question) : undefined}
         />
       ))}
       {answering && <Answering />}
-      {queued && <WaitNotice {...queued} />}
-      <ThreadEnd count={messages.length} state={answering ? 'answering' : queued ? 'queued' : 'idle'} />
+      <ThreadEnd count={messages.length} state={answering ? 'answering' : 'idle'} />
     </>
   );
 }
 
-function PrivateChat({ chat, messages, activeId, author, rows, links, answering, queued, notice, menu, share, send, run }) {
-  const shareable = !answering && !queued && turnsFrom(messages ?? []).length > 0;
+function PrivateChat({ chat, messages, activeId, author, rows, links, answering, notice, menu, share, send, run }) {
+  const shareable = !answering && turnsFrom(messages ?? []).length > 0;
   const lastQuestion = messages?.findLast(message => message.role === 'user')?.text;
   return (
     <section className="card chat" aria-label="Conversation">
@@ -120,26 +109,27 @@ function PrivateChat({ chat, messages, activeId, author, rows, links, answering,
             run={run}
             retry={send}
             answering={answering}
-            queued={queued}
           />
         )}
       </div>
-      <Composer key={activeId ?? 'new'} locked={answering || Boolean(queued) || Boolean(activeId && !messages)} send={send} />
+      <Composer key={activeId ?? 'new'} locked={answering || Boolean(activeId && !messages)} send={send} />
     </section>
   );
 }
 
-export function Assistant({ state, store, rows, project, send, run, select, actor, roles }) {
+export function Assistant({ state, store, rows, project, send, run, select, actor, roles, asked }) {
   const [historyShown, setHistoryShown] = useState(false);
   const [sharing, setSharing] = useState(false);
   const shared = useSharedChats(actor?.accountId, roles?.mine);
   const roleList = roles?.roles ?? [];
+
+  useEffect(() => { shared.close(); }, [asked]);
+
   const author = actor?.displayName ?? 'You';
-  const { chats, threads, activeId, busy, waiting, message } = state;
+  const { chats, threads, activeId, busy, message } = state;
   const active = chats.find(chat => chat.id === activeId);
   const messages = threads[activeId];
   const answering = busy.includes(activeId);
-  const queued = waiting.includes(activeId) ? { answering: busy.length, cancel: () => store.cancel(activeId) } : null;
   const links = {
     tracked: new Set(rows.map(row => row.issue.key)),
     issues: new Set(rows.flatMap(row => row.keys)),
@@ -198,7 +188,6 @@ export function Assistant({ state, store, rows, project, send, run, select, acto
           rows={rows}
           links={links}
           answering={answering}
-          queued={queued}
           notice={message || shared.notice}
           menu={menu}
           share={actor?.accountId ? () => setSharing(true) : undefined}

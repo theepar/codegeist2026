@@ -1,10 +1,10 @@
-import { addCounts, emptyStats, foldDevices, STAT_KINDS, totalStats } from './chatData.js';
+import { addCounts, emptyStats, foldDevices, FLAGS, totalStats } from './chatData.js';
 
-const tallyOf = kinds => Object.fromEntries(STAT_KINDS.map(kind => [kind, kinds.filter(item => item === kind).length]));
+const tallyOf = kinds => Object.fromEntries(FLAGS.map(kind => [kind, kinds.filter(item => item === kind).length]));
 
-const highest = (a, b) => Object.fromEntries(STAT_KINDS.map(kind => [kind, Math.max(a[kind], b[kind])]));
+const highest = (a, b) => Object.fromEntries(FLAGS.map(kind => [kind, Math.max(a[kind], b[kind])]));
 
-const isEmpty = counts => STAT_KINDS.every(kind => counts[kind] === 0);
+const isEmpty = counts => FLAGS.every(kind => counts[kind] === 0);
 
 export function createTally(deviceId) {
   let remote = { base: emptyStats(), devices: {} };
@@ -20,7 +20,7 @@ export function createTally(deviceId) {
   function behind() {
     const entry = entryOf(remote);
     const counts = local();
-    return STAT_KINDS.some(kind => entry[kind] < counts[kind]);
+    return FLAGS.some(kind => entry[kind] < counts[kind]);
   }
 
   function stamp(stats, at) {

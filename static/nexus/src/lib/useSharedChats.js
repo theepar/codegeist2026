@@ -1,8 +1,33 @@
 import { useEffect, useRef, useState } from 'react';
 import { userNames } from './jira.js';
-import { ACCESS_LOST, askShared, listShared, mergeTurns, readShared, setAudience, shareChat, stopSharing } from './sharedChats.js';
+import { ACCESS_LOST, addTurn, askShared, listShared, mergeTurns, readShared, setAudience, shareChat, stopSharing } from './sharedChats.js';
 
-const POLL_MS = 20000;
+const LIST_MS = 20000;
+const CHAT_MS = 10000;
+const ANSWERING_MS = 4000;
+
+function useWhileVisible(run, delay, scope) {
+  const latest = useRef(run);
+  latest.current = run;
+
+  useEffect(() => {
+    if (!scope) return undefined;
+    let active = true;
+    const update = () => {
+      if (document.visibilityState === 'visible') latest.current(() => active);
+    };
+    const timer = setInterval(update, delay);
+    update();
+    window.addEventListener('focus', update);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener('focus', update);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, [delay, scope]);
+}
 
 function useNames(accountIds) {
   const [names, setNames] = useState(new Map());
@@ -24,8 +49,7 @@ export function useSharedChats(accountId, role) {
   const [chats, setChats] = useState([]);
   const [openId, setOpenId] = useState(null);
   const [turns, setTurns] = useState({});
-  const [asking, setAsking] = useState(null);
-  const [failure, setFailure] = useState(null);
+  const [questions, setQuestions] = useState([]);
   const [notice, setNotice] = useState('');
   const current = useRef(null);
   current.current = openId;
@@ -60,34 +84,18 @@ export function useSharedChats(accountId, role) {
       if (!isActive()) return;
       const id = current.current;
       setChats(old => [...old.filter(chat => chat.id === id && !list.some(item => item.id === id)), ...list]);
-      if (id) await load(id);
     } catch (error) {
       console.warn('Could not refresh the shared chats.', error);
     }
   };
 
-  useEffect(() => {
-    if (!accountId) return undefined;
-    let active = true;
-    const update = () => {
-      if (document.visibilityState === 'visible') refresh(() => active);
-    };
-    const timer = setInterval(update, POLL_MS);
-    update();
-    window.addEventListener('focus', update);
-    document.addEventListener('visibilitychange', update);
-    return () => {
-      active = false;
-      clearInterval(timer);
-      window.removeEventListener('focus', update);
-      document.removeEventListener('visibilitychange', update);
-    };
-  }, [accountId, role]);
+  const answering = Boolean(turns[openId]?.some(turn => turn.pending));
+  useWhileVisible(refresh, LIST_MS, accountId && accountId + ':' + role);
+  useWhileVisible(() => load(openId), answering ? ANSWERING_MS : CHAT_MS, openId);
 
   const open = id => {
     setNotice('');
     setOpenId(id);
-    load(id);
   };
 
   const share = async (title, messages, audience) => {
@@ -110,26 +118,26 @@ export function useSharedChats(accountId, role) {
   };
 
   const ask = async (question, project) => {
-    const id = openId;
-    const askedAt = new Date().toISOString();
-    setFailure(null);
-    setAsking({ id, question, askedAt });
+    const chatId = openId;
+    const item = { key: crypto.randomUUID(), chatId, question, askedAt: new Date().toISOString() };
+    setQuestions(list => [...list.filter(old => old.chatId !== chatId || !old.error), item]);
     try {
-      store(id, [await askShared(id, question, project)]);
+      const turn = await askShared(chatId, question, project);
+      setTurns(old => ({ ...old, [chatId]: addTurn(old[chatId], turn) }));
+      setQuestions(list => list.filter(old => old.key !== item.key));
     } catch (error) {
-      setFailure({ id, question, askedAt, text: error.message });
+      setQuestions(list => list.map(old => (old.key === item.key ? { ...old, error: error.message } : old)));
     }
-    setAsking(null);
   };
 
   const people = [...new Set([...chats.map(chat => chat.owner), ...(turns[openId] ?? []).map(turn => turn.author)])];
   const names = useNames(people);
 
   return {
-    chats, openId, notice, names, asking,
+    chats, openId, notice, names,
     chat: chats.find(chat => chat.id === openId),
     turns: turns[openId],
-    failure: failure?.id === openId ? failure : null,
+    questions: questions.filter(item => item.chatId === openId),
     open, close, share, changeAudience, stop, ask,
   };
 }

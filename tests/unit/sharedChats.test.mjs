@@ -3,6 +3,7 @@ import { beforeEach, test } from 'node:test';
 import { as, jira, reset, store } from './backend-stubs.mjs';
 import { LABEL, newTrace, TRACE_KEY } from '../../static/nexus/src/lib/trace.js';
 
+const { addTurn, mergeTurns } = await import('../../static/nexus/src/lib/sharedChats.js');
 const { chooseRole, createRole, deleteRole } = await import('../../src/roles.js');
 const {
   askSharedChat, listSharedChats, MAX_SHARED, MAX_TURNS, readSharedChat, setChatAudience, shareChat, stopSharing,
@@ -191,11 +192,50 @@ test('a question is not saved when sharing stops while the assistant is answerin
   assert.equal([...store.keys()].some(key => key.includes(chat.id)), false);
 });
 
-test('simultaneous questions are all kept', async () => {
+test('several people get their answers at the same time and see who is asking', async () => {
   const chat = await share('ana', 'all');
-  await Promise.all(['ana', 'budi', 'citra'].map(person => askSharedChat(as(person, { id: chat.id, question: 'From ' + person }), answering())));
+  const open = [];
+  const slow = () => new Promise(resolve => open.push(() => resolve('{"reply":"Done.","actions":[]}')));
+  const people = ['ana', 'budi', 'citra', 'budi'];
+  const asked = people.map(person => askSharedChat(as(person, { id: chat.id, question: 'Secret from ' + person }), slow));
+  while (open.length < people.length) await new Promise(resolve => setTimeout(resolve, 1));
+  const during = (await readSharedChat(as('citra', { id: chat.id }))).turns.filter(turn => turn.pending);
+  assert.deepEqual(during.map(turn => turn.author).sort(), [...people].sort());
+  assert.ok(during.every(turn => Object.keys(turn).sort().join() === 'askedAt,author,id,pending'));
+  open.forEach(answer => answer());
+  const ids = (await Promise.all(asked)).map(({ turn }) => turn.id);
   const stored = (await readSharedChat(as('ana', { id: chat.id }))).turns;
-  assert.deepEqual(new Set(stored.slice(1).map(turn => turn.author)), new Set(['ana', 'budi', 'citra']));
+  assert.equal(stored.some(turn => turn.pending), false);
+  assert.deepEqual(stored.slice(1).map(turn => turn.id).sort(), [...ids].sort());
+  assert.deepEqual(during.map(turn => turn.id).sort(), [...ids].sort());
+});
+
+test('a question that fails or was abandoned does not stay in the chat', async () => {
+  const chat = await share('ana', 'all');
+  const turnKeys = () => [...store.keys()].filter(key => key.startsWith('turn:'));
+  await assert.rejects(askSharedChat(as('budi', { id: chat.id, question: 'Hi' }), async () => { throw new Error('AI is down'); }), /AI is down/);
+  await assert.rejects(askSharedChat(as('budi', { id: chat.id, question: '  ' }), answering()), /Ask a question first/);
+  assert.equal(turnKeys().length, 1);
+  store.set('turn:' + chat.id + ':2026-12-21T00:00:00.000Z:old', { author: 'budi', askedAt: '2026-12-21T00:00:00.000Z', pending: true });
+  assert.equal((await readSharedChat(as('ana', { id: chat.id }))).turns.length, 1);
+  let sent;
+  await askSharedChat(as('ana', { id: chat.id, question: 'Next' }), async request => {
+    sent = request.messages.length;
+    return '{"reply":"Ok","actions":[]}';
+  });
+  assert.equal(sent, 3);
+  await stopSharing(as('ana', { id: chat.id }));
+  assert.equal(turnKeys().length, 0);
+});
+
+test('an answer never goes back to waiting because storage is a moment behind', () => {
+  const at = '2026-12-22T00:00:00.000Z';
+  const answered = { id: 'a', askedAt: at, question: 'Q', reply: 'A' };
+  const waiting = id => ({ id, askedAt: at, author: 'budi', pending: true });
+  assert.deepEqual(mergeTurns([waiting('a'), waiting('b')], [answered]), [answered, waiting('b')]);
+  assert.deepEqual(mergeTurns([], [answered, waiting('b')]), [answered]);
+  assert.deepEqual(addTurn([waiting('a'), waiting('b')], answered), [answered, waiting('b')]);
+  assert.deepEqual(addTurn(undefined, answered), [answered]);
 });
 
 test('older messages keep their order and never get an invented time', async () => {
