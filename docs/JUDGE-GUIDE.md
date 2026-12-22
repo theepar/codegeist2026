@@ -71,7 +71,7 @@ This needs a code tool connected to Jira, for example GitHub for Atlassian. With
 
 ## Speak instead of typing
 
-Voice needs a browser with speech recognition, such as Chrome. Brave blocks the speech service. Allow the microphone when the browser asks.
+Voice needs a browser with speech recognition, such as Chrome. Brave blocks the speech service. Allow the microphone when the browser asks. NEXUS starts with the language of your Jira profile. To use another one, select **Speak**, open **Voice settings** and choose it under **Spoken language**.
 
 1. Select **Speak** and say “Open requirements”, then “Open” and an issue key, for example “Open PAY 104”. NEXUS waits about two seconds after you stop, so finish the sentence at your own pace. The panel stays open, so you can keep talking.
 2. Say “Check the evidence”. NEXUS reads the result of the AI evidence check aloud.
