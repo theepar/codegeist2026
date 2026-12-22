@@ -102,6 +102,9 @@ def layout(browser, base, widths):
         check('requirements')
         page.click('.view-switch button:has-text("List")')
         check('requirement list')
+        page.click('.view-switch button:has-text("Map")')
+        page.wait_for_selector('.graph-node')
+        check('requirement map')
         page.click('.view-switch button:has-text("Cards")')
         page.click('button:has-text("How it works")')
         check('guide')
@@ -1067,13 +1070,13 @@ def flow_voice_pause(browser, base):
     page.wait_for_timeout(2000)
     expect(page.locator('.hero').is_visible() and page.inner_text('.voice-transcript').strip() == 'open', 'a lone verb should wait for the rest')
     say('requirements')
-    page.wait_for_timeout(700)
+    page.wait_for_timeout(1500)
     expect(page.locator('.req-card').count() == 0, 'a command should not run before a pause')
     page.wait_for_selector('.req-card')
     say('new requirement')
     page.wait_for_timeout(600)
     say('for', False)
-    page.wait_for_timeout(2600)
+    page.wait_for_timeout(3500)
     expect(page.locator('dialog').count() == 0, 'nothing should run while the user is still talking')
     say('for refunds and nothing else')
     page.wait_for_selector('.voice-transcript:has-text("I did not find that")', timeout=9000)
@@ -1082,7 +1085,7 @@ def flow_voice_pause(browser, base):
     speak(page, 'verifikasi pay satu kosong empat karena semua tes lulus lalu simpan')
     page.wait_for_selector('.voice-trace-confirming', timeout=12000)
     say('yes')
-    page.wait_for_timeout(500)
+    page.wait_for_timeout(1300)
     say('no wait')
     page.wait_for_selector('.voice-confirm', state='detached')
     page.wait_for_selector('.voice-transcript:has-text("Cancelled")')
@@ -1322,6 +1325,48 @@ def flow_spoken_language(browser, base):
     app.close()
 
 
+def flow_map(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.nav('Requirements')
+    page.wait_for_selector('.req-card')
+    page.click('.view-switch button:has-text("Map")')
+    page.wait_for_selector('.graph-node')
+    expect(page.locator('.graph-column').all_inner_texts() == ['Requirement', 'Criteria', 'Delivery tasks'], 'the map should name the columns it uses')
+    expect(page.inner_text('nav[aria-label="Pages of the map"] .paging-count') == '1–6 of 17', 'the map should be shown in pages')
+    lines = page.locator('.graph-edge').count()
+    expect(lines > 20, f'the map should connect the boxes, got {lines}')
+    page.fill('#req-search', page.evaluate('window.linkedTask'))
+    page.wait_for_selector('.graph-node[aria-label*="Pull request #42 Add refund endpoint"]')
+    expect(page.locator('.graph-column').last.inner_text() == 'Pull requests', 'the pull request column should appear with the first one')
+    task = page.locator('.graph-node[aria-label^="Task PAY-201"]')
+    task.hover()
+    page.wait_for_selector('.graph-node.graph-on[aria-label*="#42"]')
+    expect(page.locator('.graph-node.graph-off').count() > 0 and page.locator('.graph-edge.graph-on').count() >= 3, 'pointing at a task should light up its path')
+    task.click()
+    page.click('.graph-node[aria-label*="#42"]')
+    opened = [call[1] for call in page.evaluate("window.testCalls.filter(call => call[0] === 'open')")]
+    expect(opened == ['/browse/PAY-201', 'https://github.com/acme/payments/pull/42'], f'boxes should open Jira and the pull request, got {opened}')
+    page.click('.graph-node[aria-label^="Requirement PAY-101"]')
+    page.wait_for_selector('.profile .hero-tag:text-is("PAY-101")')
+    page.click('.tab:has-text("Map")')
+    page.wait_for_selector('.graph-node[aria-label*="#42"]')
+    page.click('.crumb-link')
+    page.wait_for_selector('.graph-node')
+    page.reload()
+    page.wait_for_selector('.hero')
+    app.nav('Requirements')
+    page.wait_for_selector('.graph-node')
+    page.click('.toolbar-speak')
+    speak(page, 'cards')
+    page.wait_for_selector('.req-card')
+    speak(page, 'show map')
+    page.wait_for_selector('.graph-node')
+    expect(not app.errors, app.errors)
+    app.close()
+
+
 def flow_pull_requests(browser, base):
     app = App(browser, base)
     page = app.page
@@ -1369,7 +1414,7 @@ def flow_export(browser, base):
     app.close()
 
 
-FLOWS = [flow_export, flow_hey_nexus, flow_voice_commands, flow_voice_confirm, flow_voice_evidence, flow_voice_one_microphone, flow_voice_careful, flow_voice_pause, flow_spoken_language, flow_voice_to_jira, flow_voice_limits, flow_shared_chat, flow_shared_chat_without_access, flow_message_details, flow_shared_failure, flow_agent, flow_smooth_ai_check, flow_welcome, flow_roles, flow_role_edges, flow_windows_without_network, flow_card_actions, flow_pull_requests, flow_overview_paging, flow_many_chats, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
+FLOWS = [flow_export, flow_map, flow_hey_nexus, flow_voice_commands, flow_voice_confirm, flow_voice_evidence, flow_voice_one_microphone, flow_voice_careful, flow_voice_pause, flow_spoken_language, flow_voice_to_jira, flow_voice_limits, flow_shared_chat, flow_shared_chat_without_access, flow_message_details, flow_shared_failure, flow_agent, flow_smooth_ai_check, flow_welcome, flow_roles, flow_role_edges, flow_windows_without_network, flow_card_actions, flow_pull_requests, flow_overview_paging, flow_many_chats, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
 
 
 def flows(browser, base):

@@ -66,13 +66,14 @@ This needs a code tool connected to Jira, for example GitHub for Atlassian. With
 
 1. In your repository, open a pull request whose branch name or title contains the key of the delivery task, for example `PAY-12 add export`.
 2. Open the requirement in NEXUS. Under **Delivery work**, the task lists the pull request with its status.
-3. Move the task to Done while the pull request is still open, then select **Review again**. The AI review asks you to check it.
+3. Select the **Map** tab to see the path from the requirement through its criteria and tasks to the pull request. **Requirements > Map** shows it for the whole list.
+4. Move the task to Done while the pull request is still open, then select **Review again**. The AI review asks you to check it.
 
 ## Speak instead of typing
 
 Voice needs a browser with speech recognition, such as Chrome. Brave blocks the speech service. Allow the microphone when the browser asks.
 
-1. Select **Speak** and say “Open requirements”, then “Open” and an issue key, for example “Open PAY 104”. The panel stays open, so you can keep talking.
+1. Select **Speak** and say “Open requirements”, then “Open” and an issue key, for example “Open PAY 104”. NEXUS waits about two seconds after you stop, so finish the sentence at your own pace. The panel stays open, so you can keep talking.
 2. Say “Check the evidence”. NEXUS reads the result of the AI evidence check aloud.
 3. Say “Numbers”. Every control gets a number. Say one to press it.
 4. Say “New requirement”, then “Summary refunds arrive within one day” and “Acceptance criteria the refund is visible in the bank account”. If no project is chosen, say “Jira project” and its name.

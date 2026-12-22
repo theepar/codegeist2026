@@ -3,7 +3,7 @@ import { Inline } from './RichText.jsx';
 import { Swap } from './Swap.jsx';
 import { Ext, Pill } from './ui.jsx';
 import { ago, plural } from './lib/format.js';
-import { loadCode, pullRequestLabel, pullRequestTone } from './lib/code.js';
+import { pullRequestLabel, pullRequestTone } from './lib/code.js';
 import { loadTaskReview, MAX_REVIEWED, reviewSignature } from './lib/taskReview.js';
 import { isDone, LABEL } from './lib/trace.js';
 
@@ -43,23 +43,6 @@ function useTaskReview(row, fresh, accountId) {
   }, [forced]);
 
   return [state, () => setForced(count => count + 1)];
-}
-
-function useCode(row, fresh) {
-  const [code, setCode] = useState(null);
-  const keys = row.work.slice(0, MAX_REVIEWED).map(work => work.key).join();
-  useEffect(() => {
-    if (!fresh || !keys) return undefined;
-    let active = true;
-    loadCode(keys.split(',')).then(result => {
-      if (active) setCode(result);
-    }).catch(error => {
-      console.warn('Pull requests were not loaded.', error);
-      if (active) setCode({ available: false, tasks: {} });
-    });
-    return () => { active = false; };
-  }, [fresh, keys]);
-  return code;
 }
 
 function PullRequests({ list }) {
@@ -177,9 +160,8 @@ function WorkItem({ work, review, reviewedAt, issues, reviewable, pullRequests, 
   );
 }
 
-export function DeliveryWork({ row, fresh, accountId, open, select }) {
+export function DeliveryWork({ row, code, fresh, accountId, open, select }) {
   const [state, again] = useTaskReview(row, fresh, accountId);
-  const code = useCode(row, fresh && Boolean(accountId));
   const canReview = Boolean(accountId) && row.work.length > 0;
   const reviews = new Map(state.result?.reviews.map(review => [review.key, review]));
   const issues = new Set([row.issue.key, ...row.keys]);

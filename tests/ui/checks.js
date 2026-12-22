@@ -13,7 +13,7 @@ window.checkLayout = () => {
     const outer = rect(box);
     if (!outer.width) continue;
     const escaped = [...box.querySelectorAll('*')].find(element => {
-      if (element.closest('.sr, .dropdown-menu, .reveal:not(.reveal-open)')) return false;
+      if (element.closest('.sr, .dropdown-menu, .graph-canvas, .reveal:not(.reveal-open)')) return false;
       const inner = rect(element);
       return inner.width && inner.height && (inner.right > outer.right + 1.5 || inner.left < outer.left - 1.5);
     });

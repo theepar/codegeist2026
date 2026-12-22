@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { ExportDialog } from './ExportDialog.jsx';
+import { Pager, usePaging } from './Pager.jsx';
 import { ProgressBadge } from './ProgressRing.jsx';
 import { everything, ListHead, RequirementRow } from './RequirementList.jsx';
+import { TraceGraph } from './TraceGraph.jsx';
 import { Avatar, Icon, Pill, toneFor, TraceMini } from './ui.jsx';
 import { ago, person, plural } from './lib/format.js';
 import { smoothly } from './lib/motion.js';
 import { byUrgency, nextAction } from './lib/progress.js';
 import { defaultQueues, notDone, queueRows } from './lib/queues.js';
+import { useCode } from './lib/useCode.js';
 
 const guideSteps = [
   { tone: 'sky', name: 'Define', text: 'Create a requirement or track an existing Jira issue, one criterion per line.' },
@@ -19,12 +22,14 @@ const MODE_KEY = 'nexus.requirements-view';
 const modes = [
   { id: 'cards', label: 'Cards', icon: 'grid' },
   { id: 'list', label: 'List', icon: 'rows' },
+  { id: 'map', label: 'Map', icon: 'map' },
 ];
+const MAP_SIZE = 6;
 
 function useViewMode() {
   const [mode, setMode] = useState(() => {
     try {
-      return localStorage.getItem(MODE_KEY) === 'list' ? 'list' : 'cards';
+      return modes.find(item => item.id === localStorage.getItem(MODE_KEY))?.id ?? 'cards';
     } catch {
       return 'cards';
     }
@@ -151,6 +156,20 @@ function NoTracked({ open }) {
   );
 }
 
+function RequirementMap({ rows, accountId, select }) {
+  const paging = usePaging(rows, MAP_SIZE);
+  const code = useCode(paging.shown, Boolean(accountId));
+  return (
+    <section className="card" aria-label="Requirement map">
+      <header className="section-head">
+        <p className="section-note">Follow a requirement to its criteria, tasks and pull requests. Point at a box to see what it reaches.</p>
+        <Pager label="the map" paging={paging} />
+      </header>
+      <TraceGraph rows={paging.shown} code={code} select={select} />
+    </section>
+  );
+}
+
 export function Requirements({ rows, more, select, open, openFor, queues, accountId, filter, setFilter, query, setQuery, editQueues }) {
   const [guide, setGuide] = useState(() => rows.length > 0 && rows.every(row => !row.criteria.length));
 
@@ -210,6 +229,7 @@ export function Requirements({ rows, more, select, open, openFor, queues, accoun
           {visible.map(row => <RequirementCard key={row.issue.key} row={row} select={select} openFor={openFor} />)}
         </ul>
       )}
+      {visible.length > 0 && mode === 'map' && <RequirementMap rows={visible} accountId={accountId} select={select} />}
       {!visible.length && (
         <div className="empty-inline">
           <h2>No matching requirements</h2>

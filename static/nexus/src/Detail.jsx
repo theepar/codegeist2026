@@ -3,11 +3,13 @@ import { AskAgent } from './AskAgent.jsx';
 import { DeliveryWork } from './DeliveryWork.jsx';
 import { Ledger } from './Ledger.jsx';
 import { ProgressPanel } from './ProgressRing.jsx';
+import { TraceGraph } from './TraceGraph.jsx';
 import { Avatar, decisionTone, Ext, Icon, Pill, toneFor, TraceLine } from './ui.jsx';
 import { ago, person, when } from './lib/format.js';
 import { smoothly } from './lib/motion.js';
 import { nextAction, stations } from './lib/progress.js';
 import { legacyReviews, outcomes } from './lib/trace.js';
+import { useCode } from './lib/useCode.js';
 
 const reviewsOf = row => [...legacyReviews(row.issue), ...row.trace.reviews].reverse().slice(0, 20);
 
@@ -120,12 +122,13 @@ function History({ row, history, open }) {
   );
 }
 
-function RecordTabs({ row, fresh, accountId, open }) {
+function RecordTabs({ row, code, fresh, accountId, open }) {
   const [tab, setTab] = useState('criteria');
   const history = reviewsOf(row);
   const tabs = [
     { id: 'criteria', name: 'Criteria and evidence', count: row.criteria.length },
     { id: 'history', name: 'Sign-off history', count: history.length },
+    { id: 'map', name: 'Map' },
   ];
   return (
     <section className="card" aria-label="Requirement record">
@@ -139,18 +142,19 @@ function RecordTabs({ row, fresh, accountId, open }) {
             onClick={() => smoothly('list', () => setTab(item.id))}
           >
             <span>{item.name}</span>
-            <span className="tab-count">{item.count}</span>
+            {item.count !== undefined && <span className="tab-count">{item.count}</span>}
           </button>
         ))}
       </div>
-      {tab === 'criteria'
-        ? <Ledger row={row} fresh={fresh} accountId={accountId} open={open} />
-        : <History row={row} history={history} open={open} />}
+      {tab === 'criteria' && <Ledger row={row} fresh={fresh} accountId={accountId} open={open} />}
+      {tab === 'history' && <History row={row} history={history} open={open} />}
+      {tab === 'map' && <TraceGraph rows={[row]} code={code} />}
     </section>
   );
 }
 
 export function Detail({ row, fresh, accountId, open, select }) {
+  const code = useCode([row], fresh && Boolean(accountId));
   return (
     <div className="detail">
       <div className="detail-rail">
@@ -169,8 +173,8 @@ export function Detail({ row, fresh, accountId, open, select }) {
         <div className="page-stack">
           <Trace row={row} />
           <div className="detail-main">
-            <RecordTabs row={row} fresh={fresh} accountId={accountId} open={open} />
-            <DeliveryWork row={row} fresh={fresh} accountId={accountId} open={open} select={select} />
+            <RecordTabs row={row} code={code} fresh={fresh} accountId={accountId} open={open} />
+            <DeliveryWork row={row} code={code} fresh={fresh} accountId={accountId} open={open} select={select} />
           </div>
         </div>
       )}

@@ -15,7 +15,7 @@ A project can enter several bonus prizes and win one. Select these three:
 - **Best Agents.** NEXUS includes the `rovo:agent` module **NEXUS Release Reviewer**. It also includes the reusable `rovo:skill` `release-readiness` and two read-only actions, `list-requirements` and `check-requirement`, that other agents can use as tools. The agent uses the same rules as the app to say what is ready for sign-off, what blocks the rest and which evidence is out of date.
 - **Best app with Atlassian MCP.** The `rovo:mcp` module exposes both actions through the Atlassian MCP server. The open source [skill file](../skills/release-readiness/SKILL.md) teaches another agent how to use them.
 
-- **Best apps with Teamwork Graph integration.** NEXUS reads the pull requests linked to each delivery task through the curated query `jiraWorkItemLinkedExternalPullRequests`, as the signed-in user. They appear under **Delivery work**, and the AI task review, the assistant and the Rovo agent use them, so a task marked Done with an open pull request gets flagged before sign-off.
+- **Best apps with Teamwork Graph integration.** NEXUS reads the pull requests linked to each delivery task through the curated query `jiraWorkItemLinkedExternalPullRequests`, as the signed-in user. They appear under **Delivery work** and in the **Map**, a graph that leads from each requirement through its criteria and tasks to the pull requests. The AI task review, the assistant and the Rovo agent use them, so a task marked Done with an open pull request gets flagged before sign-off.
 
 NEXUS has no Marketplace listing, so do not select that one.
 
@@ -31,6 +31,8 @@ A report export passed review yesterday. Today the requirement changes from “i
 NEXUS connects each acceptance criterion to a Jira task and a result recorded by a tester. Teams can start with an existing issue or create a requirement in Jira.
 
 In the export example, the tester checked two things. The file contained only the selected project's rows, and each row had a date. Changing the second criterion leaves the filter evidence **Current** and marks the date evidence **Recheck**. Coverage drops from 2 of 2 to 1 of 2. The reviewer can still see the earlier decision in **Sign-off history** and knows exactly which check to repeat.
+
+The **Map** draws these links as a graph. Point at a task to light up every criterion and requirement that a change to it reaches.
 
 Three tools help the team investigate gaps before sign-off.
 

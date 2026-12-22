@@ -1,0 +1,42 @@
+.graph { display: grid; gap: 12px; min-width: 0; }
+.graph-scroll { overflow-x: auto; padding: 4px; margin: -4px; }
+.graph-canvas { position: relative; }
+.graph-column { position: absolute; top: 0; color: var(--text-subtle); font-size: 12px; line-height: 16px; font-weight: 600; }
+.graph-lines { position: absolute; left: 0; overflow: visible; pointer-events: none; }
+.graph-edge { fill: none; stroke-width: 2; transition: stroke 0.2s var(--ease), opacity 0.2s var(--ease), stroke-width 0.2s var(--ease); }
+.graph-edge.graph-ok { stroke: var(--ok-bold); }
+.graph-edge.graph-info { stroke: var(--info-bold); }
+.graph-edge.graph-warn { stroke: var(--warn-bold); stroke-dasharray: 6 5; }
+.graph-edge.graph-none { stroke: var(--border-strong); stroke-dasharray: 2 5; opacity: 0.6; }
+.graph-edge.graph-on { stroke-width: 3; opacity: 1; }
+.graph-edge.graph-off { opacity: 0.15; }
+.graph-node {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--inset);
+  color: var(--text);
+  text-align: left;
+  transition: border-color 0.2s var(--ease), opacity 0.2s var(--ease), background-color 0.2s var(--ease);
+}
+button.graph-node { cursor: pointer; }
+button.graph-node:hover, .graph-node.graph-on { border-color: var(--border-selected); }
+.graph-node.graph-off { opacity: 0.35; }
+.graph-missing { border-style: dashed; background: transparent; color: var(--text-subtle); }
+.graph-missing .graph-dot { display: none; }
+.graph-text { display: grid; min-width: 0; }
+.graph-text strong, .graph-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.graph-text strong { font-size: 13px; line-height: 18px; font-weight: 600; }
+.graph-missing .graph-text strong { font-weight: 400; }
+.graph-text small { color: var(--text-subtle); font-size: 12px; line-height: 16px; }
+.graph-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.graph-dot-ok { background: var(--ok-bold); }
+.graph-dot-info { background: var(--info-bold); }
+.graph-dot-warn { background: var(--warn-bold); }
+.graph-dot-none { border: 2px solid var(--border-strong); }
+.graph-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--text-subtle); font-size: 12px; line-height: 16px; }
+.graph-legend li { display: flex; align-items: center; gap: 6px; }

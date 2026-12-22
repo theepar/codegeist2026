@@ -8,6 +8,7 @@ import './styles/tokens.css';
 import './styles/controls.css';
 import './styles/shell.css';
 import './styles/views.css';
+import './styles/graph.css';
 import './styles/dialog.css';
 import './styles/roles.css';
 import './styles/pager.css';
