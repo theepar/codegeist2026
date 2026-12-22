@@ -207,9 +207,7 @@ export function App() {
     });
   };
   const askInNewChat = question => send(question, { fresh: true });
-  const askAloud = question => new Promise(resolve => {
-    send(question, { fresh: chatState.busy.includes(chatState.activeId), replied: resolve });
-  });
+  const askAloud = question => new Promise(resolve => { send(question, { replied: resolve }); });
 
   const openFor = (target, nextAction) => {
     setPending({ key: target, action: nextAction });

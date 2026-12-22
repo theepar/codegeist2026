@@ -1,8 +1,9 @@
 import React from 'react';
-import { VoiceTrace } from './VoiceTrace.jsx';
+import { VoicePause, VoiceTrace } from './VoiceTrace.jsx';
 import { useModal } from './lib/useModal.js';
 
-export function VoiceConfirm({ asked, phase, message, dictation }) {
+export function VoiceConfirm({ asked, phase, message, text, pause, dictation }) {
+  const heard = (text + ' ' + dictation.interim).trim();
   const { ref, leave, className } = useModal();
   const answer = approved => leave(() => asked.answer(approved));
   return (
@@ -27,8 +28,9 @@ export function VoiceConfirm({ asked, phase, message, dictation }) {
             ))}
           </dl>
         )}
-        <VoiceTrace phase={dictation.listening ? phase : 'off'} heard={dictation.interim} level={dictation.level} />
-        <p className="muted" role="status">{dictation.interim || message}</p>
+        <VoiceTrace phase={dictation.listening ? phase : 'off'} heard={heard} level={dictation.level} />
+        <p className={heard ? '' : 'muted'} role="status">{heard || message}</p>
+        <VoicePause pause={pause} text={text} />
         <div className="voice-actions">
           <button type="button" className="btn" onClick={() => answer(false)}>No, go back</button>
           <button type="button" className={'btn ' + (asked.danger ? 'btn-danger' : 'btn-primary')} onClick={() => answer(true)}>Yes, {asked.name.charAt(0).toLowerCase() + asked.name.slice(1)}</button>

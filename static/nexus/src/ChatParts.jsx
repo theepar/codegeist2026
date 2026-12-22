@@ -11,7 +11,7 @@ const flagLabels = {
   'off-topic': 'Off topic',
 };
 
-export function Message({ message, author, note, peer = false, links, run, retry }) {
+export function Message({ message, author, note, peer = false, shared = false, links, run, retry }) {
   const fromUser = message.role === 'user';
   const side = fromUser ? (peer ? 'peer' : 'mine') : 'assistant';
   return (
@@ -33,7 +33,7 @@ export function Message({ message, author, note, peer = false, links, run, retry
         )}
         {retry && (
           <div className="msg-actions">
-            <button type="button" className="btn" onClick={retry}>Try again</button>
+            <button type="button" className="btn" data-voice={shared ? 'confirm' : undefined} onClick={retry}>Try again</button>
           </div>
         )}
         {message.actions?.length > 0 && (
@@ -77,7 +77,7 @@ export function ThreadEnd({ count, state = '' }) {
 
 const MAX_QUESTION = 800;
 
-export function Composer({ locked, send, placeholder = 'Ask what blocks sign-off, or describe a requirement' }) {
+export function Composer({ locked, send, shared = false, placeholder = 'Ask what blocks sign-off, or describe a requirement' }) {
   const [text, setText] = useState('');
   const input = useRef(null);
 
@@ -106,7 +106,7 @@ export function Composer({ locked, send, placeholder = 'Ask what blocks sign-off
         onChange={event => setText(event.target.value)}
       />
       <QuestionMic add={spoken => setText(old => (old ? old.trimEnd() + ' ' + spoken : spoken).slice(0, MAX_QUESTION))} />
-      <button type="submit" className="send-btn" disabled={locked || !text.trim()} aria-label="Send">
+      <button type="submit" className="send-btn" data-voice={shared ? 'confirm' : undefined} disabled={locked || !text.trim()} aria-label="Send">
         <Icon name="send" size={18} />
       </button>
     </form>

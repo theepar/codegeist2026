@@ -18,7 +18,7 @@ function DeleteConfirm({ role, count, busy, remove, keep }) {
       <span>
         {'Delete ' + role.name + '?' + deleteImpact(count)}
       </span>
-      <button type="button" className="btn btn-sm btn-danger" autoFocus disabled={busy} onClick={remove}>Delete role</button>
+      <button type="button" className="btn btn-sm btn-danger" autoFocus aria-label={'Delete role ' + role.name} disabled={busy} onClick={remove}>Delete role</button>
       <button type="button" className="btn btn-sm btn-subtle" disabled={busy} onClick={keep}>Keep</button>
     </div>
   );

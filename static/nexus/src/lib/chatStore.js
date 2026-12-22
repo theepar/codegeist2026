@@ -62,8 +62,9 @@ export function createChatStore({ ask, onCommand = () => {}, now = () => new Dat
   }
 
   async function send(question, project, { fresh = false, replied } = {}) {
-    const current = fresh ? null : state.activeId;
-    if (current && state.busy.includes(current)) return;
+    const answering = state.busy.includes(state.activeId);
+    if (answering && !fresh && !replied) return;
+    const current = fresh || answering ? null : state.activeId;
     const id = current ?? newId();
     if (!current) {
       sync.track(id);

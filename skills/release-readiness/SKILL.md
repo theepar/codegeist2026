@@ -20,6 +20,7 @@ NEXUS tracks Jira requirements. Each requirement has acceptance criteria, linked
 - `evidence` for a criterion is `Current`, `Recheck` or `Missing evidence`. `Recheck` means the requirement or its task changed after the observation was recorded, so the old result no longer counts.
 - `stillApplies: false` on the latest decision means something changed since that decision.
 - `hiddenTasks` above 0 means the user cannot open some linked tasks. Say so, because verification stays blocked.
+- `moreExist: true` means the list holds only the 50 most recently updated requirements. Say so in the answer.
 - `message` replaces the data when nothing was found. Pass it on in your own words.
 
 ## Answer

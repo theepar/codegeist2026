@@ -1053,8 +1053,116 @@ def start_voice(app, lang='en-US'):
 
 
 def speak(page, words):
-    page.wait_for_function("document.querySelector('.voice-trace-listening, .voice-trace-confirming') && window.recognition")
+    page.wait_for_function("document.querySelector('.voice-trace-listening, .voice-trace-confirming') && window.recognition && !document.querySelector('.voice-pause-on')")
     page.evaluate('words => say(words)', words)
+
+
+def flow_voice_pause(browser, base):
+    app = App(browser, base)
+    page = app.page
+    start_voice(app)
+    say = lambda words, final=True: page.evaluate('([words, isFinal]) => say(words, { isFinal })', [words, final])
+    say('open')
+    page.wait_for_selector('.voice-pause-on')
+    page.wait_for_timeout(2000)
+    expect(page.locator('.hero').is_visible() and page.inner_text('.voice-transcript').strip() == 'open', 'a lone verb should wait for the rest')
+    say('requirements')
+    page.wait_for_timeout(700)
+    expect(page.locator('.req-card').count() == 0, 'a command should not run before a pause')
+    page.wait_for_selector('.req-card')
+    say('new requirement')
+    page.wait_for_timeout(600)
+    say('for', False)
+    page.wait_for_timeout(2600)
+    expect(page.locator('dialog').count() == 0, 'nothing should run while the user is still talking')
+    say('for refunds and nothing else')
+    page.wait_for_selector('.voice-transcript:has-text("I did not find that")', timeout=9000)
+    speak(page, 'open pay 104')
+    page.wait_for_selector('.ledger')
+    speak(page, 'verifikasi pay satu kosong empat karena semua tes lulus lalu simpan')
+    page.wait_for_selector('.voice-trace-confirming', timeout=12000)
+    say('yes')
+    page.wait_for_timeout(500)
+    say('no wait')
+    page.wait_for_selector('.voice-confirm', state='detached')
+    page.wait_for_selector('.voice-transcript:has-text("Cancelled")')
+    expect(page.locator('.callout-ok').count() == 0, 'a yes that is taken back should save nothing')
+    expect(not app.errors, app.errors)
+    app.close()
+
+
+def flow_voice_careful(browser, base):
+    app = App(browser, base)
+    page = app.page
+    start_voice(app)
+    speak(page, 'open pay 104')
+    page.wait_for_selector('.ledger')
+    speak(page, 'edit criteria')
+    page.wait_for_selector('dialog[open] #criteria')
+    speak(page, 'acceptance criteria only one new result')
+    page.wait_for_function("document.querySelector('#criteria').value === 'only one new result'")
+    speak(page, 'save')
+    page.wait_for_selector('.voice-confirm')
+    speak(page, "I can't approve this")
+    page.wait_for_selector('.voice-confirm', state='detached')
+    page.wait_for_selector('.voice-transcript:has-text("Cancelled")')
+    speak(page, 'save')
+    speak(page, 'yes')
+    page.wait_for_selector('.voice-transcript:has-text("This change removes saved evidence")')
+    expect('Done.' not in page.inner_text('.voice-transcript') and page.locator('.callout-ok').count() == 0, 'voice should not say done when nothing was saved')
+    speak(page, 'cancel')
+    page.wait_for_selector('dialog', state='detached')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('.voice-panel', state='detached')
+    page.click('.toolbar-speak')
+    page.click('button:has-text("Write or paste notes")')
+    page.fill('#plan-notes', 'Customers want to download invoices.')
+    page.evaluate("document.querySelector('.toolbar-speak').click()")
+    page.wait_for_selector('dialog .voice-trace-listening')
+    speak(page, 'numbers')
+    page.wait_for_selector('.voice-number')
+    index = page.evaluate("""() => {
+      const target = document.querySelector('dialog [type="submit"]').getBoundingClientRect();
+      return 1 + [...document.querySelectorAll('.voice-number')].findIndex(item => Math.abs(item.getBoundingClientRect().left - target.left + 6) < 2 && Math.abs(item.getBoundingClientRect().top - target.top + 8) < 2);
+    }""")
+    page.click('button:has-text("Break it down")')
+    page.wait_for_selector('.plan-draft')
+    speak(page, f'number {index}')
+    page.wait_for_selector('.voice-confirm:has-text("Create 1 requirement?")')
+    expect(not app.calls('create'), 'a button that changed since the numbers appeared should still ask')
+    speak(page, 'no')
+    page.wait_for_selector('.voice-confirm', state='detached')
+    speak(page, 'go back')
+    page.wait_for_selector('#plan-notes')
+    expect(page.input_value('#plan-notes') == 'Customers want to download invoices.', 'going back should keep the notes')
+    app.close()
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.nav('Assistant')
+    ask(page, 'Shared by click')
+    page.click('.chat-head button:text-is("Share")')
+    page.click('.role-option:has-text("Everyone")')
+    page.click('button:has-text("Share chat")')
+    page.wait_for_selector('dialog', state='detached')
+    page.click('.toolbar-speak')
+    page.wait_for_selector('.voice-trace-listening')
+    speak(page, 'message the assistant posted by voice')
+    page.wait_for_function("document.querySelector('#assistant-input').value === 'posted by voice'")
+    speak(page, 'send')
+    page.wait_for_selector('.voice-confirm:has-text("posted by voice")')
+    expect(page.locator('.msg-user:has-text("posted by voice")').count() == 0, 'a shared post should wait for a yes')
+    speak(page, 'yes')
+    page.wait_for_selector('.msg-user:has-text("posted by voice")')
+    speak(page, 'delete chat shared by click')
+    page.wait_for_selector('.chat-item-confirm')
+    speak(page, 'delete')
+    page.wait_for_selector('.voice-confirm h2:has-text("Delete the chat Shared by click?")')
+    speak(page, 'no')
+    page.wait_for_selector('.voice-confirm', state='detached')
+    expect(page.locator('.chat-item-confirm').count() == 1, 'no should keep the chat')
+    expect(not app.errors, app.errors)
+    app.close()
 
 
 def flow_voice_one_microphone(browser, base):
@@ -1238,7 +1346,7 @@ def flow_pull_requests(browser, base):
     app.close()
 
 
-FLOWS = [flow_hey_nexus, flow_voice_commands, flow_voice_confirm, flow_voice_evidence, flow_voice_one_microphone, flow_spoken_language, flow_voice_to_jira, flow_voice_limits, flow_shared_chat, flow_shared_chat_without_access, flow_message_details, flow_shared_failure, flow_agent, flow_smooth_ai_check, flow_welcome, flow_roles, flow_role_edges, flow_windows_without_network, flow_card_actions, flow_pull_requests, flow_overview_paging, flow_many_chats, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
+FLOWS = [flow_hey_nexus, flow_voice_commands, flow_voice_confirm, flow_voice_evidence, flow_voice_one_microphone, flow_voice_careful, flow_voice_pause, flow_spoken_language, flow_voice_to_jira, flow_voice_limits, flow_shared_chat, flow_shared_chat_without_access, flow_message_details, flow_shared_failure, flow_agent, flow_smooth_ai_check, flow_welcome, flow_roles, flow_role_edges, flow_windows_without_network, flow_card_actions, flow_pull_requests, flow_overview_paging, flow_many_chats, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
 
 
 def flows(browser, base):

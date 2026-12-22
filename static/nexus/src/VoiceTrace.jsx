@@ -78,3 +78,11 @@ export function VoiceTrace({ phase, heard, level }) {
     </svg>
   );
 }
+
+export function VoicePause({ pause, text }) {
+  return (
+    <p className={'voice-pause' + (pause ? ' voice-pause-on' : '')} aria-hidden="true">
+      <span key={text + pause} style={{ animationDuration: pause + 'ms' }} />
+    </p>
+  );
+}

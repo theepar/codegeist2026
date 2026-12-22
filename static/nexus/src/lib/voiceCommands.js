@@ -4,11 +4,15 @@ const NUMBER_WORDS = [
   ['seven', 'tujuh', 'seventh', 'ketujuh'], ['eight', 'delapan', 'eighth', 'kedelapan'], ['nine', 'sembilan', 'ninth', 'kesembilan'],
   ['ten', 'sepuluh', 'tenth', 'kesepuluh'],
 ];
-const YES = new Set(['yes', 'yeah', 'yep', 'yup', 'sure', 'ok', 'okay', 'oke', 'confirm', 'confirmed', 'approve', 'approved', 'correct', 'ya', 'iya', 'yak',
-  'setuju', 'lanjut', 'lanjutkan', 'boleh', 'benar', 'betul', 'gas', 'si', 'sí', 'oui', 'ja', 'sim', 'да', 'evet', 'vâng', 'はい', '네', '예', '是', '好', '確認', '确认', 'हाँ', 'हां', 'نعم']);
-const NO = new Set(['no', 'nope', 'nah', 'not', 'don', 'dont', 'cancel', 'stop', 'wait', 'never', 'tidak', 'nggak', 'enggak', 'gak', 'ga', 'engga', 'jangan', 'batal',
-  'batalkan', 'bukan', 'tunggu', 'non', 'nein', 'nicht', 'nee', 'não', 'nao', 'нет', 'hayır', 'không', 'いいえ', 'だめ', 'キャンセル', '아니요', '아니', '不', '不要', '取消', 'नहीं', 'لا']);
-const MOST_CONFIRMING_WORDS = 5;
+const YES = new Set(['yes', 'yeah', 'yep', 'yup', 'sure', 'ok', 'okay', 'oke', 'confirm', 'confirmed', 'approve', 'approved', 'correct', 'proceed', 'ya', 'iya', 'yak',
+  'setuju', 'lanjut', 'lanjutkan', 'lakukan', 'boleh', 'benar', 'betul', 'sí', 'oui', 'ja', 'sim', 'da', 'да', 'ano', 'igen', 'kyllä', 'так', 'ναι', 'evet', 'vâng', 'oo', 'muhun', 'nggih',
+  'はい', '네', '예', '是', '好', '確認', '确认', 'हाँ', 'हां', 'হ্যাঁ', 'ہاں', 'ใช่', 'כן', 'نعم']);
+const WITH_YES = new Set(['please', 'it', 'that', 'now', 'save', 'go', 'ahead', 'do', 'simpan', 'saja', 'aja', 'dong', 'deh', 'sekarang', 'nexus']);
+const LONGEST_ANSWER = 7;
+const YES_PHRASES = new Set(['do it', 'go ahead', 'save it']);
+const NO = new Set(['no', 'nope', 'nah', 'not', 'don', 'dont', 't', 'cannot', 'cancel', 'stop', 'wait', 'never', 'later', 'wrong', 'tidak', 'nggak', 'enggak', 'gak', 'ga', 'engga',
+  'jangan', 'batal', 'batalkan', 'bukan', 'belum', 'kurang', 'salah', 'nanti', 'tunggu', 'dulu', 'non', 'nein', 'nicht', 'nee', 'nej', 'nei', 'não', 'nao', 'nie', 'nem', 'нет', 'ні', 'όχι', 'hayır',
+  'không', 'hindi', 'henteu', 'mboten', 'いいえ', 'だめ', 'キャンセル', '아니요', '아니', '不', '不要', '取消', 'नहीं', 'না', 'نہیں', 'ไม่', 'לא', 'لا']);
 
 const VERBS = '(?:click|press|tap|push|hit|select|choose|pick|open|show|view|see|go to|go|switch to|turn on|turn off|klik|tekan|pencet|pilih|buka(?:kan)?|tampilkan|lihat|ke|pindah ke|masuk ke|arahkan ke)';
 const POLITE = '(?:please|now|can you|could you|tolong|coba|dong|the|a|an|on|button|link|tab|tombol|menu|halaman|page|me)';
@@ -37,19 +41,33 @@ const QUESTION = /^(?:what|which|who|whose|why|how|when|where|is|are|does|do|did
 
 const ISSUE_WORDS = /(?:^|\s)(?:requirements?|issue|task|ticket|details? of|details?|persyaratan|tugas|tiket|detail(?:nya)?)(?=\s|$)/gu;
 
+const OPEN_ENDING = /(?:^|\s)(?:and|then|or|but|because|so|to|for|with|of|the|a|an|in|on|at|is|that|which|my|um|uh|er|hmm|dan|lalu|terus|kemudian|atau|tapi|tetapi|karena|soalnya|supaya|agar|untuk|buat|dengan|sama|ke|di|dari|yang|adalah|pada|jadi|kalau|kalo|eh|em|anu)$/;
+const ONLY_A_VERB = /^(?:please |tolong |coba )?(?:open|show|go|create|make|add|check|set|write|search|find|change|move|link|record|buka(?:kan)?|tampilkan|lihat|buat(?:kan)?|bikin(?:kan)?|tambah(?:kan)?|cek|periksa|isi(?:kan)?|tulis(?:kan)?|cari(?:kan)?|ubah|ganti|catat)$/;
+const PAUSES = { clear: 1200, usual: 2200, unfinished: 4500 };
+
+export function pauseAfter(spoken, clear = false) {
+  const text = normalize(spoken);
+  if (OPEN_ENDING.test(text) || ONLY_A_VERB.test(text)) return PAUSES.unfinished;
+  return clear ? PAUSES.clear : PAUSES.usual;
+}
+
 export const normalize = text => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 
+const AROUND_NUMBERS = /(?:^|\s)(?:number|button|press|click|tap|pick|choose|select|please|the|nomor|angka|tombol|tekan|klik|pencet|pilih|yang|tolong|dong)(?=\s|$)/g;
+
 export function numberIn(spoken) {
-  const words = normalize(spoken).split(' ');
-  const digits = words.find(word => /^\d{1,3}$/.test(word));
-  if (digits) return Number(digits);
-  return words.map(word => NUMBER_WORDS.findIndex(names => names.includes(word)) + 1).find(Boolean) ?? null;
+  const word = normalize(spoken).replace(AROUND_NUMBERS, ' ').trim();
+  if (/^\d{1,3}$/.test(word)) return Number(word);
+  return NUMBER_WORDS.findIndex(names => names.includes(word)) + 1 || null;
 }
 
 export function decisionIn(spoken) {
-  const words = normalize(spoken).split(' ');
+  const text = normalize(spoken);
+  const words = text.split(' ');
+  if (words.length > LONGEST_ANSWER) return null;
   if (words.some(word => NO.has(word))) return 'no';
-  return words.length <= MOST_CONFIRMING_WORDS && words.some(word => YES.has(word)) ? 'yes' : null;
+  if (YES_PHRASES.has(text)) return 'yes';
+  return words.some(word => YES.has(word)) && words.every(word => YES.has(word) || WITH_YES.has(word)) ? 'yes' : null;
 }
 
 function bare(spoken) {

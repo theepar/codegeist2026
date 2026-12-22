@@ -295,6 +295,17 @@ test('one private chat answers one question at a time', async () => {
   assert.deepEqual(ai.asked(), ['One', 'Two']);
 });
 
+test('a spoken question always gets its reply, even while the open chat is answering', async () => {
+  const ai = gate();
+  const store = await device(account(), ai.ask);
+  store.send('Typed', []);
+  const heard = new Promise(resolve => { store.send('Spoken', [], { replied: resolve }); });
+  assert.deepEqual(ai.asked(), ['Typed', 'Spoken']);
+  await ai.calls[1].answer();
+  assert.equal((await heard).text, 'Re: Spoken');
+  assert.equal(store.getState().chats.length, 2);
+});
+
 test('a failed answer is retried right away while other chats are answering', async () => {
   const ai = gate();
   const store = await device(account(), ai.ask);

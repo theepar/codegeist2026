@@ -8,10 +8,10 @@ const MAX_OPTIONS = 15;
 const MAX_ISSUES = 60;
 const MAX_STEPS = 5;
 const MAX_SAY = 200;
-const MAX_TEXT = 1200;
+const MAX_TEXT = 2400;
 const KINDS = new Set(['button', 'text', 'choice']);
 const SCROLLS = new Set(['up', 'down', 'top', 'bottom']);
-const SAFE_STEPS = new Set([...SAFE_TYPES, 'press', 'choose', 'search', 'scroll']);
+const SAFE_STEPS = new Set([...SAFE_TYPES, 'press', 'search', 'scroll']);
 
 const SYSTEM_PROMPT = `You turn one spoken sentence into steps in NEXUS, an app for requirement traceability in Jira.
 The user speaks any language. Speech recognition makes mistakes, so choose the most likely meaning.
@@ -44,12 +44,14 @@ Never make up keys, names, results or reasons. When no requirement is named, use
 
 const arrayOf = value => (Array.isArray(value) ? value : []);
 
+const valueOf = control => (control.kind === 'text' ? tidyBlock(control.value, MAX_TEXT) : clip(control.value, 200));
+
 const cleanControl = control => ({
   id: control.id,
   kind: control.kind,
   name: clip(control.name, 120),
   ...(clip(control.context, 160) && { near: clip(control.context, 160) }),
-  ...(clip(control.value, 200) && { value: clip(control.value, 200) }),
+  ...(valueOf(control) && { value: valueOf(control) }),
   ...(control.kind === 'choice' && { options: arrayOf(control.options).slice(0, MAX_OPTIONS).map(option => clip(option, 80)) }),
   ...(control.enabled === false && { ready: false }),
 });
@@ -64,11 +66,13 @@ const cleanIssue = issue => ({
 function validate(payload) {
   const spoken = clip(payload?.spoken, MAX_SPOKEN);
   if (!spoken) throw new Error('Say what you want to do.');
-  const controls = arrayOf(payload?.screen?.controls)
+  const shown = arrayOf(payload?.screen?.controls)
     .filter(control => Number.isInteger(control?.id) && KINDS.has(control.kind) && clip(control.name, 120))
-    .slice(0, MAX_CONTROLS).map(cleanControl);
+    .slice(0, MAX_CONTROLS);
   return {
-    spoken, controls,
+    spoken,
+    controls: shown.map(cleanControl),
+    harmless: new Set(shown.filter(control => control.changes === false).map(control => control.id)),
     title: clip(payload?.screen?.title, 160),
     openKey: clip(payload?.screen?.key, 40),
     issues: arrayOf(payload?.requirements).slice(0, MAX_ISSUES).map(cleanIssue).filter(issue => issue.key),
@@ -97,7 +101,7 @@ function cleanStep(step, known) {
 }
 
 export async function voiceCommand(payload, run = complete) {
-  const { spoken, controls, title, openKey, issues } = validate(payload);
+  const { spoken, controls, harmless, title, openKey, issues } = validate(payload);
   if (detectInjection(spoken)) return { kind: 'question', say: '', steps: [] };
   const text = await run({
     model: FAST_MODEL,
@@ -113,6 +117,8 @@ export async function voiceCommand(payload, run = complete) {
   const known = { ids: new Set(controls.map(control => control.id)), requirement: key => requirements.has(key), issue: key => all.has(key) };
   const suspicious = anyInjection(textsOf([title, controls, issues]));
   const steps = kind === 'steps' ? arrayOf(parsed.steps).slice(0, MAX_STEPS).flatMap(step => cleanStep(step, known) ?? []) : [];
-  const allowed = suspicious ? steps.filter(step => SAFE_STEPS.has(step.type)) : steps;
+  const allowed = suspicious
+    ? steps.filter(step => SAFE_STEPS.has(step.type) && (step.type !== 'press' || harmless.has(step.id)))
+    : steps;
   return { kind: kind === 'steps' && !allowed.length ? 'unclear' : kind, say: tidyLine(parsed?.say, MAX_SAY), steps: allowed };
 }

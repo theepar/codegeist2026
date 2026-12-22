@@ -84,7 +84,7 @@
 .voice-pause { position: relative; height: 3px; opacity: 0; transition: opacity 0.2s var(--ease); }
 .voice-pause-on { opacity: 1; }
 .voice-pause span { position: absolute; top: 0; left: 0; width: 100%; height: 3px; border-radius: var(--radius-full); background: var(--yellow); transform-origin: left; }
-.voice-pause-on span { animation: voice-pause 1.8s linear both; }
+.voice-pause-on span { animation: voice-pause 2.2s linear both; }
 @keyframes voice-pause { from { transform: scaleX(0); } }
 .voice-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .voice-confirm-body { display: grid; gap: 16px; padding: 24px; }

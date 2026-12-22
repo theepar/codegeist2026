@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { languages, likelyLanguages, retryPlan, speechUnavailableReason } from '../../static/nexus/src/lib/speech.js';
-import { textAfterWake } from '../../static/nexus/src/lib/wakeWord.js';
+import { textAfterWake, withoutWake } from '../../static/nexus/src/lib/wakeWord.js';
 
 test('the brand name or a greeting to the AI wakes NEXUS in several languages', () => {
   const cases = {
@@ -10,6 +10,12 @@ test('the brand name or a greeting to the AI wakes NEXUS in several languages', 
     'hola nexus qué falta': 'qué falta', 'ネクサス': '', 'so I said hey nexus open requirements': 'open requirements',
   };
   for (const [spoken, rest] of Object.entries(cases)) assert.equal(textAfterWake(spoken), rest, spoken);
+});
+
+test('the brand name inside a sentence is kept', () => {
+  assert.equal(withoutWake('create a requirement to connect Nexus with Slack'), 'create a requirement to connect Nexus with Slack');
+  assert.equal(withoutWake('Hey Nexus, open requirements'), 'open requirements');
+  assert.equal(withoutWake(' hey nexus '), '');
 });
 
 test('ordinary talk does not wake NEXUS', () => {

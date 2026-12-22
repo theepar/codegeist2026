@@ -4,7 +4,7 @@ import { Checkbox } from './Checkbox.jsx';
 import { LanguageSelect } from './MicButton.jsx';
 import { Icon } from './ui.jsx';
 import { VoiceConfirm } from './VoiceConfirm.jsx';
-import { VoiceTrace } from './VoiceTrace.jsx';
+import { VoicePause, VoiceTrace } from './VoiceTrace.jsx';
 import { afterExit } from './lib/motion.js';
 import { savedReplies, saveReplies, speechUnavailableReason } from './lib/speech.js';
 import { useVoiceControl } from './lib/useVoiceControl.js';
@@ -112,10 +112,10 @@ function Unavailable({ reason, plan, close }) {
 
 function Panel({ control, leaving, finish, plan, hint, ...settings }) {
   const [settingsShown, setSettingsShown] = useState(false);
-  const { dictation, text, phase, message, waiting, submit } = control;
+  const { dictation, text, phase, message, pause, submit } = control;
   const { interim, listening, error, notice } = dictation;
   const heard = (text + ' ' + interim).trim();
-  const status = phase === 'listening' && !listening ? 'Not listening' : titles[phase];
+  const status = phase === 'listening' && !listening ? 'Not listening' : pause ? 'Go on, or pause to finish' : titles[phase];
   return (
     <section className={'voice-panel' + (leaving ? ' voice-panel-leaving' : '')} aria-label="Voice control">
       <header className="voice-head">
@@ -130,7 +130,7 @@ function Panel({ control, leaving, finish, plan, hint, ...settings }) {
       </header>
       <VoiceTrace phase={listening ? phase : 'off'} heard={heard} level={dictation.level} />
       <Transcript text={text} interim={interim} message={message} hint={hint} />
-      <p className={'voice-pause' + (waiting ? ' voice-pause-on' : '')} aria-hidden="true"><span key={text} /></p>
+      <VoicePause pause={pause} text={text} />
       {notice && <p className="muted small" role="status">{notice}</p>}
       {error && <p className="text-warn" role="alert">{error}</p>}
       <div className="voice-actions">
@@ -192,7 +192,7 @@ function Session({ first, close, plan, handsFree, setHandsFree, ...rest }) {
         </Layer>,
         layer,
       )}
-      {asked && <VoiceConfirm key={asked.name} asked={asked} phase={control.phase} message={control.message} dictation={control.dictation} />}
+      {asked && <VoiceConfirm key={asked.name} asked={asked} phase={control.phase} message={control.message} text={control.text} pause={control.pause} dictation={control.dictation} />}
     </>
   );
 }

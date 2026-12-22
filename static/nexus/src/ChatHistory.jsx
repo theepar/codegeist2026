@@ -41,7 +41,7 @@ function ChatItem({ chat, active, status, open, remove }) {
     return (
       <li className="chat-item chat-item-confirm">
         <span>Delete this chat?</span>
-        <button type="button" className="btn btn-sm btn-danger" autoFocus onClick={remove}>Delete</button>
+        <button type="button" className="btn btn-sm btn-danger" autoFocus aria-label={'Delete the chat ' + chat.title} onClick={remove}>Delete</button>
         <button type="button" className="btn btn-sm btn-subtle" onClick={() => setConfirming(false)}>Keep</button>
       </li>
     );

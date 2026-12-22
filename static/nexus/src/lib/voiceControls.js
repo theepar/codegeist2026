@@ -48,8 +48,10 @@ function describe(element, id) {
   const names = namesOf(element);
   return {
     id, element, kind, names,
+    label: wordsOf(element) || names[0],
     enabled: !element.disabled,
     major: element.matches(MAJOR),
+    changes: element.matches(MAJOR + ', input'),
     context: contextOf(element, names),
     value: valueOf(element, kind),
     options: kind === 'choice' ? optionsOf(element).map(optionName) : [],
@@ -63,6 +65,8 @@ export function readControls() {
     .map((element, index) => describe(element, index + 1))
     .filter(control => control.names.length);
 }
+
+export const current = control => readControls().find(item => item.element === control.element) ?? control;
 
 export const isUsable = control => control.element.isConnected && !control.element.disabled && visible(control.element);
 export const isInView = ({ element }) => {
@@ -105,6 +109,7 @@ export function press(control) {
 }
 
 export function detailsFor(control) {
+  if (control.element.matches('.btn-danger')) return [];
   const form = control.element.closest('form') ?? control.element.closest('dialog');
   if (!form) return control.context ? [{ value: control.context }] : [];
   const subject = [...form.querySelectorAll('p.modal-ref')].map(element => ({ value: wordsOf(element) }));
@@ -154,4 +159,4 @@ export async function evidenceResult() {
 }
 
 export const noticeText = () => wordsOf(document.querySelector('.callout-ok .callout-body'));
-export const problemText = () => wordsOf(topDialog()?.querySelector('.callout-err'));
+export const problemText = () => wordsOf(topDialog()?.querySelector('[role="alert"]'));

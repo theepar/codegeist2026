@@ -9,7 +9,7 @@ function Turn({ turn, accountId, actorName, names, links, run }) {
   const author = mine ? actorName : names.get(turn.author) ?? 'A teammate';
   if (turn.pending) return <Answering text={mine ? 'Answering your question' : author + ' is asking the assistant'} />;
   if (turn.hidden) {
-    return <p className="chat-hidden">A question by {author} is hidden. It uses Jira issues you cannot open.</p>;
+    return <p className="chat-hidden">A question by {author} is hidden. It uses Jira issues that you cannot open or that no longer exist.</p>;
   }
   return (
     <>
@@ -29,7 +29,7 @@ function OwnQuestion({ item, actorName, links, retry }) {
     <>
       <Message message={{ role: 'user', text: item.question, at: item.askedAt }} author={actorName} />
       {item.error
-        ? <Message message={{ role: 'assistant', error: true, text: item.error }} links={links} retry={retry} />
+        ? <Message message={{ role: 'assistant', error: true, text: item.error }} shared links={links} retry={retry} />
         : <Answering />}
     </>
   );
@@ -69,6 +69,7 @@ export function SharedChat({ shared, accountId, actorName, roles, project, links
       </p>
       <Composer
         key={chat.id}
+        shared
         locked={!turns}
         send={question => shared.ask(question, project)}
         placeholder="Ask in this shared chat"

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { userNames } from './jira.js';
 import { ACCESS_LOST, addTurn, askShared, listShared, mergeTurns, readShared, setAudience, shareChat, stopSharing } from './sharedChats.js';
 
-const LIST_MS = 20000;
+const LIST_MS = 60000;
 const CHAT_MS = 10000;
 const ANSWERING_MS = 4000;
 

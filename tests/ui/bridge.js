@@ -126,7 +126,7 @@ window.testJira = async (path, options) => {
   if (path.startsWith('mypermissions')) return ok({ permissions: { ADMINISTER: { havePermission: !query.has('member') } } });
   const body = JSON.parse(options.body);
   if (path === 'permissions/project') return ok({ projects: query.has('noProjects') ? [] : [{ id: 1, key: 'PAY' }] });
-  if (path === 'issue/bulkfetch') return ok({ issues: body.issueIdsOrKeys.map(key => ({ key, id: issueIdOf(key) })) });
+  if (path === 'issue/bulkfetch') return ok({ issues: body.issueIdsOrKeys.filter(key => key.startsWith('PAY-')).map(key => ({ key, id: issueIdOf(key) })) });
   return ok({ issues: searchIssues(body.jql) });
 };
 
