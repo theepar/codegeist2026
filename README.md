@@ -6,7 +6,7 @@
 
 **A Jira task can say Done while its sign-off is out of date. NEXUS shows which ones still hold.**
 
-[Install on Jira Cloud][install] · [Judge walkthrough](docs/JUDGE-GUIDE.md) · [Project story](docs/DEVPOST-SUBMISSION.md)
+[Install on Jira Cloud][install] · [Demo video][video] · [Judge walkthrough](docs/JUDGE-GUIDE.md) · [Project story](docs/DEVPOST-SUBMISSION.md)
 
 </div>
 
@@ -14,9 +14,15 @@
 
 *One line of a verified requirement changes. Only the evidence for that line needs another check. Recorded in NEXUS on Jira Cloud with sample data.*
 
+## Demo video
+
+[![Watch the 4-minute NEXUS demo](docs/design-system/demo-video.jpg)][video]
+
+*4 minutes, English, with captions. The link downloads an MP4 (52 MB).*
+
 ## The problem it solves
 
-A status shows that work was finished. It does not show that the result still matches the requirement. When a requirement changes after sign-off, teams either test everything again or ship and hope.
+A status shows that work was finished. It does not show that the result still matches the requirement. When a requirement changes after sign-off, teams either test everything again or ship without checking.
 
 NEXUS runs inside Jira and links each acceptance criterion to a delivery task and to the result a tester observed. When something changes, it tells you exactly what to check again:
 
@@ -67,7 +73,7 @@ Select **Speak** and use the whole app by voice: open a requirement or task, che
 
 - **It lets you finish.** NEXUS acts about two seconds after you stop talking, and waits longer when a sentence sounds unfinished.
 - **It asks first.** Before it saves a form, deletes something or posts to a shared chat, it lists what will happen. Answer with a click or a spoken yes or no.
-- **It speaks six languages:** English, Mandarin, Spanish, French, Japanese and Indonesian. It starts with the language of your Jira profile when it is one of these.
+- **Six languages:** English, Mandarin, Spanish, French, Japanese and Indonesian. It starts with the language of your Jira profile when it is one of these.
 - **Say “numbers”** to see a number on every control, then say the number to press it.
 - **“Hey NEXUS”** opens it hands-free. This is off until you turn it on.
 
@@ -157,4 +163,5 @@ To remove the sample issues, rerun the command with `--clean`. It deletes issues
 - [Codegeist 2026 submission draft](docs/DEVPOST-SUBMISSION.md) describes the project for **Apps for Software Teams**.
 - [Privacy policy](docs/PRIVACY.md) · [Terms of use](docs/TERMS.md)
 
+[video]: https://github.com/theepar/codegeist2026/releases/download/demo-video/NEXUS-Demo.mp4
 [install]: https://developer.atlassian.com/console/install/45fc02eb-9f48-45e9-9847-2920dae717b1?signature=AYABeHG5%2FS9jvgOl2accBCKBx0EAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucByZzfVs0pxRzHMLiaLnUG5QAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDENHCd%2By1OIfliWjfgIBEIA7sX7EZrGOl%2BturzbMxykl2Ku%2Fz8GNo8%2BUXCKoNkzAXAC%2BhjmYEtBaxUa6FchM7cAHUjaPptATk5AAafgAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFg23A8a%2F6KR1zu9nd2SThLAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMLBArhP60KC%2BIcEo9AgEQgDtS0QtHWpp23ZT5jcin03zf72C8O6n2YJt1SHtt%2BzGMiATEqpLqfCTsv1v8ZCfuCmoQraQR0rpCU2XbngAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAXRV4p6gecmj6ngkHjDZz6sAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzvrQZopfGd%2BDuxAAACARCAOxfGFxybrQI2zog4FtxZMGqD9rU%2BKTZxOVZnxj8KzYhxYc6qde8VtNcsij9AG0zv2%2Fsuf1LNI0l%2FubgcAgAAAAAMAAAQAAAAAAAAAAAAAAAAAN6wvyb%2Bf2IjNlHi2C8h%2FaD%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADIJbDXeCaM%2F1nYr5zmH%2Bu%2BwMwde2KLzdu6vLA85DSlhYWKbu6hJ8JfoPTAMCTGNlVFXm27vAFDDVXo1xtL23N%2FHxv8%3D&product=jira

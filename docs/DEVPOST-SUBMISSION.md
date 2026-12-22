@@ -1,8 +1,8 @@
-# NEXUS — Requirement Trace for Jira
+# NEXUS: Requirement Trace for Jira
 
 ## Elevator pitch
 
-When Jira requirements change, NEXUS flags stale evidence and shows teams exactly what to recheck. AI can spot gaps. Reviewers get the final say.
+When Jira requirements change, NEXUS flags stale evidence and shows teams exactly what to recheck. AI points out gaps, and a reviewer makes the decision.
 
 ## Category
 
@@ -79,6 +79,8 @@ atlassian-forge, jira-cloud, forge-custom-ui, forge-bridge, forge-resolver, forg
 
 _Paste the public URL here before submitting on Devpost._
 
+A [copy of the video](https://github.com/theepar/codegeist2026/releases/download/demo-video/NEXUS-Demo.mp4) is attached to the GitHub release.
+
 Record the [judge walkthrough](JUDGE-GUIDE.md) in Jira. Show the verified export with both checks current, then change only the date criterion. Keep the Done task visible as coverage drops to 1 of 2. Show the AI feedback, record the simulated UTC result and finish with the reviewer's new decision alongside the previous one.
 
 The contest asks for a video that also shows the bonus prize features. A plan for about four minutes, in English and recorded in Chrome:
@@ -112,6 +114,5 @@ The contest asks for a video that also shows the bonus prize features. A plan fo
 
 - Add a payment method to the Atlassian developer account. Without one, Atlassian can deactivate the app from January 1, 2027, before judging starts.
 - Do not select **Generate new link** for the app in the developer console. It turns off the installation link above.
-
 - Check the production installation on a test site against the [judge walkthrough](JUDGE-GUIDE.md).
 - Confirm that the public video plays while signed out and shows the same workflow as the installed build.

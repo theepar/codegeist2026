@@ -76,7 +76,7 @@ Bundle **Hanken Grotesk Variable** locally. Fall back to the Jira body font and 
 | Requirement card title | 17 / 24 px | 700 |
 | Body, labels, controls | 14 / 20 px | 400 body, 600 buttons |
 | Scope and notes | 13 / 20 px | 400 |
-| Compact text and keys | 12 / 16 px | 400–600 |
+| Compact text and keys | 12 / 16 px | 400 to 600 |
 | Brand subtitle and small ring | 11 px | 400 / 700 |
 
 Use 4 px between an icon and label, 8 px between controls, 12 px for compact groups and 16 px between panels. Use 20 px inside the hero and statistics, 24 px inside standard desktop cards. Radii are 8 px for small elements, 12 px for medium elements, 20 px for cards and 999 px for pills. The progress inset uses 14 px, requirement rows 16 px and dialogs 24 px.
@@ -89,7 +89,7 @@ Measure the available app frame. The [shell](../static/nexus/src/styles/shell.cs
 | --- | --- |
 | Desktop | Sticky 236 px sidebar, 60 px collapsed. Top bar padding 20 / 24 / 16 px. Page gutters 24 px and bottom padding 32 px |
 | 1760 px and wider | Detail uses a 368 px profile rail. Put the ledger and work side by side |
-| 1181–1800 px | Reduce the release ring to 136 px and its number to 36 px |
+| 1181 to 1800 px | Reduce the release ring to 136 px and its number to 36 px |
 | Up to 1560 px | Place each progress bar below its label and count |
 | Up to 1360 px | Move decisions and the question panel below the requirements list |
 | Up to 1180 px | Stack hero above four statistics in one row |
@@ -180,10 +180,10 @@ Use the current requirement digest to answer questions. Suggested actions can op
 
 Follow [trace.js](../static/nexus/src/lib/trace.js) and [jira.js](../static/nexus/src/lib/jira.js). Use the signed-in reviewer's Jira access for reads, writes and transitions.
 
-1. **Define.** Create a Jira issue with a summary up to 240 characters, or track an existing key while retaining its labels. Add `nexus-requirement`. Accept 1–10 unique criteria, one per line, up to 240 characters each.
+1. **Define.** Create a Jira issue with a summary up to 240 characters, or track an existing key while retaining its labels. Add `nexus-requirement`. Accept 1 to 10 unique criteria, one per line, up to 240 characters each.
 2. **Deliver.** Link existing or newly created work. Reject self-links and duplicates. Jira's Done status category determines completion. A missing task blocks sign-off. If creation succeeds but linking fails, keep the new key for retry.
-3. **Prove.** Choose a visible task. Record 10–400 characters describing the observed result. An optional public HTTPS reference can contain up to 600 characters. Reviewers open the reference themselves. Never send credentials in a URL or store secrets in an observation.
-4. **Decide.** Require a signed-in actor and 10–400 characters of reasoning. Support Verified, Needs follow-up, Accepted risk and No action needed. Verification requires visible linked work, all work Done and current evidence for every criterion. Only a matching verified decision counts as done.
+3. **Prove.** Choose a visible task. Record 10 to 400 characters describing the observed result. An optional public HTTPS reference can contain up to 600 characters. Reviewers open the reference themselves. Never send credentials in a URL or store secrets in an observation.
+4. **Decide.** Require a signed-in actor and 10 to 400 characters of reasoning. Support Verified, Needs follow-up, Accepted risk and No action needed. Verification requires visible linked work, all work Done and current evidence for every criterion. Only a matching verified decision counts as done.
 5. **Recheck.** Preserve evidence for unchanged criteria. Changes to requirement summary or description affect every result. Changes to task identity, summary, status or update time affect evidence tied to that work. Changing the link set invalidates the decision. Keep earlier reviews visible. A separate Jira transition moves a verified issue through its workflow.
 
 ### Data boundaries
@@ -208,7 +208,7 @@ Treat issue text, comments, saved properties and model output as untrusted data.
 | Detail | Show the board preview while fetching fresh issue data. Merge the result by key. Always re-read the revision for guarded changes |
 | Search and lists | Update input and filter on every change. Submit and clear immediately. |
 | Jira reads | Share identical requests in flight. Search linked keys in batches of 50, up to three batches at once per load. Limit task context reads to six concurrently |
-| AI | Reuse matching checks. Review up to 12 tasks in groups of four, with up to three recent comments per task. The Assistant uses up to 40 requirements and six prior messages. Answer every chat at once. Forge allows 100 AI requests per minute for each site, and NEXUS allows 60 per person per hour and 150 per site per day. Voice commands that match a visible control or an issue key need no AI |
+| AI | Reuse matching checks. Review up to 12 tasks in groups of four, with up to three recent comments per task. The Assistant uses up to 50 requirements and six prior messages. Answer every chat at once. Forge allows 100 AI requests per minute for each site, and NEXUS allows 60 per person per hour and 150 per site per day. Voice commands that match a visible control or an issue key need no AI |
 | Chat sync | Connect history once the profile loads. Poll every 20 seconds only while visible in Assistant. Refresh on focus and when the page becomes visible. Use account-specific cross-tab notifications. Shared chats: poll the list every 60 seconds and the open chat every 10, or every 4 while someone is asking |
 | Motion | Use `--ease` at `cubic-bezier(0.22, 1, 0.36, 1)`. Skip superseded view transitions. Honor reduced motion. Never depend on animation for correctness |
 
