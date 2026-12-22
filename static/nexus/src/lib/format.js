@@ -35,6 +35,8 @@ export function adfText(node) {
   return blockNodes.has(node.type) ? text + '\n' : text;
 }
 
+export const isOpenComment = comment => !comment.visibility && comment.jsdPublic !== false;
+
 export function stamp(value, now = Date.now()) {
   const date = new Date(value);
   if (date.toDateString() !== new Date(now).toDateString()) return when(value);

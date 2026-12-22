@@ -90,6 +90,18 @@ test('overlapping task reviews share pending context and cap requests across rev
   assert.equal(peak, 6);
 });
 
+test('restricted and internal comments never reach the AI checks', async () => {
+  const comment = (text, extra = {}) => ({ created: '2026-12-20T00:00:00Z', body: text, ...extra });
+  respondWith(async path => (path.includes('/comment?')
+    ? Response.json({ comments: [
+      comment('salary data', { visibility: { type: 'role', value: 'Administrators' } }), comment('internal note', { jsdPublic: false }),
+      comment('one', { jsdPublic: true }), comment('two'), comment('three'), comment('four'),
+    ] })
+    : Response.json({ key: 'SAFE-1', fields: { summary: 's', status: { name: 'Done' } } })));
+  const [task] = await taskContext(['SAFE-1']);
+  assert.deepEqual(task.comments.map(item => item.text), ['one', 'two', 'three']);
+});
+
 test('queue reads are scoped to each account and invalidated after saving', async () => {
   const stale = Promise.withResolvers();
   let reads = 0;

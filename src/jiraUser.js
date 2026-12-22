@@ -1,5 +1,5 @@
 import api, { route } from '@forge/api';
-import { adfText } from '../static/nexus/src/lib/format.js';
+import { adfText, isOpenComment } from '../static/nexus/src/lib/format.js';
 import { inspect, issueFields, LABEL, linkedKeys, traceProperties, workFields } from '../static/nexus/src/lib/trace.js';
 import { clip } from './llm.js';
 
@@ -63,8 +63,6 @@ async function fetchIssues(keys, fields) {
 }
 
 export const openableIssues = async keys => new Set((await fetchIssues(keys, ['summary'])).map(issue => issue.key));
-
-const isOpenComment = comment => !comment.visibility && comment.jsdPublic !== false;
 
 const recentComments = field => (field?.comments ?? []).filter(isOpenComment)
   .sort((a, b) => b.created.localeCompare(a.created))

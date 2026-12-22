@@ -1,5 +1,5 @@
 import { requestJira } from '@forge/bridge';
-import { adfText } from './format.js';
+import { adfText, isOpenComment } from './format.js';
 import { packQueues, QUEUES_KEY, readQueues } from './queues.js';
 import {
   inspect, issueFields as fields, LABEL, linkedKeys, newTrace, TRACE_KEY, traceProperties as properties, validKey, workFields,
@@ -252,8 +252,8 @@ function contextRead(path) {
 
 async function latestComments(key) {
   try {
-    const result = await contextRead('issue/' + issueKey(key) + '/comment?orderBy=-created&maxResults=3');
-    return result.comments.map(item => ({ date: item.created.slice(0, 10), text: adfText(item.body) }));
+    const result = await contextRead('issue/' + issueKey(key) + '/comment?orderBy=-created&maxResults=20');
+    return result.comments.filter(isOpenComment).slice(0, 3).map(item => ({ date: item.created.slice(0, 10), text: adfText(item.body) }));
   } catch (error) {
     console.warn('Could not read comments of ' + key, error);
     return null;
