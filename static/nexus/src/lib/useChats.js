@@ -16,7 +16,7 @@ function openChannel(accountId) {
 export function useChats(accountId, watching, onCommand) {
   const respond = useRef(onCommand);
   respond.current = onCommand;
-  const [store] = useState(() => createChatStore({ ask: askAssistant, onCommand: command => respond.current(command) }));
+  const [store] = useState(() => createChatStore({ ask: askAssistant, onCommand: (command, aloud) => respond.current(command, aloud) }));
   const state = useSyncExternalStore(store.subscribe, store.getState);
 
   useEffect(() => {

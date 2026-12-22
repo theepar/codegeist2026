@@ -56,7 +56,7 @@ export function createChatStore({ ask, onCommand = () => {}, now = () => new Dat
     if (message.error) return;
     sync.count(message.flags ?? []);
     const [command] = message.actions ?? [];
-    if (command?.auto && state.activeId === id) onCommand(command);
+    if (command?.auto && state.activeId === id) onCommand(command, Boolean(replied));
     if (knows(id)) await sync.saveTurns(id);
     await sync.flush();
   }

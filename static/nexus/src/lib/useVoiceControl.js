@@ -6,7 +6,7 @@ import { decisionIn, normalize, numberIn, pauseAfter, understand } from './voice
 import {
   choose, current, detailsFor, evidenceResult, isInView, isUsable, missingField, noticeText, press, problemText, readControls, scroll, titleOfScreen, topDialog, until, write,
 } from './voiceControls.js';
-import { canSay, sayAloud, spokenPart, stopSpeaking } from './voiceOut.js';
+import { canSay, plainText, sayAloud, stopSpeaking } from './voiceOut.js';
 import { phrase, voiceSample } from './voicePhrases.js';
 import { withoutWake } from './wakeWord.js';
 
@@ -69,7 +69,7 @@ export function useVoiceControl({ first, finish, openKey, requirements, act, ask
     const lang = canSay(language, service) ? language : 'en-US';
     return speak(phrase(language, name, value), lang, service, phrase(lang, name, value));
   };
-  const tellPrivately = words => speak(spokenPart(words), language);
+  const tellPrivately = words => speak(plainText(words), language);
 
   const preview = async () => {
     if (working.current || heard) return;
