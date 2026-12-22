@@ -77,9 +77,7 @@ atlassian-forge, jira-cloud, forge-custom-ui, forge-bridge, forge-resolver, forg
 
 **Public YouTube link (under 5 minutes)**
 
-_Paste the public URL here before submitting on Devpost._
-
-A [copy of the video](https://github.com/theepar/codegeist2026/releases/download/demo-video/NEXUS-Demo.mp4) is attached to the GitHub release.
+https://youtu.be/9M_19ya8Idk
 
 Record the [judge walkthrough](JUDGE-GUIDE.md) in Jira. Show the verified export with both checks current, then change only the date criterion. Keep the Done task visible as coverage drops to 1 of 2. Show the AI feedback, record the simulated UTC result and finish with the reviewer's new decision alongside the previous one.
 
