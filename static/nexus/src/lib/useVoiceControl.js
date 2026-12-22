@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { callAi } from './ai.js';
 import { useDictation } from './useDictation.js';
-import { canDictate } from './speech.js';
+import { canDictate, savedStyle, savedVoice } from './speech.js';
 import { decisionIn, normalize, numberIn, pauseAfter, understand } from './voiceCommands.js';
 import {
   choose, current, detailsFor, evidenceResult, isInView, isUsable, missingField, noticeText, press, problemText, readControls, scroll, titleOfScreen, topDialog, until, write,
 } from './voiceControls.js';
 import { canSay, sayAloud, spokenPart, stopSpeaking } from './voiceOut.js';
-import { phrase, phraseLanguage } from './voicePhrases.js';
+import { phrase, voiceSample } from './voicePhrases.js';
 import { withoutWake } from './wakeWord.js';
 
 const IDLE_MS = 30000;
@@ -36,6 +36,7 @@ export function useVoiceControl({ first, finish, openKey, requirements, act, ask
   const [picks, setPicks] = useState([]);
   const [asked, setAsked] = useState(null);
   const working = useRef(false);
+  const beat = useRef(0);
   const closed = useRef(false);
   const opened = useRef(false);
   const options = useRef([]);
@@ -52,19 +53,40 @@ export function useVoiceControl({ first, finish, openKey, requirements, act, ask
   const heard = withoutWake((text + ' ' + dictation.interim).trim());
   const waiting = dictation.listening && phase === (asked ? 'confirming' : 'listening') && heard.length > 0;
 
+  const playback = (aloud, lang, options) => sayAloud(aloud, lang, {
+    ...options, preferred: savedVoice(language), style: savedStyle(),
+    onBeat: () => { beat.current = performance.now(); },
+  });
   const speak = async (words, lang, options, aloud = words) => {
     if (closed.current) return;
     setMessage(words);
-    if (!replies || !words) return;
+    if (!replies || !words || !canSay(lang, options)) return;
     setPhase('speaking');
-    await sayAloud(aloud, lang, options);
+    await playback(aloud, lang, options);
   };
   const tell = (name, value) => {
-    const service = { mayUseService: true };
-    const lang = canSay(language, service) ? phraseLanguage(language) : 'en-US';
+    const service = { mayUseService: true, intent: name };
+    const lang = canSay(language, service) ? language : 'en-US';
     return speak(phrase(language, name, value), lang, service, phrase(lang, name, value));
   };
   const tellPrivately = words => speak(spokenPart(words), language);
+
+  const preview = async () => {
+    if (working.current || heard) return;
+    working.current = true;
+    dictation.hold(true);
+    setPhase('speaking');
+    try {
+      const played = await playback(voiceSample(language), language);
+      if (!played && !closed.current) setMessage('Could not play this voice. Try another voice.');
+    } finally {
+      working.current = false;
+      if (!closed.current) {
+        setPhase('listening');
+        dictation.hold(false);
+      }
+    }
+  };
 
   const run = async work => {
     if (working.current) return;
@@ -342,12 +364,12 @@ export function useVoiceControl({ first, finish, openKey, requirements, act, ask
     return () => clearTimeout(timer);
   }, [phase, dictation.interim, text, message]);
 
-  const idle = phase === 'listening' && !asked && !text && !dictation.interim;
+  const idle = phase === 'listening' && !asked && !text && !dictation.interim && !dictation.installing;
   useEffect(() => {
     if (!idle) return undefined;
     const timer = setTimeout(finish, IDLE_MS);
     return () => clearTimeout(timer);
   }, [idle, message]);
 
-  return { dictation, text, heard, phase, message, picks, asked, pause, submit, clearPicks: () => setPicks([]) };
+  return { dictation, text, heard, phase, message, picks, asked, pause, submit, preview, beat, clearPicks: () => setPicks([]) };
 }

@@ -61,10 +61,11 @@ Select **Speak** and use the whole app by voice: open a requirement or task, che
 - **It lets you finish.** NEXUS acts about two seconds after you stop talking, and waits longer when a sentence sounds unfinished.
 - **It asks first.** Before it saves a form, deletes something or posts to a shared chat, it lists what will happen. Answer with a click or a spoken yes or no.
 - **It speaks six languages:** English, Mandarin, Spanish, French, Japanese and Indonesian. It starts with the language of your Jira profile when it is one of these.
+- **Choose a voice.** In **Voice settings**, select a device voice and try **Warm**, **Bright** or **Steady** with **Preview voice**. Available voices and pitch changes depend on the browser and operating system.
 - **Say “numbers”** to see a number on every control, then say the number to press it.
 - **“Hey NEXUS”** opens it hands-free. This is off until you turn it on.
 
-Voice needs a browser with speech recognition, such as Chrome. Brave blocks the speech service. See [what happens to your voice](docs/PRIVACY.md#voice).
+Voice needs a browser with speech recognition, such as Chrome. Other browsers, including Brave, may not provide a speech service. You can always type instead. See [what happens to your voice](docs/PRIVACY.md#voice).
 
 A person records every verification decision. AI reviews the Jira text and evidence notes supplied by the app. It cannot open evidence links, inspect repositories, run tests, save evidence or approve requirements.
 
@@ -89,7 +90,7 @@ python -m pip install playwright
 npm run test:ui
 ```
 
-Unit tests cover trace and verification rules, Jira data handling, roles, queues, chat sync, access to shared chats, voice commands in six languages, and AI response handling. UI tests cover layouts from 320 to 2560 pixels, both themes, and 38 user flows.
+Unit tests cover trace and verification rules, Jira data handling, roles, queues, chat sync, access to shared chats, voice commands in six languages, and AI response handling. UI tests cover layouts from 320 to 2560 pixels, both themes, and 39 user flows.
 
 On Windows with Chrome, `python tests/voice/real_speech.py` speaks to the app through Chrome's speech service. It needs an internet connection and an English Windows voice.
 

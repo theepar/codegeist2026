@@ -96,11 +96,17 @@ window.spokenAloud = [];
 window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
 Object.defineProperty(window, 'speechSynthesis', {
   value: {
-    getVoices: () => [{ lang: 'en-US', localService: true }, { lang: 'id-ID', localService: false }],
+    getVoices: () => [
+      { name: 'Alex', lang: 'en-US', localService: true },
+      { name: 'Taylor', lang: 'en-US', localService: true },
+      { name: 'Remote', lang: 'id-ID', localService: false },
+    ],
     cancel: () => {},
     speak: utterance => {
       window.spokenAloud.push([utterance.lang, utterance.text]);
-      setTimeout(() => utterance.onend(), 30);
+      window.lastDelivery = [utterance.voice.name, utterance.pitch, utterance.rate];
+      utterance.onstart?.();
+      setTimeout(() => utterance.onend?.(), query.has('slowSpeech') ? 900 : 30);
     },
   },
 });

@@ -2,7 +2,7 @@ import React from 'react';
 import { VoicePause, VoiceTrace } from './VoiceTrace.jsx';
 import { useModal } from './lib/useModal.js';
 
-export function VoiceConfirm({ asked, phase, message, text, pause, dictation }) {
+export function VoiceConfirm({ asked, phase, message, text, pause, dictation, beat }) {
   const heard = (text + ' ' + dictation.interim).trim();
   const { ref, leave, className } = useModal();
   const answer = approved => leave(() => asked.answer(approved));
@@ -28,7 +28,7 @@ export function VoiceConfirm({ asked, phase, message, text, pause, dictation }) 
             ))}
           </dl>
         )}
-        <VoiceTrace phase={dictation.listening ? phase : 'off'} heard={heard} level={dictation.level} />
+        <VoiceTrace phase={phase} listening={dictation.listening} heard={heard} level={dictation.level} beat={beat} />
         <p className={heard ? '' : 'muted'} role="status">{heard || message}</p>
         <VoicePause pause={pause} text={heard} />
         <div className="voice-actions">

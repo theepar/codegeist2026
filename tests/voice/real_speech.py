@@ -1,4 +1,3 @@
-import os
 import pathlib
 import random
 import struct
@@ -17,7 +16,6 @@ from playwright.sync_api import sync_playwright
 PAUSE = object()
 LEAD_SECONDS = 4
 PAUSE_SECONDS = 7
-BRAVE = [pathlib.Path(os.environ.get(place, 'C:/none')) / 'BraveSoftware/Brave-Browser/Application/brave.exe' for place in ('LOCALAPPDATA', 'PROGRAMFILES')]
 
 
 def powershell(script):
@@ -57,9 +55,9 @@ def record(folder, name, parts, spoken, noise=0, gain=1.0):
     return target
 
 
-def open_app(playwright, base, recording, hands_free=False, browser=None):
+def open_app(playwright, base, recording, hands_free=False):
     launched = playwright.chromium.launch(
-        **({'executable_path': str(browser)} if browser else {'channel': 'chrome'}),
+        channel='chrome',
         args=['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', f'--use-file-for-fake-audio-capture={recording}%noloop'],
     )
     context = launched.new_context(viewport={'width': 1440, 'height': 900}, permissions=['microphone'])
@@ -106,21 +104,6 @@ def attempt(job):
             launched.close()
 
 
-def brave_refuses(base, recording):
-    browser = next((path for path in BRAVE if path.exists()), None)
-    if not browser:
-        return 'Brave explains why voice is off', True, 'skipped, Brave is not installed'
-    with sync_playwright() as playwright:
-        launched, page = open_app(playwright, base, recording, browser=browser)
-        try:
-            page.wait_for_selector('.voice-panel:has-text("Brave blocks the speech service")')
-            return 'Brave explains why voice is off', True, ''
-        except Exception as error:
-            return 'Brave explains why voice is off', False, str(error)[:200]
-        finally:
-            launched.close()
-
-
 def main():
     voice = voice_for('en')
     if not voice:
@@ -137,7 +120,7 @@ def main():
             for index, (name, (parts, options, expected)) in enumerate(CASES.items())
         ]
         with ThreadPoolExecutor(3) as pool:
-            results = [*pool.map(attempt, jobs), brave_refuses(base, jobs[0][2])]
+            results = [*pool.map(attempt, jobs)]
     for name, passed, detail in results:
         print(('ok    ' if passed else 'FAIL  ') + name + (': ' + detail if detail else ''))
     return 0 if all(passed for _, passed, _ in results) else 1

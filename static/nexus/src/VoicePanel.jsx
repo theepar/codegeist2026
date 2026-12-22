@@ -1,12 +1,14 @@
 import React, { useEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Checkbox } from './Checkbox.jsx';
+import { Dropdown } from './Dropdown.jsx';
 import { LanguageSelect } from './MicButton.jsx';
 import { Icon } from './ui.jsx';
 import { VoiceConfirm } from './VoiceConfirm.jsx';
 import { VoicePause, VoiceTrace } from './VoiceTrace.jsx';
 import { afterExit } from './lib/motion.js';
-import { savedReplies, saveReplies, speechUnavailableReason } from './lib/speech.js';
+import { languageName, savedReplies, saveReplies, savedStyle, saveStyle, savedVoice, saveVoice, speechUnavailableReason } from './lib/speech.js';
+import { deviceVoices, pickVoice, voiceId } from './lib/voiceOut.js';
 import { useVoiceControl } from './lib/useVoiceControl.js';
 import { topDialog } from './lib/voiceControls.js';
 
@@ -60,12 +62,64 @@ function Setting({ checked, change, title, note }) {
   );
 }
 
-function Settings({ dictation, handsFree, setHandsFree, replies, setReplies }) {
+const styles = [
+  { value: 'warm', label: 'Warm' },
+  { value: 'bright', label: 'Bright' },
+  { value: 'steady', label: 'Steady' },
+];
+
+function voiceName(voice) {
+  const name = voice.name?.replace(/^(Microsoft .+?) - .+$/, '$1');
+  return name ? name + ' (' + voice.lang + ')' : voice.lang;
+}
+
+function ReplyVoice({ lang, preview, busy }) {
+  const synth = globalThis.speechSynthesis;
+  const [voices, setVoices] = useState(() => synth?.getVoices() ?? []);
+  const [selected, setSelected] = useState(() => savedVoice(lang));
+  const [style, setStyle] = useState(savedStyle);
+  useEffect(() => {
+    const update = () => setVoices(synth.getVoices());
+    synth?.addEventListener?.('voiceschanged', update);
+    return () => synth?.removeEventListener?.('voiceschanged', update);
+  }, [synth]);
+  const local = deviceVoices(voices, lang);
+  const automatic = pickVoice(local, lang);
+  if (!automatic) return <p className="muted small" role="status">No device voice for this language. Jira replies will appear as text.</p>;
+  const options = local.map(voice => ({ value: voiceId(voice), label: voiceName(voice) }));
+  const choose = id => {
+    saveVoice(lang, id);
+    setSelected(id);
+  };
+  const changeStyle = value => {
+    saveStyle(value);
+    setStyle(value);
+  };
+  return (
+    <>
+      <div className="voice-language">
+        <span id="voice-device-label">Device voice</span>
+        <Dropdown className="lang-select" labelledBy="voice-device-label" disabled={busy}
+          value={options.some(option => option.value === selected) ? selected : ''}
+          options={[{ value: '', label: 'Auto · ' + voiceName(automatic) }, ...options]} onChange={choose} />
+      </div>
+      <div className="voice-language">
+        <span id="voice-style-label">Speaking style</span>
+        <Dropdown className="lang-select" labelledBy="voice-style-label" disabled={busy}
+          value={styles.some(item => item.value === style) ? style : 'warm'} options={styles} onChange={changeStyle} />
+      </div>
+      <button type="button" className="btn btn-sm voice-preview" disabled={busy} onClick={preview}>Preview voice</button>
+    </>
+  );
+}
+
+function Settings({ control, handsFree, setHandsFree, replies, setReplies }) {
+  const { dictation, phase, preview, heard } = control;
   return (
     <div className="voice-settings">
       <div className="voice-language">
         <span id="voice-language-label">Spoken language</span>
-        <LanguageSelect dictation={dictation} labelledBy="voice-language-label" />
+        <LanguageSelect dictation={dictation} labelledBy="voice-language-label" disabled={phase !== 'listening' || dictation.installing} />
       </div>
       <Setting
         checked={handsFree}
@@ -79,6 +133,7 @@ function Settings({ dictation, handsFree, setHandsFree, replies, setReplies }) {
         title="Read replies aloud"
         note="Answers with Jira text are only read by a voice installed on this device."
       />
+      {replies && <ReplyVoice key={dictation.spoken} lang={dictation.spoken} preview={preview} busy={phase !== 'listening' || Boolean(heard)} />}
     </div>
   );
 }
@@ -113,7 +168,7 @@ function Unavailable({ reason, plan, close }) {
 function Panel({ control, leaving, finish, plan, hint, ...settings }) {
   const [settingsShown, setSettingsShown] = useState(false);
   const { dictation, text, phase, message, pause, submit } = control;
-  const { interim, listening, error, notice } = dictation;
+  const { interim, listening, error, notice, download, installing } = dictation;
   const heard = (text + ' ' + interim).trim();
   const status = phase === 'listening' && !listening ? 'Not listening' : pause ? 'Go on, or pause to finish' : titles[phase];
   return (
@@ -123,21 +178,24 @@ function Panel({ control, leaving, finish, plan, hint, ...settings }) {
         <button type="button" className={'icon-btn' + (settingsShown ? ' voice-settings-on' : '')} aria-expanded={settingsShown} aria-label="Voice settings" onClick={() => setSettingsShown(shown => !shown)}>
           <Icon name="sliders" size={16} />
         </button>
-        <button type="button" className="icon-btn" aria-label={listening ? 'Pause listening' : 'Listen again'} onClick={dictation.toggle}>
+        <button type="button" className="icon-btn" disabled={phase !== 'listening' || installing} aria-label={listening ? 'Pause listening' : 'Listen again'} onClick={dictation.toggle}>
           <Icon name={listening ? 'stop' : 'mic'} size={16} />
         </button>
         <button type="button" className="icon-btn" onClick={finish} aria-label="Close voice"><Icon name="close" size={16} /></button>
       </header>
-      <VoiceTrace phase={listening ? phase : 'off'} heard={heard} level={dictation.level} />
+      <VoiceTrace phase={phase} listening={listening} heard={heard} level={dictation.level} beat={control.beat} />
       <Transcript text={text} interim={interim} message={message} hint={hint} />
       <VoicePause pause={pause} text={heard} />
       {notice && <p className="muted small" role="status">{notice}</p>}
       {error && <p className="text-warn" role="alert">{error}</p>}
       <div className="voice-actions">
+        {download && (error || settingsShown) && !installing && (
+          <button type="button" className="btn btn-sm" onClick={download}>Install {languageName(dictation.spoken)} speech pack</button>
+        )}
         <button type="button" className="btn btn-sm" onClick={() => plan(heard)}>{heard ? 'Turn into requirements' : 'Write or paste notes'}</button>
         {heard && <button type="button" className="btn btn-sm btn-primary" onClick={() => submit(heard)}>Do it now</button>}
       </div>
-      {settingsShown && <Settings dictation={dictation} {...settings} />}
+      {settingsShown && <Settings control={control} {...settings} />}
     </section>
   );
 }
@@ -192,7 +250,7 @@ function Session({ first, close, plan, handsFree, setHandsFree, ...rest }) {
         </Layer>,
         layer,
       )}
-      {asked && <VoiceConfirm key={asked.name} asked={asked} phase={control.phase} message={control.message} text={control.text} pause={control.pause} dictation={control.dictation} />}
+      {asked && <VoiceConfirm key={asked.name} asked={asked} phase={control.phase} message={control.message} text={control.text} pause={control.pause} dictation={control.dictation} beat={control.beat} />}
     </>
   );
 }

@@ -1015,6 +1015,7 @@ def flow_hey_nexus(browser, base):
     page.wait_for_timeout(700)
     expect(page.locator('.voice-panel').count() == 0, 'an unfinished sentence should not be cut off')
     page.evaluate("say('hey nexus what blocks the release')")
+    page.wait_for_selector('.voice-trace-listening canvas')
     page.wait_for_selector('.msg-user p:text-is("what blocks the release")')
     page.wait_for_selector('.voice-transcript:has-text("Two things block the release")')
     expect(page.evaluate('window.spokenAloud[0][1]').startswith('Two things block the release') or 'Two things' in page.evaluate('window.spokenAloud[0][1]'), 'the answer should be read aloud')
@@ -1259,7 +1260,7 @@ def flow_voice_confirm(browser, base):
     details = page.inner_text('.voice-details')
     expect('Verify requirement' in details and 'Semua tes lulus di staging.' in details, f'the confirmation should show what will be saved, got {details}')
     page.wait_for_selector('.voice-trace-confirming')
-    expect(['id-ID', 'Save decision? Bilang ya atau tidak.'] in page.evaluate('window.spokenAloud'), 'the confirmation should be read aloud in the spoken language')
+    page.wait_for_function("['Save decision?', 'Bilang ya atau tidak.'].every(part => window.spokenAloud.some(([lang, text]) => lang === 'id-ID' && text === part))")
     speak(page, 'kita lihat dulu ya hasil dari tim yang lain sebelum lanjut')
     page.wait_for_timeout(200)
     expect(page.locator('.voice-confirm').count() == 1 and page.locator('.callout-ok').count() == 0, 'a longer sentence should not confirm')
@@ -1423,7 +1424,41 @@ def flow_export(browser, base):
     app.close()
 
 
-FLOWS = [flow_export, flow_map, flow_hey_nexus, flow_voice_commands, flow_voice_confirm, flow_voice_evidence, flow_voice_one_microphone, flow_voice_careful, flow_voice_pause, flow_spoken_language, flow_voice_to_jira, flow_voice_limits, flow_shared_chat, flow_shared_chat_without_access, flow_message_details, flow_shared_failure, flow_agent, flow_smooth_ai_check, flow_welcome, flow_roles, flow_role_edges, flow_windows_without_network, flow_card_actions, flow_pull_requests, flow_overview_paging, flow_many_chats, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
+def flow_voice_preview(browser, base):
+    app = App(browser, base, motion='no-preference', slowSpeech=1)
+    page = app.page
+    page.click('.toolbar-speak')
+    wave = page.locator('.voice-trace canvas')
+    page.wait_for_selector('.voice-trace-listening canvas')
+    start = wave.evaluate('canvas => canvas.toDataURL()')
+    page.wait_for_function("start => document.querySelector('.voice-trace canvas').toDataURL() !== start", arg=start)
+    page.emulate_media(reduced_motion='reduce')
+    page.wait_for_timeout(150)
+    still = wave.evaluate('canvas => canvas.toDataURL()')
+    page.wait_for_timeout(180)
+    expect(still == wave.evaluate('canvas => canvas.toDataURL()'), 'reduced motion should freeze the wave')
+    page.click('button[aria-label="Voice settings"]')
+    page.get_by_role('combobox', name='Device voice').click()
+    page.get_by_role('option', name='Taylor').click()
+    page.get_by_role('combobox', name='Speaking style').click()
+    page.get_by_role('option', name='Bright').click()
+    page.click('.voice-preview')
+    page.wait_for_selector('.voice-trace-speaking')
+    expect(page.evaluate('!window.recognition'), 'preview should pause voice recognition')
+    expect(page.evaluate('lastDelivery[0] === "Taylor" && lastDelivery[1] > 1'), 'preview should use the selected device voice and style')
+    page.wait_for_selector('.voice-trace-listening')
+    page.wait_for_function('Boolean(window.recognition)')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('.voice-panel', state='detached')
+    page.click('.toolbar-speak')
+    page.click('button[aria-label="Voice settings"]')
+    expect(page.get_by_role('combobox', name='Device voice').inner_text() == 'Taylor (en-US)', 'remember the selected device voice')
+    expect(page.get_by_role('combobox', name='Speaking style').inner_text() == 'Bright', 'remember the speaking style')
+    expect(not app.errors, app.errors)
+    app.close()
+
+
+FLOWS = [flow_export, flow_map, flow_hey_nexus, flow_voice_preview, flow_voice_commands, flow_voice_confirm, flow_voice_evidence, flow_voice_one_microphone, flow_voice_careful, flow_voice_pause, flow_spoken_language, flow_voice_to_jira, flow_voice_limits, flow_shared_chat, flow_shared_chat_without_access, flow_message_details, flow_shared_failure, flow_agent, flow_smooth_ai_check, flow_welcome, flow_roles, flow_role_edges, flow_windows_without_network, flow_card_actions, flow_pull_requests, flow_overview_paging, flow_many_chats, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
 
 
 def flows(browser, base):

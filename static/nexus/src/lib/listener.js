@@ -1,11 +1,16 @@
 import { openMicrophone } from './microphone.js';
-import { createRecognition, hearsTracks, onDeviceFailed, retryPlan, speechProblem } from './speech.js';
+import { checkOnDevice, createRecognition, hearsTracks, retryPlan, speechProblem } from './speech.js';
 
 const RESTART_MS = 400;
 const CHECK_MS = 250;
 const DEAF_MS = 5000;
 const SPEECH_LEVEL = 0.2;
 const UNCLEAR = 0.5;
+const failureCode = error => {
+  if (error.name === 'NotAllowedError' || error.name === 'SecurityError') return 'not-allowed';
+  if (error.name === 'NotFoundError' || error.name === 'NotReadableError') return 'audio-capture';
+  return 'service-not-allowed';
+};
 
 let holder = null;
 const watchers = new Set();
@@ -45,7 +50,8 @@ export function listen({ lang, heard, started = () => {}, failed = () => {}, rep
   let opening = null;
   let timer = null;
   let attempts = 0;
-  let local = true;
+  const availability = checkOnDevice(lang);
+  let local;
   let ownTrack = hearsTracks();
   let silentFor = 0;
   let held = false;
@@ -55,7 +61,14 @@ export function listen({ lang, heard, started = () => {}, failed = () => {}, rep
     clearTimeout(timer);
     const running = recognition;
     recognition = null;
-    running?.abort();
+    if (running) {
+      running.onend = running.onerror = running.onresult = null;
+      try {
+        running.abort();
+      } catch (error) {
+        console.warn('Could not stop speech recognition.', error.name);
+      }
+    }
   };
 
   const release = () => {
@@ -106,7 +119,7 @@ export function listen({ lang, heard, started = () => {}, failed = () => {}, rep
   };
 
   const recover = (code, onDevice) => {
-    if (microphone) {
+    if (microphone && code !== 'not-allowed') {
       useDefaultMicrophone();
       restart(RESTART_MS);
       return;
@@ -117,7 +130,6 @@ export function listen({ lang, heard, started = () => {}, failed = () => {}, rep
       failed(speechProblem(code));
       return;
     }
-    if (onDevice && !plan.onDevice) onDeviceFailed(lang);
     attempts += 1;
     local = plan.onDevice;
     restart(RESTART_MS);
@@ -130,15 +142,18 @@ export function listen({ lang, heard, started = () => {}, failed = () => {}, rep
       if (stopped) opened.close();
       else microphone = opened;
     }).catch(error => {
+      if (stopped) return;
+      if (failureCode(error) === 'not-allowed') {
+        recover('not-allowed', false);
+        return;
+      }
       ownTrack = false;
       console.warn('The browser will choose the microphone settings.', error);
     }).finally(() => { opening = null; });
     return opening;
   }
 
-  async function begin() {
-    await prepare();
-    if (stopped || held || recognition) return;
+  function startRecognition() {
     const current = createRecognition(lang, { local });
     current.onresult = event => {
       if (recognition !== current) return;
@@ -155,7 +170,19 @@ export function listen({ lang, heard, started = () => {}, failed = () => {}, rep
     recognition = current;
     if (microphone) current.start(microphone.track);
     else current.start();
-    started();
+    if (recognition === current) started();
+  }
+
+  async function begin() {
+    if (stopped || held || recognition) return;
+    const [status] = await Promise.all([availability, prepare()]);
+    if (stopped || held || recognition) return;
+    local ??= status === 'available';
+    try {
+      startRecognition();
+    } catch (error) {
+      recover(failureCode(error), local);
+    }
   }
 
   if (!background) hand(session);

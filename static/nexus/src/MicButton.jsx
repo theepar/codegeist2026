@@ -4,11 +4,12 @@ import { Icon } from './ui.jsx';
 import { AUTOMATIC, canDictate, languageName, languages } from './lib/speech.js';
 import { useDictation } from './lib/useDictation.js';
 
-export function LanguageSelect({ dictation, id, labelledBy, compact = false }) {
+export function LanguageSelect({ dictation, id, labelledBy, compact = false, disabled = false }) {
   const automatic = { value: AUTOMATIC, label: 'Automatic (' + languageName(dictation.spoken.split('-')[0]) + ')' };
   return (
     <Dropdown
       id={id}
+      disabled={disabled}
       className={'lang-select' + (compact ? ' lang-compact' : '')}
       value={dictation.language}
       options={[automatic, ...languages]}

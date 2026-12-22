@@ -1,81 +1,102 @@
 import React, { useEffect, useRef } from 'react';
-import { reducedMotion } from './lib/motion.js';
 
-const NODES = 9;
-const WIDTH = 360;
-const MIDDLE = 36;
-const SPACE = WIDTH / (NODES + 1);
-const REST = 3;
-const REACH = 26;
-const SMOOTHING = 0.14;
-const IDLE_LEVEL = 0.12;
+const WIDTH = 400;
+const HEIGHT = 104;
+const STRANDS = 18;
 
-const xOf = index => SPACE * (index + 1);
-const reach = index => Math.sin((Math.PI * (index + 1)) / (NODES + 1));
-
-const ownLevel = {
-  speaking: time => 0.45 + 0.3 * Math.sin(time / 190) * Math.sin(time / 70),
-  working: time => 0.2 + 0.12 * Math.sin(time / 320),
-};
-
-function curve(points) {
-  return points.slice(1).reduce((path, [x, y], index) => {
-    const [fromX, fromY] = points[index];
-    const half = (fromX + x) / 2;
-    return path + ' C' + half + ' ' + fromY + ' ' + half + ' ' + y + ' ' + x + ' ' + y;
-  }, 'M' + points[0].join(' '));
+function paint(ctx, time, amplitude, working) {
+  ctx.clearRect(0, 0, WIDTH, HEIGHT);
+  const drift = time * (working ? 2.6 : 1);
+  const crest = 0.5 + 0.19 * Math.sin(drift * 1.6);
+  const waves = [];
+  for (let x = 0; x <= WIDTH; x += 2) {
+    const u = x / WIDTH;
+    const focus = Math.exp(-35 * (u - crest) ** 2);
+    const reach = Math.sin(Math.PI * u) ** 1.4;
+    const size = reach * (working ? 6 + 23 * focus : 15 + 7 * focus + 25 * amplitude);
+    const angle = u * 13 - drift * 1.7;
+    const front = Math.sin(angle + 0.7 * Math.sin(drift + u * 6));
+    const back = Math.cos(u * 16 + drift * 1.25);
+    const middle = Math.sin(u * 10 + drift * 0.8) * 0.65;
+    waves.push([size * front, size * middle, size * back]);
+  }
+  for (let band = 0; band < 2; band++) {
+    for (let i = 0; i <= STRANDS; i++) {
+      const part = i / STRANDS;
+      const edge = i === 0 || i === STRANDS;
+      ctx.globalAlpha = edge ? 0.92 : 0.14 + 0.24 * part;
+      ctx.lineWidth = edge ? 1.6 : 0.8;
+      ctx.beginPath();
+      waves.forEach((wave, index) => {
+        const y = wave[band] * (1 - part) + wave[band + 1] * part;
+        ctx.lineTo(index * 2, HEIGHT / 2 + y);
+      });
+      ctx.stroke();
+    }
+  }
 }
 
-export function VoiceTrace({ phase, heard, level }) {
-  const line = useRef(null);
-  const nodes = useRef([]);
-  const nudge = useRef(0);
-  const current = useRef({});
-  current.current = { phase, level };
-  const on = phase !== 'off';
+function colors(ctx, canvas) {
+  const style = getComputedStyle(canvas);
+  const gradient = ctx.createLinearGradient(0, 0, WIDTH, 0);
+  ['--wave-left', '--wave-mid', '--wave-right'].forEach((token, index) => {
+    gradient.addColorStop(index / 2, style.getPropertyValue(token).trim());
+  });
+  ctx.strokeStyle = gradient;
+}
 
+export function VoiceTrace({ phase, heard, level, listening = true, beat }) {
+  const canvas = useRef(null);
+  const meter = useRef(level);
+  const impulse = useRef(0);
+  const active = listening || phase === 'speaking' || phase === 'working' ? phase : 'off';
+  useEffect(() => { meter.current = level; }, [level]);
   useEffect(() => {
-    if (heard) nudge.current = 0.7;
+    if (heard) impulse.current = performance.now();
   }, [heard]);
 
   useEffect(() => {
-    if (!on || reducedMotion()) return undefined;
+    if (!canvas.current.isConnected) return undefined;
+    const ctx = canvas.current.getContext('2d');
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    colors(ctx, canvas.current);
+    const start = performance.now();
+    let frame;
+    let previous = 0;
     let shown = 0;
-    let frame = 0;
-    const draw = time => {
-      nudge.current *= 0.94;
-      const heardLevel = () => current.current.level() ?? nudge.current;
-      const target = Math.max((ownLevel[current.current.phase] ?? heardLevel)(time), IDLE_LEVEL);
-      shown += (target - shown) * SMOOTHING;
-      const points = Array.from({ length: NODES }, (_, index) => [
-        xOf(index),
-        MIDDLE + Math.sin(time / 260 + index * 1.1) * (REST + shown * REACH) * reach(index),
-      ]);
-      line.current.setAttribute('d', curve([[0, MIDDLE], ...points, [WIDTH, MIDDLE]]));
-      nodes.current.forEach((node, index) => {
-        node.setAttribute('cy', points[index][1]);
-        node.setAttribute('r', 5 + shown * 5 * reach(index));
-      });
-      frame = requestAnimationFrame(draw);
+    const draw = now => {
+      const still = motion.matches || active === 'off';
+      if (!still) frame = requestAnimationFrame(draw);
+      if (!still && now - previous < 1000 / 45) return;
+      const dt = Math.min(64, now - previous);
+      previous = now;
+      const speaking = active === 'speaking';
+      const stamp = speaking ? beat?.current : impulse.current;
+      const pulse = stamp ? Math.exp(-Math.max(0, now - stamp) / 230) : 0;
+      const energy = speaking ? 0.32 + 0.16 * Math.sin(now / 85) + 0.5 * pulse : meter.current() ?? pulse;
+      const target = Math.min(1, energy * 1.35);
+      shown += (target - shown) * (1 - Math.exp(-dt / (target > shown ? 50 : 210)));
+      const elapsed = now - start;
+      const wake = active === 'listening' ? 0.72 * Math.exp(-elapsed / 410) : 0;
+      paint(ctx, still ? 0 : now / 1000, still ? 0 : Math.max(wake, shown), active === 'working');
     };
-    frame = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(frame);
-  }, [on]);
+    const restart = () => {
+      cancelAnimationFrame(frame);
+      draw(performance.now());
+    };
+    restart();
+    motion.addEventListener('change', restart);
+    return () => {
+      cancelAnimationFrame(frame);
+      motion.removeEventListener('change', restart);
+    };
+  }, [active, beat]);
 
   return (
-    <svg className={'voice-trace' + (on ? ' voice-trace-on voice-trace-' + phase : '')} viewBox={'0 0 ' + WIDTH + ' ' + MIDDLE * 2} aria-hidden="true">
-      <path ref={line} d={'M0 ' + MIDDLE + ' H' + WIDTH} />
-      {Array.from({ length: NODES }, (_, index) => (
-        <circle
-          key={index}
-          ref={node => { nodes.current[index] = node; }}
-          className={index === (NODES - 1) / 2 ? 'voice-node voice-node-main' : 'voice-node'}
-          cx={xOf(index)}
-          cy={MIDDLE}
-          r={5}
-        />
-      ))}
-    </svg>
+    <div className={'voice-trace voice-trace-' + active + (active === 'off' ? '' : ' voice-trace-on')} aria-hidden="true">
+      <canvas ref={canvas} width={WIDTH * 2} height={HEIGHT * 2} />
+    </div>
   );
 }
 

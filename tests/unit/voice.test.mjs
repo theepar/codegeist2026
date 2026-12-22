@@ -37,7 +37,7 @@ test('voice is offered only where the speech service can answer', () => {
   const Recognition = function Recognition() {};
   assert.equal(speechUnavailableReason({ webkitSpeechRecognition: Recognition, navigator: {} }), '');
   assert.equal(speechUnavailableReason({ SpeechRecognition: Recognition, navigator: {} }), '');
-  assert.match(speechUnavailableReason({ webkitSpeechRecognition: Recognition, navigator: { brave: { isBrave: async () => true } } }), /Brave blocks/);
+  assert.equal(speechUnavailableReason({ webkitSpeechRecognition: Recognition, navigator: { brave: { isBrave: async () => true } } }), '');
   assert.match(speechUnavailableReason({ navigator: {} }), /no speech recognition/);
 });
 

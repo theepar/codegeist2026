@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import './backend-stubs.mjs';
 import { decisionIn, normalize, numberIn, pauseAfter, understand } from '../../static/nexus/src/lib/voiceCommands.js';
-import { pickVoice, spokenPart } from '../../static/nexus/src/lib/voiceOut.js';
+import { delivery, pickVoice, spokenPart } from '../../static/nexus/src/lib/voiceOut.js';
 import { languages, likelyLanguages } from '../../static/nexus/src/lib/speech.js';
 import { phrase, phraseLanguage } from '../../static/nexus/src/lib/voicePhrases.js';
 import { wordsFor } from '../../static/nexus/src/lib/voiceWords.js';
@@ -92,8 +92,30 @@ test('Jira text is only read by a voice on this device', () => {
   assert.equal(pickVoice([service, device], 'id-ID', { mayUseService: true }), service);
   assert.equal(pickVoice([service, device], 'en-GB'), device);
   assert.equal(spokenPart('**PAY-1** is ready.\n- One\n- Two'), 'PAY-1 is ready. One Two');
+  assert.equal(spokenPart('## Check this\nSee [the docs](https://example.com).'), 'Check this. See the docs.');
   const long = 'First sentence that is long enough to matter here. ' + 'word '.repeat(80);
   assert.equal(spokenPart(long), 'First sentence that is long enough to matter here.');
+});
+
+test('voice preferences respect language, device boundaries and missing voices', () => {
+  const voices = [
+    { lang: 'en-GB', name: 'Jane', localService: true },
+    { lang: 'en-US', name: 'Alex', localService: true },
+    { lang: 'en-US', name: 'Taylor (Natural)', localService: true },
+    { lang: 'en-US', name: 'Remote', localService: false },
+  ];
+  assert.equal(pickVoice(voices, 'en-US', { preferred: 'Alex' }), voices[1]);
+  assert.equal(pickVoice(voices, 'en-US', { preferred: 'Remote' }), voices[2]);
+  assert.equal(pickVoice(voices, 'en-GB', { preferred: 'removed' }), voices[0]);
+  assert.equal(pickVoice(voices, 'id-ID', { preferred: 'Alex' }), null);
+});
+
+test('voice delivery slows confirmations and keeps steady mode neutral', () => {
+  const normal = delivery('Here it is.', 'warm');
+  const question = delivery('Save?', 'warm', 'confirm');
+  assert.ok(question.rate < normal.rate && question.pitch > normal.pitch);
+  assert.ok(delivery('Done.', 'bright', 'done').pitch > normal.pitch);
+  assert.deepEqual(delivery('Save?', 'steady', 'confirm'), { rate: 1, pitch: 1 });
 });
 
 test('every voice language can be chosen, answered and asked in', () => {

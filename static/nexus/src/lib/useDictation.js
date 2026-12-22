@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { listen } from './listener.js';
-import { AUTOMATIC, checkOnDevice, languageName, likelyLanguages, savedLanguage, saveLanguage, speechUnavailableReason } from './speech.js';
+import { AUTOMATIC, canInstallSpeech, checkOnDevice, installSpeech, languageName, likelyLanguages, savedLanguage, saveLanguage, speechUnavailableReason } from './speech.js';
 
 export function useDictation(add) {
   const [language, setLanguage] = useState(savedLanguage);
@@ -10,13 +10,20 @@ export function useDictation(add) {
   const [interim, setInterim] = useState('');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [pack, setPack] = useState('');
+  const [installing, setInstalling] = useState(false);
   const session = useRef(null);
   const receive = useRef(add);
   receive.current = add;
   const spoken = language === AUTOMATIC ? guesses[guess] : language;
 
   useEffect(() => {
-    if (!speechUnavailableReason()) checkOnDevice(spoken);
+    let active = true;
+    setPack('');
+    if (canInstallSpeech()) checkOnDevice(spoken).then(status => {
+      if (active && ['downloadable', 'downloading'].includes(status)) setPack(spoken);
+    });
+    return () => { active = false; };
   }, [spoken]);
 
   const end = () => {
@@ -31,6 +38,23 @@ export function useDictation(add) {
   };
 
   useEffect(() => end, []);
+
+  const download = async () => {
+    if (pack !== spoken || installing || session.current) return;
+    setInstalling(true);
+    setError('');
+    setNotice('Waiting for the browser to install the speech pack…');
+    try {
+      if (!await installSpeech(spoken)) throw new Error('Installation was declined.');
+      setPack('');
+      setNotice('Speech pack ready. Select Listen again to start.');
+    } catch {
+      setNotice('');
+      setError('The speech pack was not installed. Check browser settings or type your notes.');
+    } finally {
+      setInstalling(false);
+    }
+  };
 
   const listenIn = (lang, automatic) => {
     end();
@@ -78,11 +102,13 @@ export function useDictation(add) {
     saveLanguage(value);
     setLanguage(value);
     setNotice('');
+    setError('');
     if (session.current) listenIn(value === AUTOMATIC ? guesses[guess] : value, value === AUTOMATIC);
   };
 
   return {
-    language, spoken, choose, listening, interim, notice, error, start, stop,
+    language, spoken, choose, listening, interim, notice, error, start, stop, installing,
+    download: pack === spoken && !listening ? download : null,
     toggle: () => (session.current ? stop() : start()),
     hold: on => {
       setInterim('');

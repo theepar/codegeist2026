@@ -120,11 +120,14 @@ html[data-motion="list"] :is(.req-row, .req-card) { view-transition-name: var(--
 ::view-transition-group(page) { z-index: 1; }
 ::view-transition-group(.row) { z-index: 2; }
 ::view-transition-group(sidebar) { z-index: 3; }
+::view-transition-group(voice) { z-index: 4; animation: none; }
 ::view-transition-image-pair(*) { isolation: isolate; }
 ::view-transition-old(*), ::view-transition-new(*) { mix-blend-mode: normal; }
 ::view-transition-old(*) { animation: view-out 0.26s linear both; }
 ::view-transition-new(*) { animation: fade-in 0.2s linear both; }
 ::view-transition-old(sidebar) { display: none; }
 ::view-transition-new(sidebar) { animation: none; }
+::view-transition-old(voice) { display: none; }
+::view-transition-new(voice) { animation: none; }
 html[data-motion="page"]::view-transition-group(page) { animation: none; }
 html[data-motion="page"]::view-transition-new(page) { animation: enter 0.28s var(--ease) both; }

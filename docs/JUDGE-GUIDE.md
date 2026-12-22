@@ -75,7 +75,7 @@ NEXUS allows 60 AI requests per person per hour and 150 per site per day, to kee
 
 ## Speak instead of typing
 
-Voice needs a browser with speech recognition, such as Chrome. Brave blocks the speech service. Allow the microphone when the browser asks. NEXUS understands English, Mandarin, Spanish, French, Japanese and Indonesian. It starts with the language of your Jira profile when it is one of these. To use another one, select **Speak**, open **Voice settings** and choose it under **Spoken language**.
+Voice needs a browser with speech recognition, such as Chrome. Use Chrome for this part. Other browsers, including Brave, may not provide a speech service. Allow the microphone when the browser asks. NEXUS understands English, Mandarin, Spanish, French, Japanese and Indonesian. It starts with the language of your Jira profile when it is one of these. To use another one, select **Speak**, open **Voice settings** and choose it under **Spoken language**.
 
 1. Select **Speak** and say “Open requirements”, then “Open” and an issue key, for example “Open PAY 104”. NEXUS waits about two seconds after you stop, so finish the sentence at your own pace. The panel stays open, so you can keep talking.
 2. Say “Check the evidence”. NEXUS reads the result of the AI evidence check aloud.
