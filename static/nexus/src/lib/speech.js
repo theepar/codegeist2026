@@ -12,16 +12,16 @@ export const languages = codes.map(value => ({ value, label: languageName(value)
 
 const problems = {
   'not-allowed': 'The microphone is blocked. Check site permissions and microphone access for the embedded app.',
-  'service-not-allowed': 'Speech recognition is unavailable here. Try another spoken language or type your notes.',
+  'service-not-allowed': 'Voice is unavailable here. It works only in some browsers, such as Google Chrome. You can type your notes instead.',
   'audio-capture': 'No microphone was found.',
   'language-not-supported': 'This speech service cannot recognize that language. Choose another in Voice settings.',
-  network: 'The speech service of this browser did not answer. Check your connection, or type or paste your notes.',
+  network: 'Voice did not work. It works only in some browsers, such as Google Chrome. In Chrome, check your connection. You can type instead.',
 };
 const quiet = new Set(['no-speech', 'aborted']);
 
 export const speechProblem = code => (quiet.has(code) ? '' : problems[code] ?? 'Speech recognition stopped. Try again.');
 
-const NO_RECOGNITION = 'This browser has no speech recognition. Type or paste your notes in any language.';
+const NO_RECOGNITION = 'This browser has no speech recognition. Voice works only in some browsers, such as Google Chrome. Type or paste your notes in any language.';
 const NETWORK_RETRIES = 1;
 const ALTERNATIVES = 3;
 
