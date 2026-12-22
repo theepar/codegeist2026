@@ -1,26 +1,33 @@
-# NEXUS — Requirement Trace for Jira
+<div align="center">
 
-NEXUS shows which Jira requirements are ready for sign-off, which still need evidence, and what to recheck when the work changes. Link acceptance criteria to delivery tasks and record the observed result for each criterion directly in Jira.
+<img src="assets/brand/nexus-logo-256.png" width="88" alt="NEXUS logo">
 
-[Install on Jira Cloud](https://developer.atlassian.com/console/install/45fc02eb-9f48-45e9-9847-2920dae717b1?signature=AYABeHG5%2FS9jvgOl2accBCKBx0EAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucByZzfVs0pxRzHMLiaLnUG5QAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDENHCd%2By1OIfliWjfgIBEIA7sX7EZrGOl%2BturzbMxykl2Ku%2Fz8GNo8%2BUXCKoNkzAXAC%2BhjmYEtBaxUa6FchM7cAHUjaPptATk5AAafgAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFg23A8a%2F6KR1zu9nd2SThLAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMLBArhP60KC%2BIcEo9AgEQgDtS0QtHWpp23ZT5jcin03zf72C8O6n2YJt1SHtt%2BzGMiATEqpLqfCTsv1v8ZCfuCmoQraQR0rpCU2XbngAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAXRV4p6gecmj6ngkHjDZz6sAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzvrQZopfGd%2BDuxAAACARCAOxfGFxybrQI2zog4FtxZMGqD9rU%2BKTZxOVZnxj8KzYhxYc6qde8VtNcsij9AG0zv2%2Fsuf1LNI0l%2FubgcAgAAAAAMAAAQAAAAAAAAAAAAAAAAAN6wvyb%2Bf2IjNlHi2C8h%2FaD%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADIJbDXeCaM%2F1nYr5zmH%2Bu%2BwMwde2KLzdu6vLA85DSlhYWKbu6hJ8JfoPTAMCTGNlVFXm27vAFDDVXo1xtL23N%2FHxv8%3D&product=jira) · [Judge walkthrough](docs/JUDGE-GUIDE.md) · [Project story](docs/DEVPOST-SUBMISSION.md)
+# NEXUS
+
+**A Jira task can say Done while its sign-off is out of date. NEXUS shows which ones still hold.**
+
+[Install on Jira Cloud][install] · [Judge walkthrough](docs/JUDGE-GUIDE.md) · [Project story](docs/DEVPOST-SUBMISSION.md)
+
+</div>
+
+![A criterion changes from a date to a UTC timestamp. The first criterion stays Current and the second one turns to Recheck.](docs/design-system/recheck.gif)
+
+*One line of a verified requirement changes. Only the evidence for that line needs another check. Recorded in NEXUS on Jira Cloud with sample data.*
+
+## The problem it solves
+
+A status shows that work was finished. It does not show that the result still matches the requirement. When a requirement changes after sign-off, teams either test everything again or ship and hope.
+
+NEXUS runs inside Jira and links each acceptance criterion to a delivery task and to the result a tester observed. When something changes, it tells you exactly what to check again:
+
+1. A CSV export is verified. Both criteria have current evidence, so coverage is **2 of 2**.
+2. The second criterion changes from a date to a UTC timestamp.
+3. The project filter evidence stays **Current**. The date evidence moves to **Recheck** and coverage falls to **1 of 2**, even though the Jira task still says Done.
+4. A tester repeats that one check, selects **Replace evidence**, and a reviewer records a new decision. The earlier one stays in **Sign-off history**.
 
 ![NEXUS Release overview showing requirement progress, review queues, and recent decisions](docs/design-system/release-overview.png)
 
-*Release overview with sample Jira issues.*
-
-## Get started in Jira
-
-To install the app, you need to be a Jira site admin and an organization admin. Use a project with issue linking enabled. To run the full walkthrough, you need permission to browse, create, edit, link, and transition issues. NEXUS uses your Jira permissions and requires no separate account or AI API key.
-
-1. Open **Apps > NEXUS**. Choose a role on first use and select **Continue**.
-2. Select **New requirement** to create a Jira issue, or use **Track issue** to add an existing issue. Enter one acceptance criterion per line.
-3. Use **Link work** to connect an existing delivery task or create one. When the task is complete, use **Change status** to move it to a Done status.
-4. Select **Add evidence** for each criterion. Choose the linked task and describe what you observed. An HTTPS link to a test report or pull request is optional.
-5. Select **Record decision > Verify requirement** once all linked tasks are accessible and Done and every criterion has current evidence. Record your reason. If needed, use **Move to Done in Jira** to close the requirement issue separately.
-
-### What happens when a requirement changes?
-
-Suppose a verified CSV export must now include a UTC timestamp instead of a date column. Change only that criterion. The project filter evidence stays **Current**, while the date evidence moves to **Recheck**. Coverage falls from **2 of 2** to **1 of 2**, even if the Jira task stays Done. The previous decision remains in **Sign-off history**. Retest the timestamp, select **Replace evidence**, and record a new decision.
+*Release overview: what is ready, what is not, and what needs attention.*
 
 ## What teams can do
 
@@ -68,7 +75,32 @@ Voice needs a browser with speech recognition, such as Chrome. Other browsers, i
 
 A person records every verification decision. AI reviews the Jira text and evidence notes supplied by the app. It cannot open evidence links, inspect repositories, run tests, save evidence or approve requirements.
 
+## Get started in Jira
+
+To install the app, you need to be a Jira site admin and an organization admin. Use a project with issue linking enabled. To run the full walkthrough, you need permission to browse, create, edit, link, and transition issues. NEXUS uses your Jira permissions and requires no separate account or AI API key.
+
+1. Open **Apps > NEXUS**. Choose a role on first use and select **Continue**.
+2. Select **New requirement** to create a Jira issue, or use **Track issue** to add an existing issue. Enter one acceptance criterion per line.
+3. Use **Link work** to connect an existing delivery task or create one. When the task is complete, use **Change status** to move it to a Done status.
+4. Select **Add evidence** for each criterion. Choose the linked task and describe what you observed. An HTTPS link to a test report or pull request is optional.
+5. Select **Record decision > Verify requirement** once all linked tasks are accessible and Done and every criterion has current evidence. Record your reason. If needed, use **Move to Done in Jira** to close the requirement issue separately.
+
 ## Architecture and limits
+
+```mermaid
+flowchart LR
+  user([Signed-in Jira user]) --> ui["NEXUS page<br/>React, Forge Custom UI"]
+  ui -->|"@forge/bridge"| jira[("Jira REST API<br/>issues, links, properties")]
+  ui --> resolver[Forge resolver]
+  resolver --> llm["Forge LLM<br/>Claude"]
+  resolver --> kvs[("Forge Key-Value Store<br/>roles, shared chats")]
+  resolver --> reader[Release reader]
+  agents["Rovo agent and MCP clients"] -->|"two read-only tools"| reader
+  reader --> jira
+  reader --> tg["Teamwork Graph<br/>pull requests"]
+```
+
+Every request to Jira and Teamwork Graph runs as the signed-in user, with that person's permissions.
 
 - **Jira Cloud and Forge Custom UI** serve the global page. React 18 and Vite build the frontend in [`static/nexus`](static/nexus). It calls Jira REST APIs through `@forge/bridge` as the signed-in user.
 - **Forge Resolver and Forge LLM** handle the role and AI features. The [resolver](src/index.js) exposes `assistant`, `voiceCommand`, `checkEvidence`, `reviewTasks`, `breakDown` and the shared chat functions. They use the native Forge LLM module with Claude Sonnet, and Claude Haiku for quick voice commands, up to 60 requests per person per hour and 150 per site per day. Forge LLM has no free allowance and is billed to the owner of the app. When a limit is reached, only the AI features pause. The chats and the Rovo agent read Jira through the same [release reader](src/release.js) as the signed-in user.
@@ -124,3 +156,5 @@ To remove the sample issues, rerun the command with `--clean`. It deletes issues
 - [Design system](docs/DESIGN-SYSTEM.md) covers the interface, themes, and interaction rules.
 - [Codegeist 2026 submission draft](docs/DEVPOST-SUBMISSION.md) describes the project for **Apps for Software Teams**.
 - [Privacy policy](docs/PRIVACY.md) · [Terms of use](docs/TERMS.md)
+
+[install]: https://developer.atlassian.com/console/install/45fc02eb-9f48-45e9-9847-2920dae717b1?signature=AYABeHG5%2FS9jvgOl2accBCKBx0EAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucByZzfVs0pxRzHMLiaLnUG5QAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDENHCd%2By1OIfliWjfgIBEIA7sX7EZrGOl%2BturzbMxykl2Ku%2Fz8GNo8%2BUXCKoNkzAXAC%2BhjmYEtBaxUa6FchM7cAHUjaPptATk5AAafgAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFg23A8a%2F6KR1zu9nd2SThLAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMLBArhP60KC%2BIcEo9AgEQgDtS0QtHWpp23ZT5jcin03zf72C8O6n2YJt1SHtt%2BzGMiATEqpLqfCTsv1v8ZCfuCmoQraQR0rpCU2XbngAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAXRV4p6gecmj6ngkHjDZz6sAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzvrQZopfGd%2BDuxAAACARCAOxfGFxybrQI2zog4FtxZMGqD9rU%2BKTZxOVZnxj8KzYhxYc6qde8VtNcsij9AG0zv2%2Fsuf1LNI0l%2FubgcAgAAAAAMAAAQAAAAAAAAAAAAAAAAAN6wvyb%2Bf2IjNlHi2C8h%2FaD%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADIJbDXeCaM%2F1nYr5zmH%2Bu%2BwMwde2KLzdu6vLA85DSlhYWKbu6hJ8JfoPTAMCTGNlVFXm27vAFDDVXo1xtL23N%2FHxv8%3D&product=jira
