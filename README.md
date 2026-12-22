@@ -24,27 +24,54 @@ Suppose a verified CSV export must now include a UTC timestamp instead of a date
 
 ## What teams can do
 
+![Map from requirements through criteria and tasks to pull requests, with one path lit up](docs/design-system/map.png)
+
+*The map shows what a change reaches. Orange means the evidence needs another check.*
+
+### Track and sign off
+
 | Feature | What it does |
 | --- | --- |
 | Release overview | See delivery progress, criteria coverage, open work, and recent sign-off decisions within the selected Jira scope. |
+| Map | Follow each requirement to its criteria, tasks and pull requests as a graph. Point at a box to light up everything it reaches, and see which tasks serve more than one requirement. Find it under **Requirements > Map** and in the **Map** tab of a requirement. |
+| Pull requests | Delivery tasks show their linked pull requests from Teamwork Graph, such as GitHub or Bitbucket. The AI review flags a Done task whose pull request is still open. |
 | Status queues | Save personal filters by trace step, Jira status, and assignee. Use them in the sidebar, **Release overview**, or **Requirements**. |
 | CSV export | Download or copy the traceability matrix for the requirements currently listed, one line per criterion. |
 | Team roles | Choose a role and see who is responsible for requirements, delivery, testing, or review. Jira admins can manage roles. Roles describe responsibilities and leave Jira permissions unchanged. |
-| AI task review | Compare up to 12 linked tasks in batches of 4 using task summaries, descriptions, statuses, and up to three recent comments. Results show **Aligned**, **Needs check**, or **Missing coverage**. Select **Review again** to rerun the review. |
-| AI evidence check | Check a saved note against its criterion and linked task. Use **Improve evidence** after **Weak evidence** or **Unclear**, or select **AI is wrong**, add context, and choose **Recheck with this** for any verdict. |
-| Assistant | Ask about tracked requirements, or tell it what to do. It opens pages and fills in forms for evidence, decisions, links and status changes. You check and save. Answers use live Jira records, including descriptions, evidence notes and recent comments. |
+
+### Get help from AI
+
+| Feature | What it does |
+| --- | --- |
+| AI evidence check | Check a saved note against its criterion and linked task. The result is **Supports this**, **Weak evidence** or **Unclear**. Use **Improve evidence** to revise the note, or select **AI is wrong**, add context, and choose **Recheck with this**. |
+| AI task review | Compare up to 12 linked tasks with the criteria. Results show **Aligned**, **Needs check**, or **Missing coverage**. Select **Review again** to rerun the review. |
+| Assistant | Ask about tracked requirements, or tell it what to do. Select **Ask the assistant** on a requirement to find out what blocks it. It opens pages and fills in forms for evidence, decisions, links and status changes. You check and save. Every chat answers at the same time. |
 | Shared chats | Chats are private by default. **Share** copies one for everyone or for chosen roles. Several people can ask at the same time and see who is asking. Each message shows who wrote it and when. Answers stay hidden from people who cannot open the Jira projects behind them. |
-| Voice control | Select **Speak** and use the whole app by voice: open a requirement or task, check evidence, create tasks, fill in forms, press any button. Say “numbers” to see a number on every control. Before it saves a form, deletes something or posts to a shared chat, NEXUS asks, and you answer with a click or a spoken yes or no. It speaks and understands English, Mandarin, Spanish, French, Japanese and Indonesian, and starts with the language of your Jira profile when it is one of these. **Hey NEXUS** is optional and off by default. |
-| Map | Follow each requirement to its criteria, tasks and pull requests as a graph. Point at a box to light up everything it reaches, and see which tasks serve more than one requirement. Find it under **Requirements > Map** and in the **Map** tab of a requirement. |
-| Pull requests | Delivery tasks show their linked pull requests from Teamwork Graph, such as GitHub or Bitbucket. The AI review flags a Done task whose pull request is still open. |
-| Rovo agent and MCP | **NEXUS Release Reviewer** answers in Rovo chat. The `release-readiness` skill and two read-only tools work with other Rovo agents and with MCP clients that an admin allows. |
+| Notes to requirements | Speak or paste meeting notes. NEXUS turns them into draft requirements with criteria, tasks and open questions. Nothing is in Jira until you create it. |
+| Rovo agent and MCP | **NEXUS Release Reviewer** answers in Rovo chat. Open it with **Open in Rovo**. The `release-readiness` skill and two read-only tools work with other Rovo agents and with MCP clients that an admin allows. |
+
+### Work by voice
+
+![Voice confirmation that lists a decision before it is saved](docs/design-system/voice-confirmation.png)
+
+*NEXUS asks before a spoken command saves anything.*
+
+Select **Speak** and use the whole app by voice: open a requirement or task, check evidence, create tasks, fill in forms, press any button.
+
+- **It lets you finish.** NEXUS acts about two seconds after you stop talking, and waits longer when a sentence sounds unfinished.
+- **It asks first.** Before it saves a form, deletes something or posts to a shared chat, it lists what will happen. Answer with a click or a spoken yes or no.
+- **It speaks six languages:** English, Mandarin, Spanish, French, Japanese and Indonesian. It starts with the language of your Jira profile when it is one of these.
+- **Say “numbers”** to see a number on every control, then say the number to press it.
+- **“Hey NEXUS”** opens it hands-free. This is off until you turn it on.
+
+Voice needs a browser with speech recognition, such as Chrome. Brave blocks the speech service. See [what happens to your voice](docs/PRIVACY.md#voice).
 
 A person records every verification decision. AI reviews the Jira text and evidence notes supplied by the app. It cannot open evidence links, inspect repositories, run tests, save evidence or approve requirements.
 
 ## Architecture and limits
 
 - **Jira Cloud and Forge Custom UI** serve the global page. React 18 and Vite build the frontend in [`static/nexus`](static/nexus). It calls Jira REST APIs through `@forge/bridge` as the signed-in user.
-- **Forge Resolver and Forge LLM** handle the role and AI features. The [resolver](src/index.js) exposes `assistant`, `voiceCommand`, `checkEvidence`, `reviewTasks`, `breakDown` and the shared chat functions. They use the native Forge LLM module with Claude, up to 60 requests per person per hour. The chats and the Rovo agent read Jira through the same [release reader](src/release.js) as the signed-in user.
+- **Forge Resolver and Forge LLM** handle the role and AI features. The [resolver](src/index.js) exposes `assistant`, `voiceCommand`, `checkEvidence`, `reviewTasks`, `breakDown` and the shared chat functions. They use the native Forge LLM module with Claude Sonnet, and Claude Haiku for quick voice commands, up to 60 requests per person per hour. Forge LLM has no free allowance and is billed to the owner of the app. The chats and the Rovo agent read Jira through the same [release reader](src/release.js) as the signed-in user.
 - **Jira issue properties** store criteria, current evidence, and up to 20 recent decisions. Jira user properties store personal chats and queues. Forge Key-Value Store holds the shared role list, each user's selected role and shared chats. The [Teamwork Graph reader](src/graph.js) uses a curated query for pull requests and two read-only scopes.
 - The dashboard loads up to 50 recently updated issues labeled `nexus-requirement` in the selected Jira scope. An inaccessible linked issue blocks verification. Keep unrelated links out of the review set.
 - Editing the requirement summary or description can make all its evidence stale. Updating a linked task affects evidence tied to that task. Changes to the link set require a fresh review. NEXUS checks for changes before saving, but simultaneous Jira property writes can still conflict.
@@ -62,7 +89,9 @@ python -m pip install playwright
 npm run test:ui
 ```
 
-Unit tests cover trace and verification rules, Jira data handling, roles, queues, chat sync, and AI response handling. UI tests cover layouts from 320 to 2560 pixels, both themes, and common review flows.
+Unit tests cover trace and verification rules, Jira data handling, roles, queues, chat sync, access to shared chats, voice commands in six languages, and AI response handling. UI tests cover layouts from 320 to 2560 pixels, both themes, and 38 user flows.
+
+On Windows with Chrome, `python tests/voice/real_speech.py` speaks to the app through Chrome's speech service. It needs an internet connection and an English Windows voice.
 
 ### Deploy to a development site
 

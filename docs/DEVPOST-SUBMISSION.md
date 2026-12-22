@@ -14,7 +14,6 @@ A project can enter several bonus prizes and win one. Select these three:
 
 - **Best Agents.** NEXUS includes the `rovo:agent` module **NEXUS Release Reviewer**. It also includes the reusable `rovo:skill` `release-readiness` and two read-only actions, `list-requirements` and `check-requirement`, that other agents can use as tools. The agent uses the same rules as the app to say what is ready for sign-off, what blocks the rest and which evidence is out of date.
 - **Best app with Atlassian MCP.** The `rovo:mcp` module exposes both actions through the Atlassian MCP server. The open source [skill file](../skills/release-readiness/SKILL.md) teaches another agent how to use them.
-
 - **Best apps with Teamwork Graph integration.** NEXUS reads the pull requests linked to each delivery task through the curated query `jiraWorkItemLinkedExternalPullRequests`, as the signed-in user. They appear under **Delivery work** and in the **Map**, a graph that leads from each requirement through its criteria and tasks to the pull requests. The AI task review, the assistant and the Rovo agent use them, so a task marked Done with an open pull request gets flagged before sign-off.
 
 NEXUS has no Marketplace listing, so do not select that one.
@@ -40,11 +39,13 @@ Three tools help the team investigate gaps before sign-off.
 
 - **AI review** compares linked tasks with the criteria and suggests what to verify.
 - **AI check** compares a tester's note with the criterion and linked task. For **Weak evidence** or **Unclear**, the tester can select **Improve evidence** to revise the note. Even a **Supports this** result can be challenged with **AI is wrong**.
-- **Assistant** answers questions about tracked requirements. For example, “Which checks do I need to repeat before I sign off on the report export?” Use **New chat** to keep separate reviews in separate threads.
+- **Assistant** answers questions about tracked requirements. For example, “Which checks do I need to repeat before I sign off on the report export?” Select **Ask the assistant** on a requirement to find out what blocks it.
 
 In browsers with speech recognition, such as Chrome, the whole app also works by voice. Turn on “Hey NEXUS”, say “Hey NEXUS, check the evidence of PAY-104”, and it opens the requirement and reads the result aloud. A person can create tasks, fill in forms and press any button by speaking English, Mandarin, Spanish, French, Japanese or Indonesian. Before voice saves a form or deletes something, NEXUS sums up what will change and asks. A click or a spoken “yes” confirms it. Spoken notes become draft requirements with criteria, tasks and open questions.
 
 A chat is private until its owner shares it with everyone or with chosen roles. Several people can ask at the same moment, and each message shows who wrote it and when. The server hides an answer from anyone who cannot open the Jira projects behind it.
+
+Teams can export the whole trace as CSV, one line per criterion, for an audit or a release meeting.
 
 In Rovo chat, the **NEXUS Release Reviewer** agent answers the same questions. Its skill and read-only tools work in other agents too.
 
