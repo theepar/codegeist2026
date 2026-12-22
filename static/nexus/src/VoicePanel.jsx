@@ -130,7 +130,7 @@ function Panel({ control, leaving, finish, plan, hint, ...settings }) {
       </header>
       <VoiceTrace phase={listening ? phase : 'off'} heard={heard} level={dictation.level} />
       <Transcript text={text} interim={interim} message={message} hint={hint} />
-      <VoicePause pause={pause} text={text} />
+      <VoicePause pause={pause} text={heard} />
       {notice && <p className="muted small" role="status">{notice}</p>}
       {error && <p className="text-warn" role="alert">{error}</p>}
       <div className="voice-actions">

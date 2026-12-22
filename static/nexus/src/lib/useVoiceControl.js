@@ -17,6 +17,7 @@ const MAX_TEXT = 6000;
 const MAX_NUMBERS = 99;
 const STILL_TALKING = 0.2;
 const CHECK_MS = 300;
+const UNSETTLED_MS = 1000;
 const LONGEST_WAIT_MS = 10000;
 
 const settle = () => new Promise(resolve => { setTimeout(resolve, SETTLE_MS); });
@@ -46,7 +47,8 @@ export function useVoiceControl({ first, finish, openKey, requirements, act, ask
     setText(old => (old ? old + ' ' + spoken : spoken).slice(0, MAX_TEXT));
   });
   const language = dictation.spoken;
-  const waiting = dictation.listening && phase === (asked ? 'confirming' : 'listening') && text.length > 0 && !dictation.interim;
+  const heard = withoutWake((text + ' ' + dictation.interim).trim());
+  const waiting = dictation.listening && phase === (asked ? 'confirming' : 'listening') && heard.length > 0;
 
   const speak = async (words, lang, options, aloud = words) => {
     if (closed.current) return;
@@ -264,19 +266,25 @@ export function useVoiceControl({ first, finish, openKey, requirements, act, ask
 
   const submit = words => {
     const spoken = withoutWake(words) || words;
-    const command = quickCommand([spoken, ...options.current]);
+    const command = quickCommand([spoken, ...(dictation.interim ? [] : options.current)]);
     options.current = [];
     run(() => (command ? follow(command, spoken) : interpret(spoken)));
   };
 
   const decide = () => {
-    const answer = decisionIn(text, language);
+    const answer = decisionIn(heard, language);
     setText('');
-    if (answer) asked.answer(answer === 'yes');
-    else setMessage(phrase(language, 'yesOrNo'));
+    if (answer) {
+      asked.answer(answer === 'yes');
+      return;
+    }
+    dictation.hold(true);
+    dictation.hold(false);
+    setMessage(phrase(language, 'yesOrNo'));
   };
 
-  const pause = waiting ? pauseAfter(text, Boolean(asked ? decisionIn(text, language) : quickCommand([text, ...options.current])), language) : 0;
+  const clear = waiting && Boolean(asked ? decisionIn(heard, language) : quickCommand([heard, ...(dictation.interim ? [] : options.current)]));
+  const pause = waiting ? pauseAfter(heard, clear, language) + (dictation.interim ? UNSETTLED_MS : 0) : 0;
 
   useEffect(() => {
     if (!canDictate()) return undefined;
@@ -300,11 +308,11 @@ export function useVoiceControl({ first, finish, openKey, requirements, act, ask
     const finishSentence = () => {
       if (dictation.level() > STILL_TALKING && Date.now() < latestStart) timer = setTimeout(finishSentence, CHECK_MS);
       else if (asked) decide();
-      else submit(text);
+      else submit(heard);
     };
     timer = setTimeout(finishSentence, pause);
     return () => clearTimeout(timer);
-  }, [waiting, text]);
+  }, [waiting, heard, dictation.interim]);
 
   useEffect(() => {
     if (phase !== 'confirming' || dictation.interim) return undefined;
@@ -322,5 +330,5 @@ export function useVoiceControl({ first, finish, openKey, requirements, act, ask
     return () => clearTimeout(timer);
   }, [idle, message]);
 
-  return { dictation, text, phase, message, picks, asked, pause, submit, clearPicks: () => setPicks([]) };
+  return { dictation, text, heard, phase, message, picks, asked, pause, submit, clearPicks: () => setPicks([]) };
 }

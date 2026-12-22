@@ -30,7 +30,7 @@ export function VoiceConfirm({ asked, phase, message, text, pause, dictation }) 
         )}
         <VoiceTrace phase={dictation.listening ? phase : 'off'} heard={heard} level={dictation.level} />
         <p className={heard ? '' : 'muted'} role="status">{heard || message}</p>
-        <VoicePause pause={pause} text={text} />
+        <VoicePause pause={pause} text={heard} />
         <div className="voice-actions">
           <button type="button" className="btn" onClick={() => answer(false)}>No, go back</button>
           <button type="button" className={'btn ' + (asked.danger ? 'btn-danger' : 'btn-primary')} onClick={() => answer(true)}>Yes, {asked.name.charAt(0).toLowerCase() + asked.name.slice(1)}</button>
