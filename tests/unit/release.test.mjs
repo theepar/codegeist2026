@@ -59,3 +59,15 @@ test('instructions hidden in a description are flagged and lose their buttons', 
   assert.deepEqual(answer.flags, ['suspicious-data']);
   assert.deepEqual(answer.actions, []);
 });
+
+test('the chat knows who is asking and what they have open', async () => {
+  const respond = jira.respond;
+  jira.respond = async (path, options) => path.includes('/myself') ? Response.json({ displayName: 'Ana Putri' }) : respond(path, options);
+  let system;
+  await answerPrivately(as('ana', { question: 'What is my name?', openKey: 'APP-2' }), async request => {
+    system = request.system;
+    return '{"reply":"Ana.","actions":[]}';
+  });
+  assert.match(system, /<asker>[\s\S]*Ana Putri[\s\S]*APP-2[\s\S]*<\/asker>/);
+  assert.deepEqual(detailed, ['APP-2']);
+});

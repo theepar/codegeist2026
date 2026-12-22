@@ -35,9 +35,9 @@ export function createChatStore({ ask, onCommand = () => {}, now = () => new Dat
 
   const start = () => set({ activeId: null, message: '' });
 
-  async function reply({ question, history, project }) {
+  async function reply({ question, history, project, openKey }) {
     try {
-      const result = await ask(question, history, project);
+      const result = await ask(question, history, project, openKey);
       const flags = cleanFlags(result.flags);
       return { id: newId(), role: 'assistant', text: result.reply, at: now(), actions: result.actions, ...(flags.length && { flags }) };
     } catch (error) {
@@ -61,7 +61,7 @@ export function createChatStore({ ask, onCommand = () => {}, now = () => new Dat
     await sync.flush();
   }
 
-  async function send(question, project, { fresh = false, replied } = {}) {
+  async function send(question, project, { fresh = false, replied, openKey } = {}) {
     const answering = state.busy.includes(state.activeId);
     if (answering && !fresh && !replied) return;
     const current = fresh || answering ? null : state.activeId;
@@ -74,7 +74,7 @@ export function createChatStore({ ask, onCommand = () => {}, now = () => new Dat
     const before = thread.at(-1)?.error ? splitThread(thread).done : thread;
     const asked = { id: newId(), role: 'user', text: question, at: now() };
     set({ activeId: id, message: '', threads: { ...state.threads, [id]: [...before, asked] } });
-    await answer({ id, question, project, replied, history: before.map(({ role, text }) => ({ role, text })) });
+    await answer({ id, question, project, openKey, replied, history: before.map(({ role, text }) => ({ role, text })) });
   }
 
   return {
