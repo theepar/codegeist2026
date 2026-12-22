@@ -100,8 +100,6 @@ export const savedHandsFree = () => readSetting(HANDS_FREE_KEY) === 'on';
 export const saveHandsFree = on => saveSetting(HANDS_FREE_KEY, on ? 'on' : 'off');
 export const savedReplies = () => readSetting(REPLIES_KEY) !== 'off';
 export const saveReplies = on => saveSetting(REPLIES_KEY, on ? 'on' : 'off');
-export const savedVoice = lang => readSetting('nexus.voice.' + lang) ?? '';
-export const saveVoice = (lang, id) => saveSetting('nexus.voice.' + lang, id);
 
 function supported(locale) {
   const tag = locale.replace('_', '-');

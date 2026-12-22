@@ -20,14 +20,3 @@ const keyOf = lang => {
 
 export const phraseLanguage = lang => (keyOf(lang) === 'en' ? 'en-US' : lang);
 export const phrase = (lang, name, value = '') => phrases[keyOf(lang)][names.indexOf(name)].replace('{}', value);
-
-const samples = {
-  en: 'Hi, I’m Nexus. What should we check first?',
-  id: 'Hai, aku Nexus. Mau cek apa dulu?',
-  es: 'Hola, soy Nexus. ¿Qué revisamos primero?',
-  fr: 'Bonjour, je suis Nexus. Par quoi on commence ?',
-  ja: 'こんにちは、ネクサスです。まず何を確認しましょうか？',
-  zh: '你好，我是 Nexus。我们先检查什么？',
-  'zh-tw': '你好，我是 Nexus。我們先檢查什麼？',
-};
-export const voiceSample = lang => samples[keyOf(lang)];

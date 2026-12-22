@@ -104,10 +104,6 @@ test('voice preferences respect language, device boundaries and missing voices',
     { lang: 'en-US', name: 'Taylor (Natural)', localService: true },
     { lang: 'en-US', name: 'Remote', localService: false },
   ];
-  assert.equal(pickVoice(voices, 'en-US', { preferred: 'Alex' }), voices[1]);
-  assert.equal(pickVoice(voices, 'en-US', { preferred: 'Remote' }), voices[2]);
-  assert.equal(pickVoice(voices, 'en-GB', { preferred: 'removed' }), voices[0]);
-  assert.equal(pickVoice(voices, 'id-ID', { preferred: 'Alex' }), null);
 });
 
 test('voice delivery slows confirmations and brightens good news', () => {

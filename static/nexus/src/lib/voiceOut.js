@@ -9,15 +9,13 @@ synthesizer?.getVoices();
 
 const base = lang => lang.toLowerCase().split(/[-_]/)[0].replace('cmn', 'zh');
 
-export const voiceId = voice => voice.voiceURI || voice.name || voice.lang;
-export const deviceVoices = (voices, lang) => voices.filter(voice => voice.localService && base(voice.lang) === base(lang));
+const deviceVoices = (voices, lang) => voices.filter(voice => voice.localService && base(voice.lang) === base(lang));
 
-export function pickVoice(voices, lang, { mayUseService = false, preferred } = {}) {
+export function pickVoice(voices, lang, { mayUseService = false } = {}) {
   const local = deviceVoices(voices, lang);
   const exact = local.filter(voice => voice.lang === lang);
   const natural = voice => /\b(natural|neural|premium|enhanced)\b/i.test(voice.name);
-  return local.find(voice => voiceId(voice) === preferred)
-    ?? exact.find(natural) ?? exact[0] ?? local.find(natural) ?? local[0]
+  return exact.find(natural) ?? exact[0] ?? local.find(natural) ?? local[0]
     ?? (mayUseService ? voices.find(voice => base(voice.lang) === base(lang)) : null) ?? null;
 }
 

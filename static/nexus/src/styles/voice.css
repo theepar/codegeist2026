@@ -118,7 +118,6 @@
 .voice-language { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; }
 .voice-language .lang-select { flex: 1 1 220px; width: auto; max-width: 280px; font-weight: 400; }
 .voice-language .dropdown-option span { overflow-wrap: anywhere; }
-.voice-preview { justify-self: end; }
 .voice-switch { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
 .voice-switch .checkbox { margin-top: 1px; }
 .voice-switch span { display: grid; gap: 2px; }

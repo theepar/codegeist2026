@@ -7,8 +7,8 @@ import { Icon } from './ui.jsx';
 import { VoiceConfirm } from './VoiceConfirm.jsx';
 import { VoicePause, VoiceTrace } from './VoiceTrace.jsx';
 import { afterExit } from './lib/motion.js';
-import { languageName, savedReplies, saveReplies, savedVoice, saveVoice, speechUnavailableReason } from './lib/speech.js';
-import { deviceVoices, pickVoice, voiceId } from './lib/voiceOut.js';
+import { languageName, savedReplies, saveReplies, speechUnavailableReason } from './lib/speech.js';
+import { pickVoice } from './lib/voiceOut.js';
 import { useVoiceControl } from './lib/useVoiceControl.js';
 import { topDialog } from './lib/voiceControls.js';
 
@@ -62,43 +62,20 @@ function Setting({ checked, change, title, note }) {
   );
 }
 
-function voiceName(voice) {
-  const name = voice.name?.replace(/^(Microsoft .+?) - .+$/, '$1');
-  return name ? name + ' (' + voice.lang + ')' : voice.lang;
-}
-
-function ReplyVoice({ lang, preview, busy }) {
+function MissingVoice({ lang }) {
   const synth = globalThis.speechSynthesis;
   const [voices, setVoices] = useState(() => synth?.getVoices() ?? []);
-  const [selected, setSelected] = useState(() => savedVoice(lang));
   useEffect(() => {
     const update = () => setVoices(synth.getVoices());
     synth?.addEventListener?.('voiceschanged', update);
     return () => synth?.removeEventListener?.('voiceschanged', update);
   }, [synth]);
-  const local = deviceVoices(voices, lang);
-  const automatic = pickVoice(local, lang);
-  if (!automatic) return <p className="muted small" role="status">No device voice for this language. Jira replies will appear as text.</p>;
-  const options = local.map(voice => ({ value: voiceId(voice), label: voiceName(voice) }));
-  const choose = id => {
-    saveVoice(lang, id);
-    setSelected(id);
-  };
-  return (
-    <>
-      <div className="voice-language">
-        <span id="voice-device-label">Device voice</span>
-        <Dropdown className="lang-select" labelledBy="voice-device-label" disabled={busy}
-          value={options.some(option => option.value === selected) ? selected : ''}
-          options={[{ value: '', label: 'Auto · ' + voiceName(automatic) }, ...options]} onChange={choose} />
-      </div>
-      <button type="button" className="btn btn-sm voice-preview" disabled={busy} onClick={preview}>Preview voice</button>
-    </>
-  );
+  if (pickVoice(voices, lang)) return null;
+  return <p className="muted small" role="status">No device voice for this language. Jira replies will appear as text.</p>;
 }
 
 function Settings({ control, handsFree, setHandsFree, replies, setReplies }) {
-  const { dictation, phase, preview, heard } = control;
+  const { dictation, phase } = control;
   return (
     <div className="voice-settings">
       <div className="voice-language">
@@ -117,7 +94,7 @@ function Settings({ control, handsFree, setHandsFree, replies, setReplies }) {
         title="Read replies aloud"
         note="Answers with Jira text are only read by a voice installed on this device."
       />
-      {replies && <ReplyVoice key={dictation.spoken} lang={dictation.spoken} preview={preview} busy={phase !== 'listening' || Boolean(heard)} />}
+      {replies && <MissingVoice lang={dictation.spoken} />}
     </div>
   );
 }

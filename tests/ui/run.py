@@ -1426,8 +1426,8 @@ def flow_export(browser, base):
     app.close()
 
 
-def flow_voice_preview(browser, base):
-    app = App(browser, base, motion='no-preference', slowSpeech=1)
+def flow_voice_wave(browser, base):
+    app = App(browser, base, motion='no-preference')
     page = app.page
     page.click('.toolbar-speak')
     wave = page.locator('.voice-trace canvas')
@@ -1439,25 +1439,11 @@ def flow_voice_preview(browser, base):
     still = wave.evaluate('canvas => canvas.toDataURL()')
     page.wait_for_timeout(180)
     expect(still == wave.evaluate('canvas => canvas.toDataURL()'), 'reduced motion should freeze the wave')
-    page.click('button[aria-label="Voice settings"]')
-    page.get_by_role('combobox', name='Device voice').click()
-    page.get_by_role('option', name='Taylor').click()
-    page.click('.voice-preview')
-    page.wait_for_selector('.voice-trace-speaking')
-    expect(page.evaluate('!window.recognition'), 'preview should pause voice recognition')
-    expect(page.evaluate('lastDelivery[0] === "Taylor"'), 'preview should use the selected device voice')
-    page.wait_for_selector('.voice-trace-listening')
-    page.wait_for_function('Boolean(window.recognition)')
-    page.keyboard.press('Escape')
-    page.wait_for_selector('.voice-panel', state='detached')
-    page.click('.toolbar-speak')
-    page.click('button[aria-label="Voice settings"]')
-    expect(page.get_by_role('combobox', name='Device voice').inner_text() == 'Taylor (en-US)', 'remember the selected device voice')
     expect(not app.errors, app.errors)
     app.close()
 
 
-FLOWS = [flow_export, flow_map, flow_hey_nexus, flow_voice_preview, flow_voice_commands, flow_voice_confirm, flow_voice_evidence, flow_voice_one_microphone, flow_voice_careful, flow_voice_pause, flow_spoken_language, flow_voice_to_jira, flow_voice_limits, flow_shared_chat, flow_shared_chat_without_access, flow_message_details, flow_shared_failure, flow_agent, flow_smooth_ai_check, flow_welcome, flow_roles, flow_role_edges, flow_windows_without_network, flow_card_actions, flow_pull_requests, flow_overview_paging, flow_many_chats, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
+FLOWS = [flow_export, flow_map, flow_hey_nexus, flow_voice_wave, flow_voice_commands, flow_voice_confirm, flow_voice_evidence, flow_voice_one_microphone, flow_voice_careful, flow_voice_pause, flow_spoken_language, flow_voice_to_jira, flow_voice_limits, flow_shared_chat, flow_shared_chat_without_access, flow_message_details, flow_shared_failure, flow_agent, flow_smooth_ai_check, flow_welcome, flow_roles, flow_role_edges, flow_windows_without_network, flow_card_actions, flow_pull_requests, flow_overview_paging, flow_many_chats, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
 
 
 def flows(browser, base):
