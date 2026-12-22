@@ -25,54 +25,48 @@ NEXUS has no Marketplace listing, so leave the Marketplace link empty.
 
 Software teams sign off releases in Jira, but a Done task does not show that a later change made its test result out of date.
 
-A report export passed review yesterday. Today the requirement changes from “include a date” to “include a UTC timestamp.” The implementation ticket still says Done. Which part of yesterday's review can the team trust?
+A report export passed review yesterday. Today the requirement changes from "include a date" to "include a UTC timestamp". The task still says Done. Which part of yesterday's review can the team trust?
 
 ## What NEXUS does
 
-NEXUS connects each acceptance criterion to a Jira task and a result recorded by a tester. Teams can start with an existing issue or create a requirement in Jira.
+NEXUS connects each acceptance criterion to a Jira task and to the result a tester recorded. When something changes, it shows exactly which checks to repeat.
 
-In the export example, the tester checked two things. The file contained only the selected project's rows, and each row had a date. Changing the second criterion leaves the filter evidence **Current** and marks the date evidence **Recheck**. Coverage drops from 2 of 2 to 1 of 2. The reviewer can still see the earlier decision in **Sign-off history** and knows exactly which check to repeat.
+In the export example, the tester checked two things: the file contains only the selected project, and each row has a date. Changing the second criterion keeps the first result **Current** and marks the second one **Recheck**. The earlier decision stays in the history.
 
-The **Map** draws these links as a graph. Point at a task to light up every criterion and requirement that a change to it reaches. Each task also shows its pull requests from Teamwork Graph. If a task is Done but its pull request is still open, the AI review flags it.
+- **Map:** a graph from each requirement through its criteria and tasks to its pull requests from Teamwork Graph. Point at a task to see everything a change to it reaches.
+- **AI evidence check:** compares a tester's note with the criterion and flags weak or unclear evidence. If the AI is wrong, the tester can say why and check again.
+- **AI task review:** compares the linked tasks with the criteria. It can flag a Done task whose pull request is still open.
+- **Assistant:** answers questions such as "What blocks this release?" from live Jira data. Chats are private until someone shares them, and several people can ask at the same time.
+- **Rovo agent:** NEXUS Release Reviewer answers the same questions in Rovo chat. Its skill and read-only tools also work with other agents and through the Atlassian MCP server.
+- **Voice:** in browsers with speech recognition, such as Chrome, people can use the app by speaking English, Mandarin, Spanish, French, Japanese or Indonesian. NEXUS asks for a yes before it saves a form or deletes something.
+- **CSV export:** the whole trace, one line per criterion.
 
-Three tools help the team investigate gaps before sign-off.
-
-- **AI review** compares linked tasks with the criteria and suggests what to verify.
-- **AI check** compares a tester's note with the criterion and linked task. For **Weak evidence** or **Unclear**, the tester can select **Improve evidence** to revise the note. Even a **Supports this** result can be challenged with **AI is wrong**.
-- **Assistant** answers questions about tracked requirements. For example, “Which checks do I need to repeat before I sign off on the report export?” Select **Ask the assistant** on a requirement to find out what blocks it.
-
-In browsers with speech recognition, such as Chrome, the whole app also works by voice. Turn on “Hey NEXUS”, say “Hey NEXUS, check the evidence of PAY-104”, and it opens the requirement and reads the result aloud. A person can create tasks, fill in forms and press any button by speaking English, Mandarin, Spanish, French, Japanese or Indonesian. Before voice saves a form or deletes something, NEXUS sums up what will change and asks. A click or a spoken “yes” confirms it. Spoken notes become draft requirements with criteria, tasks and open questions.
-
-A chat is private until its owner shares it with everyone or with chosen roles. Several people can ask at the same moment, and each message shows who wrote it and when. The server hides an answer from anyone who cannot open the Jira projects behind it.
-
-Teams can export the whole trace as CSV, one line per criterion, for an audit or a release meeting.
-
-In Rovo chat, the **NEXUS Release Reviewer** agent answers the same questions. Its skill and read-only tools work in other agents too.
-
-Each person chooses a role on first use. Jira admins can add and delete roles. Reviewers can customize **Status queue** filters by trace step, Jira status and assignee. A queue for **Recheck evidence** brings the export back to the reviewer's attention as soon as the criterion changes.
-
-The AI never saves evidence, follows external links or approves a requirement. A human always records the final verification decision.
+The AI never approves a requirement. A person always records the final decision.
 
 ## How we built it
 
-NEXUS runs as a Jira global page built with **Forge Custom UI** (React 18, Vite and `@forge/bridge`). **Forge Resolver** (`@forge/resolver`) exposes the assistant, the evidence and task checks, the breakdown of notes, roles and shared chats. The AI features use **Forge LLM** (`@forge/llm`, `claude-sonnet-5-5`, and `claude-haiku-5-5` for quick voice commands). The **Rovo agent**, its skill and the **MCP** tools read the same live Jira records as the chat.
+NEXUS is a Jira global page built with **Forge Custom UI** (React and Vite), **Forge Resolver** and **Forge storage**. The AI features use **Forge LLM** with Claude. There is no external backend and no API key.
 
-- The UI calls Jira REST APIs as the signed-in user with `read:jira-work`, `read:jira-user` and `write:jira-work`. No external backend, database or API key is required.
-- Teamwork Graph (`read:graph:issue:jira`, `read:graph:pull-request:external`) adds the pull requests of each delivery task, permission-filtered for the user.
-- Every answer starts from a fresh read of Jira as the person who asks. NEXUS adds the full record of the issues a question is about: description, evidence notes, tasks and recent comments. Restricted comments are left out.
-- Forge storage (`@forge/kvs`, `storage:app`) keeps the shared role list, each person's choice and shared chats. The server checks access and Jira permissions on every read of a shared chat. The resolver uses `@forge/api` as the signed-in user to check Jira admin permission before adding or deleting a role.
-- Jira issue properties store criteria, current evidence and sign-off history (up to 20 recent decisions). Jira user properties store each person's chats and status queues. When someone saves evidence, NEXUS stores a fingerprint of the criterion, the requirement and the task. If one of them changes, the fingerprint no longer matches and the evidence shows **Recheck**.
-- The prompt injection guard in `src/llm.js` normalizes text to detect suspicious instructions. Assistant rejects flagged questions before calling the model and restricts suggested actions when Jira data looks suspicious. Task and evidence checks flag suspicious text and validate verdicts against allowed labels.
+- The app reads and changes Jira with the permissions of the signed-in user.
+- Jira issue properties store the criteria, evidence and decisions. With each result, NEXUS saves a fingerprint of the criterion, the requirement and the task. If one of them changes, the fingerprint no longer matches and the evidence shows **Recheck**.
+- The server checks access every time someone opens a shared chat. It hides answers about Jira projects the reader cannot open.
+- Text from Jira can contain instructions aimed at the AI. NEXUS treats it as data, flags it and limits what the AI may suggest.
 
-## Challenges and lessons
+## Challenges we faced
 
-Voice had to be fast and safe at once. Words that match a visible control or an issue key run in the browser without AI. Everything else goes to a small model that may only return steps from a fixed list, and when Jira text looks like instructions to the AI, voice cannot type into fields or open filled-in forms. We tested it with real speech through Chrome's speech service, including loud noise and a very quiet voice.
+The hardest part was deciding how much of a review to reopen. Editing one criterion should not throw away the other results, but one shared task can affect several requirements.
 
-The tricky part was deciding how much of a review to reopen. Editing one criterion can leave the other results intact. Updating a shared task can affect several results because its last update time is part of each fingerprint. NEXUS enables **Verify requirement** only when every linked task is accessible and Done and every criterion has current evidence. An AI verdict cannot unlock verification or block it.
+Voice had to be fast and safe at the same time. Clear commands run in the browser without AI. Everything else goes to a small model that can only choose from a fixed list of steps. NEXUS also waits until the person has finished speaking.
+
+## What we learned
+
+- "Done" and "proven" are different things, and teams need to see both.
+- AI helps most when it points at a gap and lets a person decide.
+- Confirmation needs care. In an early version, "I can't approve this" counted as a yes, because it contains the word "approve". Now only a clear yes counts.
 
 ## What's next
 
-We want to add test results from Bitbucket to the pull requests NEXUS already reads, add optional Jira workflow validators so requirements cannot bypass verification, and keep expanding evaluation coverage for advisory reviews.
+We want to add test results from Bitbucket and a Jira workflow check that stops a requirement from moving forward without current evidence.
 ```
 
 ## Built with
