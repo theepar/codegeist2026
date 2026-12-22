@@ -10,7 +10,7 @@ NEXUS shows which Jira requirements are ready for sign-off, which still need evi
 
 ## Get started in Jira
 
-A Jira Cloud site admin can install the app. Use a project with issue linking enabled. To run the full walkthrough, you need permission to browse, create, edit, link, and transition issues. NEXUS uses your Jira permissions and requires no separate account or AI API key.
+To install the app, you need to be a Jira site admin and an organization admin. Use a project with issue linking enabled. To run the full walkthrough, you need permission to browse, create, edit, link, and transition issues. NEXUS uses your Jira permissions and requires no separate account or AI API key.
 
 1. Open **Apps > NEXUS**. Choose a role on first use and select **Continue**.
 2. Select **New requirement** to create a Jira issue, or use **Track issue** to add an existing issue. Enter one acceptance criterion per line.
@@ -33,7 +33,7 @@ Suppose a verified CSV export must now include a UTC timestamp instead of a date
 | AI evidence check | Check a saved note against its criterion and linked task. Use **Improve evidence** after **Weak evidence** or **Unclear**, or select **AI is wrong**, add context, and choose **Recheck with this** for any verdict. |
 | Assistant | Ask about tracked requirements, or tell it what to do. It opens pages and fills in forms for evidence, decisions, links and status changes. You check and save. Answers use live Jira records, including descriptions, evidence notes and recent comments. |
 | Shared chats | Chats are private by default. **Share** copies one for everyone or for chosen roles. Several people can ask at the same time and see who is asking. Each message shows who wrote it and when. Answers stay hidden from people who cannot open the Jira projects behind them. |
-| Voice control | Select **Speak** and use the whole app by voice: open a requirement or task, check evidence, create tasks, fill in forms, press any button. Say “numbers” to see a number on every control. Anything that saves or deletes opens a confirmation that you answer with a click or a spoken yes or no. Over 40 languages, depending on the browser. **Hey NEXUS** is optional and off by default. |
+| Voice control | Select **Speak** and use the whole app by voice: open a requirement or task, check evidence, create tasks, fill in forms, press any button. Say “numbers” to see a number on every control. Before it saves a form, deletes something or posts to a shared chat, NEXUS asks, and you answer with a click or a spoken yes or no. Commands work in 35 languages, depending on the browser. NEXUS asks its own questions in English or Indonesian. **Hey NEXUS** is optional and off by default. |
 | Pull requests | Delivery tasks show their linked pull requests from Teamwork Graph, such as GitHub or Bitbucket. The AI review flags a Done task whose pull request is still open. |
 | Rovo agent and MCP | **NEXUS Release Reviewer** answers in Rovo chat. The `release-readiness` skill and two read-only tools work with other Rovo agents and with MCP clients that an admin allows. |
 

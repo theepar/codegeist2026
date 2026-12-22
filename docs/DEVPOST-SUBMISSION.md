@@ -38,7 +38,7 @@ Three tools help the team investigate gaps before sign-off.
 - **AI check** compares a tester's note with the criterion and linked task. For **Weak evidence** or **Unclear**, the tester can select **Improve evidence** to revise the note. Even a **Supports this** result can be challenged with **AI is wrong**.
 - **Assistant** answers questions about tracked requirements. For example, “Which checks do I need to repeat before I sign off on the report export?” Use **New chat** to keep separate reviews in separate threads.
 
-The whole app also works by voice. Say “Hey NEXUS, check the evidence of PAY-104” and it opens the requirement and reads the result aloud. A person can create tasks, fill in forms and press any button by speaking, in over 40 languages. Before anything is saved or deleted, NEXUS lists what will change and asks. A click or a spoken “yes” confirms it. Spoken notes become draft requirements with criteria, tasks and open questions.
+The whole app also works by voice. Turn on “Hey NEXUS”, say “Hey NEXUS, check the evidence of PAY-104”, and it opens the requirement and reads the result aloud. A person can create tasks, fill in forms and press any button by speaking, in 35 languages. Before voice saves a form or deletes something, NEXUS sums up what will change and asks. A click or a spoken “yes” confirms it. Spoken notes become draft requirements with criteria, tasks and open questions.
 
 A chat is private until its owner shares it with everyone or with chosen roles. Several people can ask at the same moment, and each message shows who wrote it and when. The server hides an answer from anyone who cannot open the Jira projects behind it.
 
@@ -61,13 +61,13 @@ NEXUS runs as a Jira global page built with **Forge Custom UI** (React 18, Vite 
 
 ## Challenges and lessons
 
-Voice had to be fast and safe at once. Words that match a visible control or an issue key run in the browser without AI. Everything else goes to a small model that may only return steps from a fixed list, and text found in Jira can never make it fill in or save a form. We tested it with real speech through Chrome's speech service, including loud noise and a very quiet voice.
+Voice had to be fast and safe at once. Words that match a visible control or an issue key run in the browser without AI. Everything else goes to a small model that may only return steps from a fixed list, and when Jira text looks like instructions to the AI, voice cannot type into fields or open filled-in forms. Saving always needs a person's yes. We tested it with real speech through Chrome's speech service, including loud noise and a very quiet voice.
 
 The tricky part was deciding how much of a review to reopen. Editing one criterion can leave the other results intact. Updating a shared task can affect several results because its last update time is part of each fingerprint. NEXUS enables **Verify requirement** only when every linked task is accessible and Done and every criterion has current evidence. An AI verdict cannot unlock verification or block it.
 
 ## What's next
 
-We want to inspect pull request metadata and test results directly from Bitbucket, add optional Jira workflow validators so requirements cannot bypass verification, and keep expanding evaluation coverage for advisory reviews.
+We want to add test results from Bitbucket to the pull requests NEXUS already reads, add optional Jira workflow validators so requirements cannot bypass verification, and keep expanding evaluation coverage for advisory reviews.
 ```
 
 ## Built with

@@ -79,14 +79,14 @@ Voice needs a browser with speech recognition, such as Chrome. Brave blocks the 
 5. Say “Save”. NEXUS lists what it will save and asks. Say “Yes” or “No”, or use the buttons.
 6. Select **Speak > Write or paste notes**. Use the microphone or type “Customers want to download their invoices. One file per month, and only their own.” Select **Break it down**.
 7. Check the draft requirement, criteria, tasks and open questions. Edit anything, then select **Create 1 requirement**. Nothing is in Jira before this step.
-8. In the voice panel, open the settings and turn on **Open when I say “Hey NEXUS”** if you want hands-free use. It works while the tab is visible.
+8. Select **Speak** again, open **Voice settings** and turn on **Open when I say “Hey NEXUS”** if you want hands-free use. It works while the tab is visible.
 
 ## Share a chat
 
 1. Ask the assistant a question. The chat is marked **Only you**.
 2. Select **Share**, then **Everyone** or **Only some roles**, and **Share chat**. Your private chat stays as it was.
 3. A second user with access can open it under **Shared chats** and ask a question. Each message shows the name and time. Both can ask at the same moment.
-4. Select **Access** to change who can open it, or **Stop sharing** to delete the shared copy.
+4. Select **Access** to change who can open it. To delete the shared copy, select **Access > Stop sharing > Delete shared chat**.
 
 ## Existing issues
 

@@ -4,7 +4,7 @@ Last updated December 22, 2026
 
 ## Jira data
 
-NEXUS reads project names, issue types, available transitions, issue keys, labels, summaries, descriptions, status, update times, links, the latest comments on linked delivery tasks and its own issue properties. It also reads the priority and assignee of issues, the creator of linked tasks, the account ID and display name of the signed-in user, and the display names of people who chose a role. The Forge bridge uses the signed-in user's Jira access.
+NEXUS reads project names, issue types, available transitions, issue keys, labels, summaries, descriptions, status, update times, links, the latest comments on requirements and linked delivery tasks and its own issue properties. It also reads the priority and assignee of issues, the creator of linked tasks, the account ID and display name of the signed-in user, and the display names of people who chose a role. The Forge bridge uses the signed-in user's Jira access.
 
 A user can create issues, add a tracking label, link issues and choose Jira transitions. Jira records those changes according to the site's configuration.
 
@@ -18,12 +18,12 @@ Anyone who can read the issue may be able to read its properties through Jira. U
 
 ## AI features
 
-NEXUS uses Forge LLMs, Atlassian's hosted AI service for Forge apps. AI results are advice. They never change a Jira issue or record a decision.
+NEXUS uses Forge LLMs, Atlassian's hosted AI service for Forge apps. AI results are advice. They never change a Jira issue or record a decision. Comments that are restricted to a role or group, and internal service desk comments, are never sent to the AI.
 
 - **Delivery task review** runs automatically when a user opens a requirement with linked tasks. It sends the requirement's summary, description and acceptance criteria, and each task's summary, description, status and three latest comments. Comment authors are not sent as separate data, but names written inside the text are.
 - **Evidence check** runs automatically when a user opens a requirement with recorded evidence, and again when that evidence, the criterion or the linked task changes. It sends the requirement's key and summary, each criterion and evidence note, the date, the host name of any evidence link, and the linked task's summary, description, status and three latest comments. When a user disagrees with a result, their comment is sent with the next check. The AI does not write evidence.
-- **Assistant** runs when a user sends a question. NEXUS reads the tracked requirements from Jira as that user. It sends the question, up to six recent chat messages and a summary of up to 40 requirements. For up to three requirements that the question is about, it also sends the description, acceptance criteria, evidence notes, the latest decision with the reviewer's name and reason, and up to six linked tasks with their descriptions and three latest comments. Comments that are restricted to a role or group, and internal service desk comments, are left out.
-- **Voice commands** run when a user speaks and NEXUS cannot match the words to a visible control or an issue key by itself. It sends the words, the names, nearby text and current values of the controls on the screen, and the keys, summaries and steps of up to 60 requirements with their tasks. Text that looks like instructions to the AI blocks filled-in forms and saving.
+- **Assistant** runs when a user sends a question. NEXUS reads the tracked requirements from Jira as that user. It sends the question, up to six recent chat messages and a summary of up to 40 requirements. For up to three requirements that the question is about, it also sends the description, three latest comments, acceptance criteria, evidence notes, the latest decision with the reviewer's name and reason, and up to six linked tasks with their descriptions and three latest comments.
+- **Voice commands** run when a user speaks and NEXUS cannot match the words to a visible control or an issue key by itself. It sends the words, and the names, nearby text and current values of up to 90 controls on the screen. This can include chat titles, names of teammates, evidence notes and text you typed but did not save. It also sends the keys, summaries and steps of up to 50 requirements with up to eight tasks each. When NEXUS detects text that looks like instructions to the AI, voice cannot type into fields or open filled-in forms.
 - **Notes to requirements** runs when a user selects **Break it down**. It sends the notes and the keys and summaries of existing requirements in the chosen project. Nothing is created in Jira until the user confirms.
 
 To limit cost, NEXUS counts AI requests. It stores the user's Jira account ID and the hour of each request in Forge storage for about two hours.
@@ -42,7 +42,7 @@ Voice input is optional. The browser turns speech into text and may send the aud
 
 NEXUS can read replies aloud. Replies that contain Jira text are read only by a voice installed on the device. Fixed sentences such as “Save decision? Say yes or no.” may use a voice service of the browser. **Read replies aloud** turns all of it off.
 
-A spoken command never saves or deletes anything by itself. NEXUS shows what will be saved and waits for a click or a spoken yes. Listening ends after 30 seconds of silence.
+Before voice saves a form, deletes something or posts to a shared chat, NEXUS shows a short summary and waits for a click or a spoken yes. A spoken question is sent to the assistant and saved in your private chats without this step. The voice panel stops listening after 30 seconds of silence, except while it waits for your yes or no. The microphone in the chat box and in the notes window listens until you stop it or leave.
 
 “Hey NEXUS” is off until a user turns it on. While it is on and the NEXUS tab is visible, the browser listens all the time so that it can recognize the phrase. NEXUS discards anything else it hears. It stops when the tab is hidden, when it is turned off, and it never asks for the microphone by itself.
 
@@ -65,7 +65,7 @@ The owner chooses **Everyone** who can open NEXUS on the site, or only some role
 
 NEXUS hides an answer from a reader who cannot browse the Jira projects behind it, or cannot open an issue that the answer names. It cannot detect every case where a site restricts single issues with security levels. Do not share chats about such issues.
 
-**Stop sharing** deletes the shared copy with all its messages. The owner's private chat stays.
+**Stop sharing** deletes the shared copy with all its messages. The owner's private chat stays. Only the owner can do this, and nobody can remove a single question. A shared chat has no end date and stays even if the owner deletes the private chat it came from. Everyone with access sees its title, which is the start of the first question.
 
 ## Roles
 
@@ -75,6 +75,6 @@ NEXUS keeps the list of roles, and the Jira account ID and chosen role of each u
 
 Apart from roles, shared chats, AI request counts and the browser storage described above, NEXUS keeps its data in Jira Cloud and has no separate project database. Apart from the AI features described above, it does not send issue contents to another service. An external evidence link opens its destination when a user follows it. NEXUS does not fetch or validate the target content.
 
-Issue properties remain in Jira after uninstallation. An authorized Jira user can remove the properties using the Jira issue property REST API. Removing them deletes the saved review data for that issue. Jira issues, labels, transitions and links are managed separately in Jira.
+Issue properties and your personal chats and queues remain in Jira after uninstallation. Delete your chats in the assistant first if you do not want to keep them. An authorized Jira user can remove the properties using the Jira issue property REST API. Removing them deletes the saved review data for that issue. Jira issues, labels, transitions and links are managed separately in Jira.
 
 For support, open a [GitHub issue](https://github.com/theepar/codegeist2026/issues) without including private project data.
