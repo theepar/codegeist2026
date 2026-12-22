@@ -5,9 +5,10 @@ import { pullRequestsFor } from './graph.js';
 import { route } from '@forge/api';
 import { issueTexts, jiraAsUser, projectOf, trackedRows } from './jiraUser.js';
 import { clip, textOf } from './llm.js';
-import { getRoles } from './roles.js';
+import { getRoles, listMembers } from './roles.js';
 
-const MAX_DETAILED = 3;
+const MAX_DETAILED = 5;
+const MAX_TEAM = 30;
 const MAX_TASKS = 6;
 const MIN_WORD = 4;
 const MIN_MATCH = 0.5;
@@ -85,6 +86,44 @@ export async function codeFor(cloudId, rows) {
   }
 }
 
+const countBy = list => list.reduce((counts, name) => ({ ...counts, [name]: (counts[name] ?? 0) + 1 }), {});
+
+export function describeProgress(rows) {
+  const sum = pick => rows.reduce((total, row) => total + pick(row), 0);
+  const signedOff = rows.filter(row => row.verified).length;
+  return {
+    requirements: { total: rows.length, done: signedOff, notDone: rows.length - signedOff },
+    byStage: countBy(rows.map(row => row.stage)),
+    deliveryTasks: { total: sum(row => row.work.length), open: sum(row => row.openWork.length) },
+    criteria: { total: sum(row => row.criteria.length), proven: sum(row => row.covered) },
+  };
+}
+
+const describeRecord = row => ({
+  key: row.issue.key,
+  assignee: clip(row.issue.fields.assignee?.displayName, 80) || 'Unassigned',
+  updated: clip(row.issue.fields.updated, 10),
+  evidence: row.criteria.filter(item => item.proof).map(item => ({ criterion: clip(item.text, 80), observed: clip(item.proof.note, 160) })),
+  ...(row.latest && { decision: { ...describeDecision(row), reason: clip(row.latest.reason, 160) } }),
+});
+
+export async function teamFor(context) {
+  try {
+    const [{ members }, { roles }] = await Promise.all([listMembers({ context }), getRoles({ context })]);
+    const known = members.slice(0, MAX_TEAM);
+    if (!known.length) return [];
+    const query = new URLSearchParams([...known.map(member => ['accountId', member.accountId]), ['maxResults', String(MAX_TEAM)]]);
+    const found = await jiraAsUser(route`/rest/api/3/user/bulk?${query}`);
+    const names = new Map((found?.values ?? []).map(user => [user.accountId, clip(user.displayName, 80)]));
+    return known.flatMap(member => (names.has(member.accountId)
+      ? [{ name: names.get(member.accountId), role: roles.find(role => role.id === member.role)?.name ?? 'No role' }]
+      : []));
+  } catch (error) {
+    console.warn('The assistant was not told who is on the team.', error?.message);
+    return [];
+  }
+}
+
 export async function askerFor(context) {
   try {
     const [me, { roles, mine }] = await Promise.all([jiraAsUser(route`/rest/api/3/myself`), getRoles({ context })]);
@@ -95,7 +134,7 @@ export async function askerFor(context) {
   }
 }
 
-export async function askRelease({ question, history = [], project, cloudId, asker, openKey }, run) {
+export async function askRelease({ question, history = [], project, cloudId, asker, openKey, team }, run) {
   const rows = await readRelease(textOf(project));
   const asked = history.filter(message => message?.role === 'user').slice(-2).map(message => textOf(message.text));
   const open = rows.flatMap(keysOf).find(key => key === openKey);
@@ -104,7 +143,10 @@ export async function askRelease({ question, history = [], project, cloudId, ask
   const about = asker && {
     ...asker, today: new Date().toISOString().slice(0, 10), project: textOf(project) || 'All projects', ...(open && { openIssue: open }),
   };
-  const answer = await ask({ question, history, digest: digest(rows), details, about }, run);
+  const answer = await ask({
+    question, history, digest: digest(rows), details, about, team,
+    progress: describeProgress(rows), records: rows.map(describeRecord),
+  }, run);
   return { answer, projects: projectsIn(rows), issues: unique(relevant.flatMap(keysOf)) };
 }
 
@@ -115,4 +157,5 @@ export const answerPrivately = async ({ payload, context }, run) => (await askRe
   project: payload?.project,
   openKey: payload?.openKey,
   asker: await askerFor(context),
+  team: await teamFor(context),
 }, run)).answer;
