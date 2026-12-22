@@ -18,9 +18,7 @@ export default {
       '@forge/api': path.join(here, 'forge-api.js'),
       '@forge/llm': path.join(here, 'forge-llm.js'),
       '@tokens': path.join(app, 'node_modules/@atlaskit/tokens/dist/esm/artifacts/themes'),
-      'onnxruntime-web/webgpu': 'onnxruntime-web/wasm',
     },
   },
-  worker: { format: 'es' },
   build: { emptyOutDir: true },
 };

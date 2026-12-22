@@ -92,9 +92,6 @@ permissions:
     - storage:app
     - read:graph:issue:jira
     - read:graph:pull-request:external
-  content:
-    scripts:
-      - unsafe-eval
 app:
   rovo:
     tag: nexus

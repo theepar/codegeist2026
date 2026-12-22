@@ -1,5 +1,5 @@
 import { openMicrophone } from './microphone.js';
-import { checkOnDevice, createRecognition, hearsTracks, retryPlan, speechProblem, switchToLocal } from './speech.js';
+import { checkOnDevice, createRecognition, hearsTracks, retryPlan, speechProblem } from './speech.js';
 
 const RESTART_MS = 400;
 const CHECK_MS = 250;
@@ -87,7 +87,7 @@ export function listen({ lang, heard, started = () => {}, failed = () => {}, rep
   };
 
   const deafness = setInterval(() => {
-    if (!recognition || recognition.isLocal || !microphone) return;
+    if (!recognition || !microphone) return;
     if (microphone.level() > SPEECH_LEVEL) silentFor += CHECK_MS;
     if (silentFor < DEAF_MS) return;
     useDefaultMicrophone();
@@ -125,13 +125,6 @@ export function listen({ lang, heard, started = () => {}, failed = () => {}, rep
       return;
     }
     const plan = retryPlan(code, { attempts, onDevice });
-    if (!plan.retry && switchToLocal(code)) {
-      local = false;
-      attempts = 0;
-      ownTrack = true;
-      restart(0);
-      return;
-    }
     if (!plan.retry) {
       stop();
       failed(speechProblem(code));

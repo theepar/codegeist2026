@@ -1,6 +1,5 @@
 node_modules/
 static/nexus/build/
-static/nexus/public/speech/
 .idea/
 
 /.forge/
