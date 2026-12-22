@@ -1,6 +1,7 @@
 import { makeResolver } from '@forge/resolver';
 import { breakDown } from './breakdown.js';
 import { checkEvidence } from './evidenceCheck.js';
+import { codeActivity, pullRequestsFor } from './graph.js';
 import { answerPrivately } from './release.js';
 import { chooseRole, createRole, deleteRole, getRoles, listMembers } from './roles.js';
 import { askSharedChat, listSharedChats, readSharedChat, setChatAudience, shareChat, stopSharing } from './sharedChats.js';
@@ -13,7 +14,15 @@ export const handler = makeResolver({
   assistant: limited(request => answerPrivately(request)),
   breakDown: limited(request => breakDown(request)),
   checkEvidence: limited(({ payload }) => checkEvidence(payload)),
-  reviewTasks: limited(({ payload }) => reviewTasks(payload)),
+  reviewTasks: limited(async ({ payload, context }) => {
+    const keys = Array.isArray(payload?.tasks) ? payload.tasks.map(task => task?.key) : [];
+    const code = await pullRequestsFor(context.cloudId, keys).catch(error => {
+      console.warn('Pull requests were left out of the task review.', error?.message);
+      return { tasks: new Map() };
+    });
+    return reviewTasks(payload, undefined, code.tasks);
+  }),
+  codeActivity,
   getRoles,
   chooseRole,
   listMembers,

@@ -20,6 +20,8 @@ Rules:
 - One task may cover only some criteria. That alone is not a problem.
 - An empty description or no comments means there is little to judge. Say so and use "needs-check".
 - Refer to criteria by number, like "criterion 2". Only mention facts present in the data.
+- A task can list "pullRequests" from the team's code tool with a title and a status. Treat them as facts about the code work.
+  A Done task with a pull request that is still open, draft or declined needs a check. Name the pull request number.
 - You have not seen code, tests or links. Never claim that work was tested, verified or approved.
 - Write in English, plain text, no markdown.
 
@@ -27,7 +29,8 @@ Reply with ONE JSON object and nothing else:
 {"reviews":[{"key":"APP-1","verdict":"aligned|needs-check|missing-coverage","review":"at most 30 words","gaps":["at most 18 words"],"check":"one thing the reviewer should check, at most 20 words"}]}
 Return exactly one review per task. "gaps" holds 0 to 2 items and is empty when there is no real gap.`;
 
-function cleanTask(task) {
+function cleanTask(task, code) {
+  const pullRequests = code.get(task.key);
   return {
     key: task.key,
     summary: clip(task.summary, 200),
@@ -36,15 +39,16 @@ function cleanTask(task) {
     comments: Array.isArray(task.comments)
       ? task.comments.slice(0, 3).map(item => ({ date: clip(item?.date, 10), text: clip(item?.text, 500) }))
       : 'could not be read',
+    ...(pullRequests && { pullRequests: pullRequests.map(({ title, number, status }) => ({ title, number, status })) }),
   };
 }
 
-export function validate(payload) {
+export function validate(payload, code = new Map()) {
   if (!KEY_PATTERN.test(payload?.key)) throw new Error('Open a requirement first.');
   const tasks = (Array.isArray(payload.tasks) ? payload.tasks : [])
     .filter(task => KEY_PATTERN.test(task?.key))
     .slice(0, MAX_TASKS)
-    .map(cleanTask);
+    .map(task => cleanTask(task, code));
   if (!tasks.length) throw new Error('Link delivery work first.');
   return {
     requirement: {
@@ -89,8 +93,8 @@ export function sanitizeReviews(list, tasks) {
     { key, verdict: 'needs-check', review: 'The AI returned no review for this task.', gaps: [], check: 'Open the task in Jira.' });
 }
 
-export async function reviewTasks(payload, run = complete) {
-  const { requirement, tasks } = validate(payload);
+export async function reviewTasks(payload, run = complete, code = new Map()) {
+  const { requirement, tasks } = validate(payload, code);
   const text = await run({
     system: SYSTEM_PROMPT,
     messages: [{

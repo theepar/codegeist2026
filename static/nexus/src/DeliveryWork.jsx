@@ -3,6 +3,7 @@ import { Inline } from './RichText.jsx';
 import { Swap } from './Swap.jsx';
 import { Ext, Pill } from './ui.jsx';
 import { ago, plural } from './lib/format.js';
+import { loadCode, pullRequestLabel, pullRequestTone } from './lib/code.js';
 import { loadTaskReview, MAX_REVIEWED, reviewSignature } from './lib/taskReview.js';
 import { isDone, LABEL } from './lib/trace.js';
 
@@ -42,6 +43,48 @@ function useTaskReview(row, fresh, accountId) {
   }, [forced]);
 
   return [state, () => setForced(count => count + 1)];
+}
+
+function useCode(row, fresh) {
+  const [code, setCode] = useState(null);
+  const keys = row.work.slice(0, MAX_REVIEWED).map(work => work.key).join();
+  useEffect(() => {
+    if (!fresh || !keys) return undefined;
+    let active = true;
+    loadCode(keys.split(',')).then(result => {
+      if (active) setCode(result);
+    }).catch(error => {
+      console.warn('Pull requests were not loaded.', error);
+      if (active) setCode({ available: false, tasks: {} });
+    });
+    return () => { active = false; };
+  }, [fresh, keys]);
+  return code;
+}
+
+function PullRequests({ list }) {
+  return (
+    <ul className="pull-requests" aria-label="Linked pull requests">
+      {list.map((item, index) => (
+        <li key={index}>
+          <Pill tone={pullRequestTone[item.status]}>{pullRequestLabel[item.status]}</Pill>
+          {item.url ? <Ext href={item.url} title={item.title}>{(item.number ? '#' + item.number + ' ' : '') + item.title}</Ext> : <span>{item.title}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function CodeNote({ code }) {
+  if (!code?.available) return null;
+  const linked = Object.values(code.tasks).reduce((sum, list) => sum + list.length, 0);
+  return (
+    <p className="ledger-note code-note">
+      {linked
+        ? plural(linked, 'pull request', 'pull requests') + ' found through Teamwork Graph. The AI review reads them too.'
+        : 'No linked pull requests found through Teamwork Graph. Connect GitHub, GitLab or Bitbucket to Jira to see them here.'}
+    </p>
+  );
 }
 
 function ReviewStatus({ state, count, again }) {
@@ -96,9 +139,9 @@ function TaskReview({ review, issues }) {
   );
 }
 
-function WorkItem({ work, review, reviewedAt, issues, reviewable, open, select }) {
+function WorkItem({ work, review, reviewedAt, issues, reviewable, pullRequests, open, select }) {
   return (
-    <li className="work-item">
+    <li className="work-item" data-work={work.key}>
       <p className="work-title">{work.fields.summary}</p>
       <div className="work-meta">
         <Ext href={'/browse/' + work.key} className="issue-key" title="Open in Jira">{work.key}</Ext>
@@ -119,6 +162,7 @@ function WorkItem({ work, review, reviewedAt, issues, reviewable, open, select }
           </button>
         )}
       </div>
+      {pullRequests?.length > 0 && <PullRequests list={pullRequests} />}
       {reviewable && (
         <Swap id={reviewedAt ?? 'busy'} className="task-swap">
           {review ? <TaskReview review={review} issues={issues} /> : (
@@ -135,6 +179,7 @@ function WorkItem({ work, review, reviewedAt, issues, reviewable, open, select }
 
 export function DeliveryWork({ row, fresh, accountId, open, select }) {
   const [state, again] = useTaskReview(row, fresh, accountId);
+  const code = useCode(row, fresh && Boolean(accountId));
   const canReview = Boolean(accountId) && row.work.length > 0;
   const reviews = new Map(state.result?.reviews.map(review => [review.key, review]));
   const issues = new Set([row.issue.key, ...row.keys]);
@@ -156,6 +201,7 @@ export function DeliveryWork({ row, fresh, accountId, open, select }) {
           <ReviewStatus state={state} count={reviewed} again={again} />
         </Swap>
       )}
+      {row.work.length > 0 && <CodeNote code={code} />}
       {row.work.length > MAX_REVIEWED && (
         <p className="ledger-note">The AI reviews the first {MAX_REVIEWED} tasks.</p>
       )}
@@ -167,6 +213,7 @@ export function DeliveryWork({ row, fresh, accountId, open, select }) {
             work={work}
             review={reviews.get(work.key)}
             reviewedAt={state.result?.at}
+            pullRequests={code?.tasks[work.key]}
             issues={issues}
             reviewable={canReview && index < reviewed && state.status !== 'error'}
             open={open}

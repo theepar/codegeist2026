@@ -303,6 +303,10 @@ div.empty-inline { display: grid; justify-items: start; gap: 8px; }
 .work-title { font-weight: 600; }
 .work-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 28px; margin-top: 8px; font-size: 13px; }
 .work-action { flex: none; margin: 0 -12px 0 auto; }
+.pull-requests { display: grid; gap: 4px; margin-top: 8px; font-size: 13px; line-height: 20px; }
+.pull-requests li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pull-requests li > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.code-note { margin-bottom: 12px; }
 .work-meta > * { flex: none; }
 .work-meta > .subtlest { flex: 1 1 72px; min-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .review-status {

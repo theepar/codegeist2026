@@ -90,6 +90,8 @@ permissions:
     - read:jira-user
     - write:jira-work
     - storage:app
+    - read:graph:issue:jira
+    - read:graph:pull-request:external
 app:
   rovo:
     tag: nexus

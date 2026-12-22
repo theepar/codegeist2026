@@ -5,12 +5,13 @@ const module = source => 'data:text/javascript,' + encodeURIComponent(source);
 const urls = {
   '@forge/llm': module('export const chat = () => {}'),
   '@forge/api': module(`
-    export const jira = { admin: true, status: 200, respond: null };
+    export const jira = { admin: true, status: 200, respond: null, graph: null };
     export const route = (parts, ...values) => String.raw({ raw: parts }, ...values.map(encodeURIComponent));
     const requestJira = async (path, options) => (jira.respond
       ? jira.respond(path, options)
       : Response.json({ permissions: { ADMINISTER: { havePermission: jira.admin } } }, { status: jira.status }));
-    export default { asUser: () => ({ requestJira }) };
+    const requestTeamworkGraph = async (query, variables) => (jira.graph ? jira.graph(query, variables) : Response.json({ data: {} }));
+    export default { asUser: () => ({ requestJira, requestTeamworkGraph }) };
   `),
   '@forge/kvs': module(`
     export const store = new Map();
@@ -65,5 +66,5 @@ export const as = (accountId, payload) => ({ payload, context: { accountId } });
 
 export function reset() {
   store.clear();
-  Object.assign(jira, { admin: true, status: 200, respond: null });
+  Object.assign(jira, { admin: true, status: 200, respond: null, graph: null });
 }

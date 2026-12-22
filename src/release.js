@@ -1,6 +1,7 @@
 import { digest } from '../static/nexus/src/lib/digest.js';
 import { outcomes } from '../static/nexus/src/lib/trace.js';
 import { ask } from './assistant.js';
+import { pullRequestsFor } from './graph.js';
 import { issueTexts, projectOf, trackedRows } from './jiraUser.js';
 import { clip, textOf } from './llm.js';
 
@@ -54,7 +55,7 @@ const describeDecision = ({ latest, current }) => (latest ? {
   stillApplies: current,
 } : null);
 
-export async function describeRows(rows) {
+export async function describeRows(rows, code = new Map()) {
   const taskList = row => row.work.slice(0, MAX_TASKS);
   const texts = await issueTexts(unique(rows.flatMap(row => [row.issue.key, ...taskList(row).map(work => work.key)])));
   return rows.map(row => ({
@@ -65,22 +66,34 @@ export async function describeRows(rows) {
     tasks: taskList(row).map(work => ({
       key: work.key, summary: clip(work.fields.summary, 240), status: clip(work.fields.status?.name, 60),
       done: !row.openWork.includes(work), ...texts.get(work.key),
+      ...(code.has(work.key) && { pullRequests: code.get(work.key) }),
     })),
     hiddenTasks: row.keys.length - row.work.length,
     latestDecision: describeDecision(row),
   }));
 }
 
-export async function askRelease({ question, history = [], project }, run) {
+export async function codeFor(cloudId, rows) {
+  const keys = rows.flatMap(row => row.work.slice(0, MAX_TASKS).map(work => work.key));
+  try {
+    return (await pullRequestsFor(cloudId, keys)).tasks;
+  } catch (error) {
+    console.warn('Pull requests were left out.', error?.message);
+    return new Map();
+  }
+}
+
+export async function askRelease({ question, history = [], project, cloudId }, run) {
   const rows = await readRelease(textOf(project));
   const asked = history.filter(message => message?.role === 'user').slice(-2).map(message => textOf(message.text));
   const relevant = relevantRows(rows, [textOf(question), ...asked]);
-  const details = await describeRows(relevant);
+  const details = await describeRows(relevant, cloudId ? await codeFor(cloudId, relevant) : new Map());
   const answer = await ask({ question, history, digest: digest(rows), details }, run);
   return { answer, projects: projectsIn(rows), issues: unique(relevant.flatMap(keysOf)) };
 }
 
-export const answerPrivately = async ({ payload }, run) => (await askRelease({
+export const answerPrivately = async ({ payload, context }, run) => (await askRelease({
+  cloudId: context?.cloudId,
   question: payload?.question,
   history: Array.isArray(payload?.history) ? payload.history : [],
   project: payload?.project,
