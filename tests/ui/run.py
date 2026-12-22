@@ -1346,7 +1346,30 @@ def flow_pull_requests(browser, base):
     app.close()
 
 
-FLOWS = [flow_hey_nexus, flow_voice_commands, flow_voice_confirm, flow_voice_evidence, flow_voice_one_microphone, flow_voice_careful, flow_voice_pause, flow_spoken_language, flow_voice_to_jira, flow_voice_limits, flow_shared_chat, flow_shared_chat_without_access, flow_message_details, flow_shared_failure, flow_agent, flow_smooth_ai_check, flow_welcome, flow_roles, flow_role_edges, flow_windows_without_network, flow_card_actions, flow_pull_requests, flow_overview_paging, flow_many_chats, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
+def flow_export(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.nav('Requirements')
+    page.wait_for_selector('.req-card')
+    page.click('button:has-text("Export CSV")')
+    page.wait_for_selector('dialog[open] #export-csv')
+    text = page.input_value('#export-csv')
+    expect(text.startswith('Requirement,Summary,'), 'the export should start with the header')
+    expect(not page.evaluate('checkLayout()'), 'the export dialog should have a clean layout')
+    expect(not page.evaluate('checkNames()'), 'the export controls should be named')
+    page.click('button:text-is("Semicolon")')
+    expect(page.input_value('#export-csv').startswith('Requirement;Summary;'), 'the separator should change')
+    with page.expect_download() as download:
+        page.click('button:has-text("Download file")')
+    expect(download.value.suggested_filename.startswith('nexus-traceability-'), 'the file should be named')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('dialog', state='detached')
+    expect(not app.errors, app.errors)
+    app.close()
+
+
+FLOWS = [flow_export, flow_hey_nexus, flow_voice_commands, flow_voice_confirm, flow_voice_evidence, flow_voice_one_microphone, flow_voice_careful, flow_voice_pause, flow_spoken_language, flow_voice_to_jira, flow_voice_limits, flow_shared_chat, flow_shared_chat_without_access, flow_message_details, flow_shared_failure, flow_agent, flow_smooth_ai_check, flow_welcome, flow_roles, flow_role_edges, flow_windows_without_network, flow_card_actions, flow_pull_requests, flow_overview_paging, flow_many_chats, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
 
 
 def flows(browser, base):

@@ -229,7 +229,7 @@ export function useVoiceControl({ first, finish, openKey, requirements, act, ask
     if (type === 'close' && !topDialog()) return finish();
     if (type === 'close' || (type === 'back' && topDialog())) {
       const named = pattern => shown.find(item => item.enabled && item.names.some(name => pattern.test(name)));
-      const control = (type === 'back' && named(/^back\b/i)) || named(/^(?:close dialog|cancel|keep)$/i);
+      const control = (type === 'back' && named(/^back\b/i)) || named(/^(?:close(?: dialog)?|cancel|keep)$/i);
       return control ? pressControl(control) : tell('unknown');
     }
     if (type === 'question') return answer(spoken);
