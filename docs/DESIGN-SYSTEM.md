@@ -168,6 +168,10 @@ Each criterion needs its wording, observation, source task, timestamp and curren
 
 ![Assistant with conversation history and suggested questions](design-system/assistant.png)
 
+![Map from requirements through criteria and tasks to pull requests, with one path lit up](design-system/map.png)
+
+![Voice confirmation that lists a decision before it is saved](design-system/voice-confirmation.png)
+
 [Assistant](../static/nexus/src/Assistant.jsx) uses a 300 px history column and flexible conversation. Keep the composer reachable, retain the reader's position in older messages and scroll within the thread. Preserve unsent text while an answer is pending. Every chat answers independently, and people in a shared chat can ask at the same time. Offer retry for a failed response and confirmation for deletion. Show a save failure even when the answer itself succeeded.
 
 Use the current requirement digest to answer questions. Suggested actions can open a known issue, propose criteria or prefill a new requirement. The user reviews the form and explicitly saves. Preserve the question and human decision as separate interactions.

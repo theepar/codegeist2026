@@ -24,6 +24,8 @@ NEXUS has no Marketplace listing, so do not select that one.
 ```markdown
 ## Inspiration
 
+Software teams sign off releases in Jira, but a Done task does not show that a later change made its test result out of date.
+
 A report export passed review yesterday. Today the requirement changes from “include a date” to “include a UTC timestamp.” The implementation ticket still says Done. Which part of yesterday's review can the team trust?
 
 ## What NEXUS does
@@ -32,15 +34,15 @@ NEXUS connects each acceptance criterion to a Jira task and a result recorded by
 
 In the export example, the tester checked two things. The file contained only the selected project's rows, and each row had a date. Changing the second criterion leaves the filter evidence **Current** and marks the date evidence **Recheck**. Coverage drops from 2 of 2 to 1 of 2. The reviewer can still see the earlier decision in **Sign-off history** and knows exactly which check to repeat.
 
-The **Map** draws these links as a graph. Point at a task to light up every criterion and requirement that a change to it reaches.
+The **Map** draws these links as a graph. Point at a task to light up every criterion and requirement that a change to it reaches. Each task also shows its pull requests from Teamwork Graph. If a task is Done but its pull request is still open, the AI review flags it.
 
 Three tools help the team investigate gaps before sign-off.
 
-- **AI review** compares up to 12 linked tasks against the criteria in batches of 4. It labels each task **Aligned**, **Needs check** or **Missing coverage** and suggests what to verify.
+- **AI review** compares linked tasks with the criteria and suggests what to verify.
 - **AI check** compares a tester's note with the criterion and linked task. For **Weak evidence** or **Unclear**, the tester can select **Improve evidence** to revise the note. Even a **Supports this** result can be challenged with **AI is wrong**.
 - **Assistant** answers questions about tracked requirements. For example, “Which checks do I need to repeat before I sign off on the report export?” Use **New chat** to keep separate reviews in separate threads.
 
-The whole app also works by voice. Turn on “Hey NEXUS”, say “Hey NEXUS, check the evidence of PAY-104”, and it opens the requirement and reads the result aloud. A person can create tasks, fill in forms and press any button by speaking, in every language Jira offers. Before voice saves a form or deletes something, NEXUS sums up what will change and asks. A click or a spoken “yes” confirms it. Spoken notes become draft requirements with criteria, tasks and open questions.
+In browsers with speech recognition, such as Chrome, the whole app also works by voice. Turn on “Hey NEXUS”, say “Hey NEXUS, check the evidence of PAY-104”, and it opens the requirement and reads the result aloud. A person can create tasks, fill in forms and press any button by speaking, in every language Jira offers. Before voice saves a form or deletes something, NEXUS sums up what will change and asks. A click or a spoken “yes” confirms it. Spoken notes become draft requirements with criteria, tasks and open questions.
 
 A chat is private until its owner shares it with everyone or with chosen roles. Several people can ask at the same moment, and each message shows who wrote it and when. The server hides an answer from anyone who cannot open the Jira projects behind it.
 
@@ -48,7 +50,7 @@ In Rovo chat, the **NEXUS Release Reviewer** agent answers the same questions. I
 
 Each person chooses a role on first use. Jira admins can add and delete roles. Reviewers can customize **Status queue** filters by trace step, Jira status and assignee. A queue for **Recheck evidence** brings the export back to the reviewer's attention as soon as the criterion changes.
 
-The AI can fill in a form with what a person said. It never saves evidence, reads repositories, follows external links or approves a requirement. A human always records the final verification decision.
+The AI never saves evidence, follows external links or approves a requirement. A human always records the final verification decision.
 
 ## How we built it
 
@@ -58,12 +60,12 @@ NEXUS runs as a Jira global page built with **Forge Custom UI** (React 18, Vite 
 - Teamwork Graph (`read:graph:issue:jira`, `read:graph:pull-request:external`) adds the pull requests of each delivery task, permission-filtered for the user.
 - Every answer starts from a fresh read of Jira as the person who asks. NEXUS adds the full record of the issues a question is about: description, evidence notes, tasks and recent comments. Restricted comments are left out.
 - Forge storage (`@forge/kvs`, `storage:app`) keeps the shared role list, each person's choice and shared chats. The server checks access and Jira permissions on every read of a shared chat. The resolver uses `@forge/api` as the signed-in user to check Jira admin permission before adding or deleting a role.
-- Jira issue properties store criteria, current evidence and sign-off history (up to 20 recent decisions). Jira user properties store each person's chats and status queues. Each evidence record stores a fingerprint of the criterion, requirement content and linked task at the time it was written.
+- Jira issue properties store criteria, current evidence and sign-off history (up to 20 recent decisions). Jira user properties store each person's chats and status queues. When someone saves evidence, NEXUS stores a fingerprint of the criterion, the requirement and the task. If one of them changes, the fingerprint no longer matches and the evidence shows **Recheck**.
 - The prompt injection guard in `src/llm.js` normalizes text to detect suspicious instructions. Assistant rejects flagged questions before calling the model and restricts suggested actions when Jira data looks suspicious. Task and evidence checks flag suspicious text and validate verdicts against allowed labels.
 
 ## Challenges and lessons
 
-Voice had to be fast and safe at once. Words that match a visible control or an issue key run in the browser without AI. Everything else goes to a small model that may only return steps from a fixed list, and when Jira text looks like instructions to the AI, voice cannot type into fields or open filled-in forms. Saving always needs a person's yes. We tested it with real speech through Chrome's speech service, including loud noise and a very quiet voice.
+Voice had to be fast and safe at once. Words that match a visible control or an issue key run in the browser without AI. Everything else goes to a small model that may only return steps from a fixed list, and when Jira text looks like instructions to the AI, voice cannot type into fields or open filled-in forms. We tested it with real speech through Chrome's speech service, including loud noise and a very quiet voice.
 
 The tricky part was deciding how much of a review to reopen. Editing one criterion can leave the other results intact. Updating a shared task can affect several results because its last update time is part of each fingerprint. NEXUS enables **Verify requirement** only when every linked task is accessible and Done and every criterion has current evidence. An AI verdict cannot unlock verification or block it.
 
@@ -84,6 +86,19 @@ _Paste the public URL here before submitting on Devpost._
 
 Record the [judge walkthrough](JUDGE-GUIDE.md) in Jira. Show the verified export with both checks current, then change only the date criterion. Keep the Done task visible as coverage drops to 1 of 2. Show the AI feedback, record the simulated UTC result and finish with the reviewer's new decision alongside the previous one.
 
+The contest asks for a video that also shows the bonus prize features. A plan for about four minutes, in English and recorded in Chrome:
+
+| Time | Show |
+| --- | --- |
+| 0:00 | The problem in one sentence, then **Release overview** |
+| 0:20 | Change one criterion. Its evidence turns to **Recheck** and the other stays **Current** |
+| 1:10 | The AI check and review, then new evidence and the new decision |
+| 1:50 | **Map** with a pull request from Teamwork Graph. A Done task with an open pull request gets flagged |
+| 2:30 | **NEXUS Release Reviewer** in Rovo chat answers what blocks the release |
+| 3:00 | The same tools through the Atlassian MCP server, or the `rovo:mcp` part of `manifest.yml` if no client is connected |
+| 3:20 | By voice: “Check the evidence”, then a decision with “Save” and “Yes” |
+| 3:50 | One closing sentence on who decides: a person |
+
 ## Access
 
 - [Production installation](https://developer.atlassian.com/console/install/45fc02eb-9f48-45e9-9847-2920dae717b1?signature=AYABeHG5%2FS9jvgOl2accBCKBx0EAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucByZzfVs0pxRzHMLiaLnUG5QAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDENHCd%2By1OIfliWjfgIBEIA7sX7EZrGOl%2BturzbMxykl2Ku%2Fz8GNo8%2BUXCKoNkzAXAC%2BhjmYEtBaxUa6FchM7cAHUjaPptATk5AAafgAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFg23A8a%2F6KR1zu9nd2SThLAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMLBArhP60KC%2BIcEo9AgEQgDtS0QtHWpp23ZT5jcin03zf72C8O6n2YJt1SHtt%2BzGMiATEqpLqfCTsv1v8ZCfuCmoQraQR0rpCU2XbngAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAXRV4p6gecmj6ngkHjDZz6sAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzvrQZopfGd%2BDuxAAACARCAOxfGFxybrQI2zog4FtxZMGqD9rU%2BKTZxOVZnxj8KzYhxYc6qde8VtNcsij9AG0zv2%2Fsuf1LNI0l%2FubgcAgAAAAAMAAAQAAAAAAAAAAAAAAAAAN6wvyb%2Bf2IjNlHi2C8h%2FaD%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADIJbDXeCaM%2F1nYr5zmH%2Bu%2BwMwde2KLzdu6vLA85DSlhYWKbu6hJ8JfoPTAMCTGNlVFXm27vAFDDVXo1xtL23N%2FHxv8%3D&product=jira)
@@ -99,6 +114,10 @@ Record the [judge walkthrough](JUDGE-GUIDE.md) in Jira. Show the verified export
 - [Multi-resolution N logo pack](../assets/brand)
 
 ## Before submitting
+
+- Add a payment method to the Atlassian developer account. Without one, Atlassian can deactivate the app from January 1, 2027, before judging starts.
+- Do not select **Generate new link** for the app in the developer console. It turns off the installation link above.
+- If the form accepts only one bonus prize, choose **Best Agents**. It needs the least setup on a judge's site.
 
 - Check the production installation on a test site against the [judge walkthrough](JUDGE-GUIDE.md).
 - Confirm that the public video plays while signed out and shows the same workflow as the installed build.
