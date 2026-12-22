@@ -2,7 +2,7 @@
 
 ## Install
 
-You need to be an administrator of a Jira Cloud site.
+You need to be an administrator of a Jira Cloud site, and an organization admin, because NEXUS reads pull requests through Teamwork Graph. On a free Atlassian site, the person who created the site is both.
 
 1. Open the [NEXUS install link](https://developer.atlassian.com/console/install/45fc02eb-9f48-45e9-9847-2920dae717b1?signature=AYABeHG5%2FS9jvgOl2accBCKBx0EAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucByZzfVs0pxRzHMLiaLnUG5QAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDENHCd%2By1OIfliWjfgIBEIA7sX7EZrGOl%2BturzbMxykl2Ku%2Fz8GNo8%2BUXCKoNkzAXAC%2BhjmYEtBaxUa6FchM7cAHUjaPptATk5AAafgAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFg23A8a%2F6KR1zu9nd2SThLAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMLBArhP60KC%2BIcEo9AgEQgDtS0QtHWpp23ZT5jcin03zf72C8O6n2YJt1SHtt%2BzGMiATEqpLqfCTsv1v8ZCfuCmoQraQR0rpCU2XbngAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAXRV4p6gecmj6ngkHjDZz6sAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzvrQZopfGd%2BDuxAAACARCAOxfGFxybrQI2zog4FtxZMGqD9rU%2BKTZxOVZnxj8KzYhxYc6qde8VtNcsij9AG0zv2%2Fsuf1LNI0l%2FubgcAgAAAAAMAAAQAAAAAAAAAAAAAAAAAN6wvyb%2Bf2IjNlHi2C8h%2FaD%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADIJbDXeCaM%2F1nYr5zmH%2Bu%2BwMwde2KLzdu6vLA85DSlhYWKbu6hJ8JfoPTAMCTGNlVFXm27vAFDDVXo1xtL23N%2FHxv8%3D&product=jira).
 2. Choose your Jira site, review the permissions and confirm the installation.
@@ -60,20 +60,32 @@ Rovo must be turned on for the site.
 
 The agent and the tools only read. They use the Jira permissions of the person who asks.
 
+## See pull requests from Teamwork Graph
+
+This needs a code tool connected to Jira, for example GitHub for Atlassian. Without one, NEXUS says that no pull requests were found.
+
+1. In your repository, open a pull request whose branch name or title contains the key of the delivery task, for example `PAY-12 add export`.
+2. Open the requirement in NEXUS. Under **Delivery work**, the task lists the pull request with its status.
+3. Move the task to Done while the pull request is still open, then select **Review again**. The AI review asks you to check it.
+
 ## Speak instead of typing
 
-Voice needs a browser with speech recognition, such as Chrome, Edge or Safari. Allow the microphone when the browser asks.
+Voice needs a browser with speech recognition, such as Chrome. Brave blocks the speech service. Allow the microphone when the browser asks.
 
-1. Select **Speak** and say “Open requirements”. NEXUS sends what you said when you pause.
-2. Select **Speak > Write or paste notes**. Use the microphone or type “Customers want to download their invoices. One file per month, and only their own.” Select **Break it down**.
-3. Check the draft requirement, criteria, tasks and open questions. Edit anything, then select **Create 1 requirement**. Nothing is in Jira before this step.
-4. In the **Speak** window, turn on **Open when I say “Hey NEXUS”** if you want hands-free use. It works while the tab is visible.
+1. Select **Speak** and say “Open requirements”, then “Open” and an issue key, for example “Open PAY 104”. The panel stays open, so you can keep talking.
+2. Say “Check the evidence”. NEXUS reads the result of the AI evidence check aloud.
+3. Say “Numbers”. Every control gets a number. Say one to press it.
+4. Say “New requirement”, then “Summary refunds arrive within one day” and “Acceptance criteria the refund is visible in the bank account”. If no project is chosen, say “Jira project” and its name.
+5. Say “Save”. NEXUS lists what it will save and asks. Say “Yes” or “No”, or use the buttons.
+6. Select **Speak > Write or paste notes**. Use the microphone or type “Customers want to download their invoices. One file per month, and only their own.” Select **Break it down**.
+7. Check the draft requirement, criteria, tasks and open questions. Edit anything, then select **Create 1 requirement**. Nothing is in Jira before this step.
+8. In the voice panel, open the settings and turn on **Open when I say “Hey NEXUS”** if you want hands-free use. It works while the tab is visible.
 
 ## Share a chat
 
 1. Ask the assistant a question. The chat is marked **Only you**.
 2. Select **Share**, then **Everyone** or **Only some roles**, and **Share chat**. Your private chat stays as it was.
-3. A second user with access can open it under **Shared chats** and ask a question. Each message shows the name and time.
+3. A second user with access can open it under **Shared chats** and ask a question. Each message shows the name and time. Both can ask at the same moment.
 4. Select **Access** to change who can open it, or **Stop sharing** to delete the shared copy.
 
 ## Existing issues

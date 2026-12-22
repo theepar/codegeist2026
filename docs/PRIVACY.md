@@ -23,9 +23,14 @@ NEXUS uses Forge LLMs, Atlassian's hosted AI service for Forge apps. AI results 
 - **Delivery task review** runs automatically when a user opens a requirement with linked tasks. It sends the requirement's summary, description and acceptance criteria, and each task's summary, description, status and three latest comments. Comment authors are not sent as separate data, but names written inside the text are.
 - **Evidence check** runs automatically when a user opens a requirement with recorded evidence, and again when that evidence, the criterion or the linked task changes. It sends the requirement's key and summary, each criterion and evidence note, the date, the host name of any evidence link, and the linked task's summary, description, status and three latest comments. When a user disagrees with a result, their comment is sent with the next check. The AI does not write evidence.
 - **Assistant** runs when a user sends a question. NEXUS reads the tracked requirements from Jira as that user. It sends the question, up to six recent chat messages and a summary of up to 40 requirements. For up to three requirements that the question is about, it also sends the description, acceptance criteria, evidence notes, the latest decision with the reviewer's name and reason, and up to six linked tasks with their descriptions and three latest comments. Comments that are restricted to a role or group, and internal service desk comments, are left out.
+- **Voice commands** run when a user speaks and NEXUS cannot match the words to a visible control or an issue key by itself. It sends the words, the names, nearby text and current values of the controls on the screen, and the keys, summaries and steps of up to 60 requirements with their tasks. Text that looks like instructions to the AI blocks filled-in forms and saving.
 - **Notes to requirements** runs when a user selects **Break it down**. It sends the notes and the keys and summaries of existing requirements in the chosen project. Nothing is created in Jira until the user confirms.
 
 To limit cost, NEXUS counts AI requests. It stores the user's Jira account ID and the hour of each request in Forge storage for about two hours.
+
+## Pull requests from Teamwork Graph
+
+NEXUS reads the pull requests linked to delivery tasks through the Atlassian Teamwork Graph, with the permissions of the signed-in user. It reads the title, number, status, link and last update. They appear under **Delivery work**, and the AI task review, the assistant and the Rovo agent use them as facts. Shared chats do not include them. NEXUS does not store them. Pull requests appear only when the site connects a code tool such as GitHub, GitLab or Bitbucket to Jira.
 
 ## Rovo agent and MCP tools
 
@@ -33,11 +38,15 @@ NEXUS adds a Rovo agent and two read-only tools. They read tracked requirements,
 
 ## Voice
 
-Voice input is optional. The browser turns speech into text and may send the audio to its maker, for example Google for Chrome. NEXUS never receives, stores or sends audio. It only uses the text, which is treated like typed text. The movement on the listening screen uses the microphone volume inside the browser.
+Voice input is optional. The browser turns speech into text and may send the audio to its maker, for example Google for Chrome. NEXUS never receives, stores or sends audio. It only uses the text, which is treated like typed text. The browser removes echo and background noise before it recognizes speech. The movement in the voice panel uses the microphone volume inside the browser.
+
+NEXUS can read replies aloud. Replies that contain Jira text are read only by a voice installed on the device. Fixed sentences such as “Save decision? Say yes or no.” may use a voice service of the browser. **Read replies aloud** turns all of it off.
+
+A spoken command never saves or deletes anything by itself. NEXUS shows what will be saved and waits for a click or a spoken yes. Listening ends after 30 seconds of silence.
 
 “Hey NEXUS” is off until a user turns it on. While it is on and the NEXUS tab is visible, the browser listens all the time so that it can recognize the phrase. NEXUS discards anything else it hears. It stops when the tab is hidden, when it is turned off, and it never asks for the microphone by itself.
 
-The latest delivery task review and evidence check, including a user's comment on a result, are kept in that user's browser storage, so they are not requested again until something changes. The browser also stores a random device ID, counts of blocked or delayed assistant questions, the choice between the Cards and List views, the spoken language and whether “Hey NEXUS” is on. Clearing browser site data removes all of it.
+The latest delivery task review and evidence check, including a user's comment on a result, are kept in that user's browser storage, so they are not requested again until something changes. The browser also stores a random device ID, counts of blocked assistant questions, the choice between the Cards and List views, the spoken language, and whether “Hey NEXUS” and spoken replies are on. Clearing browser site data removes all of it.
 
 ## Personal settings and chats
 
@@ -46,13 +55,13 @@ NEXUS stores personal data on the signed-in user's own Jira account, as Jira use
 - **Status queues:** `com.codegeist.nexus.queues` contains the queue names, colors, order and filter choices.
 - **Assistant chats:** `com.codegeist.nexus.chats` contains the list of chats with their titles and dates. Each chat has its own `com.codegeist.nexus.chat.<id>` property with its messages and suggested actions. A title is the start of the first question. NEXUS keeps the 100 most recent chats and drops the oldest messages of a very long chat.
 
-Deleting a chat in the assistant deletes its messages and title. The chat list property keeps the ID and deletion date of up to 200 deleted chats, so that other devices remove them too. It also keeps counts of blocked or delayed questions for each browser, under that browser's random device ID. Failed answers are not saved.
+Deleting a chat in the assistant deletes its messages and title. The chat list property keeps the ID and deletion date of up to 200 deleted chats, so that other devices remove them too. It also keeps counts of blocked questions for each browser, under that browser's random device ID. Failed answers are not saved.
 
 ## Shared chats
 
 Assistant chats are private unless their owner shares one. Sharing makes a copy in Forge storage. It contains the title, the messages, the times, and the Jira account ID of the owner and of everyone who asks a question. People with access see those names.
 
-The owner chooses **Everyone** who can open NEXUS on the site, or only some roles. For roles, NEXUS saves the account IDs of the people who have those roles at that moment. Someone who switches to a role later does not get access until the owner saves the access again. The server checks access on every request.
+The owner chooses **Everyone** who can open NEXUS on the site, or only some roles. For roles, NEXUS saves the account IDs of the people who have those roles at that moment. Someone who switches to a role later does not get access until the owner saves the access again. While the assistant answers, others in the chat see who is asking, but not the question. The server checks access on every request.
 
 NEXUS hides an answer from a reader who cannot browse the Jira projects behind it, or cannot open an issue that the answer names. It cannot detect every case where a site restricts single issues with security levels. Do not share chats about such issues.
 

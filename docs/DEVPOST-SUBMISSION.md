@@ -10,12 +10,14 @@ Apps for Software Teams
 
 ## Bonus prizes
 
-A project can enter several bonus prizes and win one. Select these two:
+A project can enter several bonus prizes and win one. Select these three:
 
 - **Best Agents.** NEXUS includes the `rovo:agent` module **NEXUS Release Reviewer**. It also includes the reusable `rovo:skill` `release-readiness` and two read-only actions, `list-requirements` and `check-requirement`, that other agents can use as tools. The agent uses the same rules as the app to say what is ready for sign-off, what blocks the rest and which evidence is out of date.
 - **Best app with Atlassian MCP.** The `rovo:mcp` module exposes both actions through the Atlassian MCP server. The open source [skill file](../skills/release-readiness/SKILL.md) teaches another agent how to use them.
 
-NEXUS has no Teamwork Graph integration and no Marketplace listing, so do not select those.
+- **Best apps with Teamwork Graph integration.** NEXUS reads the pull requests linked to each delivery task through the curated query `jiraWorkItemLinkedExternalPullRequests`, as the signed-in user. They appear under **Delivery work**, and the AI task review, the assistant and the Rovo agent use them, so a task marked Done with an open pull request gets flagged before sign-off.
+
+NEXUS has no Marketplace listing, so do not select that one.
 
 ## Project story
 
@@ -36,9 +38,9 @@ Three tools help the team investigate gaps before sign-off.
 - **AI check** compares a tester's note with the criterion and linked task. For **Weak evidence** or **Unclear**, the tester can select **Improve evidence** to revise the note. Even a **Supports this** result can be challenged with **AI is wrong**.
 - **Assistant** answers questions about tracked requirements. For example, “Which checks do I need to repeat before I sign off on the report export?” Use **New chat** to keep separate reviews in separate threads.
 
-People can also speak. NEXUS turns a spoken command into an open page or a filled-in form, and turns spoken notes into draft requirements with criteria, tasks and open questions. Nothing is saved until a person confirms it.
+The whole app also works by voice. Say “Hey NEXUS, check the evidence of PAY-104” and it opens the requirement and reads the result aloud. A person can create tasks, fill in forms and press any button by speaking, in over 40 languages. Before anything is saved or deleted, NEXUS lists what will change and asks. A click or a spoken “yes” confirms it. Spoken notes become draft requirements with criteria, tasks and open questions.
 
-A chat is private until its owner shares it with everyone or with chosen roles. Each message shows who wrote it and when. The server hides an answer from anyone who cannot open the Jira projects behind it.
+A chat is private until its owner shares it with everyone or with chosen roles. Several people can ask at the same moment, and each message shows who wrote it and when. The server hides an answer from anyone who cannot open the Jira projects behind it.
 
 In Rovo chat, the **NEXUS Release Reviewer** agent answers the same questions. Its skill and read-only tools work in other agents too.
 
@@ -48,15 +50,18 @@ The AI can fill in a form with what a person said. It never saves evidence, read
 
 ## How we built it
 
-NEXUS runs as a Jira global page built with **Forge Custom UI** (React 18, Vite and `@forge/bridge`). **Forge Resolver** (`@forge/resolver`) exposes the assistant, the evidence and task checks, the breakdown of notes, roles and shared chats. The AI features use **Forge LLM** (`@forge/llm`, `claude-sonnet-5-5`). The **Rovo agent**, its skill and the **MCP** tools read the same live Jira records as the chat.
+NEXUS runs as a Jira global page built with **Forge Custom UI** (React 18, Vite and `@forge/bridge`). **Forge Resolver** (`@forge/resolver`) exposes the assistant, the evidence and task checks, the breakdown of notes, roles and shared chats. The AI features use **Forge LLM** (`@forge/llm`, `claude-sonnet-5-5`, and `claude-haiku-5-5` for quick voice commands). The **Rovo agent**, its skill and the **MCP** tools read the same live Jira records as the chat.
 
 - The UI calls Jira REST APIs as the signed-in user with `read:jira-work`, `read:jira-user` and `write:jira-work`. No external backend, database or API key is required.
+- Teamwork Graph (`read:graph:issue:jira`, `read:graph:pull-request:external`) adds the pull requests of each delivery task, permission-filtered for the user.
 - Every answer starts from a fresh read of Jira as the person who asks. NEXUS adds the full record of the issues a question is about: description, evidence notes, tasks and recent comments. Restricted comments are left out.
 - Forge storage (`@forge/kvs`, `storage:app`) keeps the shared role list, each person's choice and shared chats. The server checks access and Jira permissions on every read of a shared chat. The resolver uses `@forge/api` as the signed-in user to check Jira admin permission before adding or deleting a role.
 - Jira issue properties store criteria, current evidence and sign-off history (up to 20 recent decisions). Jira user properties store each person's chats and status queues. Each evidence record stores a fingerprint of the criterion, requirement content and linked task at the time it was written.
 - The prompt injection guard in `src/llm.js` normalizes text to detect suspicious instructions. Assistant rejects flagged questions before calling the model and restricts suggested actions when Jira data looks suspicious. Task and evidence checks flag suspicious text and validate verdicts against allowed labels.
 
 ## Challenges and lessons
+
+Voice had to be fast and safe at once. Words that match a visible control or an issue key run in the browser without AI. Everything else goes to a small model that may only return steps from a fixed list, and text found in Jira can never make it fill in or save a form. We tested it with real speech through Chrome's speech service, including loud noise and a very quiet voice.
 
 The tricky part was deciding how much of a review to reopen. Editing one criterion can leave the other results intact. Updating a shared task can affect several results because its last update time is part of each fingerprint. NEXUS enables **Verify requirement** only when every linked task is accessible and Done and every criterion has current evidence. An AI verdict cannot unlock verification or block it.
 
@@ -67,7 +72,7 @@ We want to inspect pull request metadata and test results directly from Bitbucke
 
 ## Built with
 
-Atlassian Forge, Jira Cloud, Forge Custom UI, Forge Bridge, Forge Resolver, Forge LLM (`@forge/llm`, Claude), Rovo agent, Rovo skill, Rovo MCP, Forge storage, Web Speech API, Jira REST API, React, Vite, JavaScript
+Atlassian Forge, Jira Cloud, Forge Custom UI, Forge Bridge, Forge Resolver, Forge LLM (`@forge/llm`, Claude), Rovo agent, Rovo skill, Rovo MCP, Teamwork Graph, Forge storage, Web Speech API, Jira REST API, React, Vite, JavaScript
 
 ## Demo video
 

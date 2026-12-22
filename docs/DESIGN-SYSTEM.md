@@ -107,7 +107,9 @@ At a **container** width of 1080 px or less, hide minor journey stops. At 920 px
 | [Sidebar](../static/nexus/src/Sidebar.jsx) | Brand, collapse toggle, project picker, Workspace destinations, Status queue counts, contextual Assistant prompt and the signed-in user with their role. Keep all destinations keyboard accessible when collapsed |
 | [Role dialog](../static/nexus/src/RoleDialog.jsx) | Welcome screen with the logo until a role is chosen: no close button, Escape has no effect. Later it opens from the sidebar name or the phone role button, lists the people in each role and gives Jira admins Add role and an inline delete confirmation |
 | [Swap](../static/nexus/src/Swap.jsx) | Changes AI results in place. The old content fades out in 140 ms, the new one fades in, and the height follows in 360 ms. Use it wherever a panel changes between waiting, result and form |
-| [Voice screen](../static/nexus/src/VoiceDialog.jsx) | Logo, status, a line of trace nodes that follows the microphone volume, live transcript and a bar that shows when speech is sent. Always show when NEXUS is listening. Keep “Hey NEXUS” off by default |
+| [Voice panel](../static/nexus/src/VoicePanel.jsx) | Floats above the page and above open dialogs, so the user sees what a command does. Status, a line of trace nodes that follows the microphone volume, live transcript, result and a bar that shows when speech is sent. The line is blue while listening and yellow while speaking. Gold numbers mark controls on request. Always show when NEXUS is listening. Keep “Hey NEXUS” off by default |
+| [Voice confirmation](../static/nexus/src/VoiceConfirm.jsx) | Opens before voice presses a submit button in a dialog, a `.btn-danger` button or a control with `data-voice="confirm"`. Lists what will be saved, reads the question aloud and accepts a click or a spoken yes or no. Use `data-voice="direct"` only for a submit button that saves nothing |
+| [Checkbox](../static/nexus/src/Checkbox.jsx) and [Dropdown](../static/nexus/src/Dropdown.jsx) | Use these instead of browser controls, so that forms follow the theme |
 | [Plan dialog](../static/nexus/src/PlanDialog.jsx) | Notes from voice or text become editable drafts. Likely duplicates start unselected. Create in Jira only after confirmation and continue safely after an error |
 | [Shared chat](../static/nexus/src/SharedChat.jsx) | Own questions right, others left, each with name and time. Gold chip for the audience. Private chats show **Only you** |
 | [Topbar](../static/nexus/src/Topbar.jsx) | Title and scope left. Search up to 320 px, Refresh, Track issue and New requirement right. Detail swaps scope for breadcrumb and previous/next controls |
@@ -165,7 +167,7 @@ Each criterion needs its wording, observation, source task, timestamp and curren
 
 ![Assistant with conversation history and suggested questions](design-system/assistant.png)
 
-[Assistant](../static/nexus/src/Assistant.jsx) uses a 300 px history column and flexible conversation. Keep the composer reachable, retain the reader's position in older messages and scroll within the thread. Preserve unsent text while an answer is pending or queued. Offer retry for a failed response and confirmation for deletion. Show a save failure even when the answer itself succeeded.
+[Assistant](../static/nexus/src/Assistant.jsx) uses a 300 px history column and flexible conversation. Keep the composer reachable, retain the reader's position in older messages and scroll within the thread. Preserve unsent text while an answer is pending. Every chat answers independently, and people in a shared chat can ask at the same time. Offer retry for a failed response and confirmation for deletion. Show a save failure even when the answer itself succeeded.
 
 Use the current requirement digest to answer questions. Suggested actions can open a known issue, propose criteria or prefill a new requirement. The user reviews the form and explicitly saves. Preserve the question and human decision as separate interactions.
 
@@ -201,7 +203,7 @@ Treat issue text, comments, saved properties and model output as untrusted data.
 | Detail | Show the board preview while fetching fresh issue data. Merge the result by key. Always re-read the revision for guarded changes |
 | Search and lists | Update input and filter on every change. Submit and clear immediately. |
 | Jira reads | Share identical requests in flight. Search linked keys in batches of 50, up to three batches at once per load. Limit task context reads to six concurrently |
-| AI | Reuse matching checks. Review up to 12 tasks in groups of four, with up to three recent comments per task. The Assistant uses up to 40 requirements and six prior messages. Run two answers at once and queue additional ones |
+| AI | Reuse matching checks. Review up to 12 tasks in groups of four, with up to three recent comments per task. The Assistant uses up to 40 requirements and six prior messages. Answer every chat at once. Forge allows 100 AI requests per minute for each site, and NEXUS allows 60 per person per hour. Voice commands that match a visible control or an issue key need no AI |
 | Chat sync | Connect history once the profile loads. Poll every 20 seconds only while visible in Assistant. Refresh on focus and when the page becomes visible. Use account-specific cross-tab notifications |
 | Motion | Use `--ease` at `cubic-bezier(0.22, 1, 0.36, 1)`. Skip superseded view transitions. Honor reduced motion. Never depend on animation for correctness |
 
