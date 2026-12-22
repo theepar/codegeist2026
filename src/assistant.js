@@ -151,7 +151,7 @@ export function validate(payload) {
   const question = clip(payload?.question, 800);
   if (!question) throw new Error('Ask a question first.');
   const digest = arrayOf(payload?.digest).filter(row => isKey(row?.key));
-  const details = listOf(payload?.details, 3);
+  const details = listOf(payload?.details, 5);
   const about = payload?.about && !detectInjection(String(payload.about.name)) ? payload.about : null;
   const progress = payload?.progress ?? null;
   const records = listOf(payload?.records, MAX_ROWS);

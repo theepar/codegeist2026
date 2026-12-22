@@ -4,6 +4,7 @@ import { as, jira, reset } from './backend-stubs.mjs';
 import { inspect, LABEL, newTrace, TRACE_KEY } from '../../static/nexus/src/lib/trace.js';
 
 const { answerPrivately, relevantRows } = await import('../../src/release.js');
+const { validate } = await import('../../src/assistant.js');
 
 const issue = (key, summary, criteria = 'Works as described') => ({
   id: key.slice(4), key,
@@ -80,4 +81,9 @@ test('the chat gets the totals and a record for every requirement', async () => 
   });
   assert.match(system, /<progress>[\s\S]*"total":3,"done":0,"notDone":3/);
   for (const key of ['APP-1', 'APP-2', 'APP-3']) assert.match(system, new RegExp('<records>[\\s\\S]*"key":"' + key + '","assignee":"Unassigned"'));
+});
+
+test('five detailed requirements all reach the chat', () => {
+  const details = [1, 2, 3, 4, 5].map(number => ({ key: 'APP-' + number }));
+  assert.equal(validate({ question: 'Compare them', details }).details.length, 5);
 });
