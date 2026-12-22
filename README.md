@@ -65,7 +65,7 @@ Select **Speak** and use the whole app by voice: open a requirement or task, che
 - **Say “numbers”** to see a number on every control, then say the number to press it.
 - **“Hey NEXUS”** opens it hands-free. This is off until you turn it on.
 
-Voice works best in a browser with a speech service, such as Chrome. When a browser has none, NEXUS tries to recognize speech on the device with [Whisper tiny](https://huggingface.co/onnx-community/whisper-tiny) and [Transformers.js](https://github.com/huggingface/transformers.js), both used under their open source licenses. This is slower and less accurate. You can always type instead. See [what happens to your voice](docs/PRIVACY.md#voice).
+Voice needs a browser with speech recognition, such as Chrome. Other browsers, including Brave, may not provide a speech service. You can always type instead. See [what happens to your voice](docs/PRIVACY.md#voice).
 
 A person records every verification decision. AI reviews the Jira text and evidence notes supplied by the app. It cannot open evidence links, inspect repositories, run tests, save evidence or approve requirements.
 
@@ -84,7 +84,6 @@ Run the commands from the repository root. Use Node.js 26 to match the [Forge ru
 ```sh
 npm ci
 npm --prefix static/nexus ci
-node scripts/fetch-speech-model.mjs
 npm test
 npm run build
 python -m pip install playwright
