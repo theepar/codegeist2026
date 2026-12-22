@@ -3,12 +3,8 @@ const HANDS_FREE_KEY = 'nexus.hands-free';
 const REPLIES_KEY = 'nexus.voice-replies';
 export const AUTOMATIC = 'auto';
 
-const codes = [
-  'ar-SA', 'bn-BD', 'cmn-Hans-CN', 'cmn-Hant-TW', 'cs-CZ', 'da-DK', 'nl-NL', 'et-EE', 'en-AU', 'en-GB', 'en-IN', 'en-US', 'fil-PH', 'fi-FI',
-  'fr-FR', 'de-DE', 'el-GR', 'he-IL', 'hi-IN', 'hu-HU', 'is-IS', 'id-ID', 'it-IT', 'ja-JP', 'jv-ID', 'ko-KR', 'ms-MY', 'nb-NO', 'pl-PL',
-  'pt-BR', 'pt-PT', 'ro-RO', 'ru-RU', 'sk-SK', 'es-ES', 'es-MX', 'su-ID', 'sv-SE', 'ta-IN', 'th-TH', 'tr-TR', 'uk-UA', 'ur-PK', 'vi-VN',
-];
-const aliases = { zh: 'cmn-Hans-CN', 'zh-TW': 'cmn-Hant-TW', 'zh-HK': 'cmn-Hant-TW', in: 'id-ID', iw: 'he-IL', no: 'nb-NO', tl: 'fil-PH' };
+const codes = ['en-US', 'en-GB', 'cmn-Hans-CN', 'cmn-Hant-TW', 'es-ES', 'es-MX', 'fr-FR', 'ja-JP', 'id-ID'];
+const aliases = { zh: 'cmn-Hans-CN', 'zh-TW': 'cmn-Hant-TW', 'zh-HK': 'cmn-Hant-TW', in: 'id-ID' };
 
 const names = new Intl.DisplayNames(['en'], { type: 'language' });
 export const languageName = code => names.of(code);

@@ -1,6 +1,6 @@
-const brand = '(?:nexus|neksus|nexsus|nexis|nekses|нексус|ネクサス|넥서스|نيكسوس|नेक्सस)';
-const greeting = '(?:hey|hei|hai|hi|halo|hallo|hello|hola|ola|olá|oke|ok|okay|yo)';
-const helper = '(?:ai|agent|agen|assistant|asisten|asistente|assistente)';
+const brand = '(?:nexus|neksus|nexsus|nexis|ネクサス)';
+const greeting = '(?:hey|hei|hai|hi|halo|hallo|hello|hola|oke|ok|okay|yo)';
+const helper = '(?:ai|agent|agen|assistant|asisten|asistente)';
 
 const WAKE = new RegExp('(?:^|[^\\p{L}\\p{N}])(?:(?:' + greeting + '[\\s,]+)?' + brand + '|' + greeting + '[\\s,]+' + helper + ')(?=$|[^\\p{L}\\p{N}])', 'iu');
 

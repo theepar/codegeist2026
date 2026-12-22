@@ -2,7 +2,7 @@ const LONGEST = 240;
 const START_MS = 1500;
 const MS_PER_CHARACTER = 95;
 const MS_PER_SYLLABLE = 320;
-const SYLLABIC = new Set(['zh', 'ja', 'ko']);
+const SYLLABIC = new Set(['zh', 'ja']);
 
 const synthesizer = globalThis.speechSynthesis;
 synthesizer?.getVoices();

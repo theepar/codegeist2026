@@ -32,7 +32,7 @@ const QUESTION = /^(?:what|which|who|whose|why|how|when|where|is|are|does|do|did
 const ISSUE_WORDS = /(?:^|\s)(?:requirements?|issue|task|ticket|details? of|details?|persyaratan|tugas|tiket|detail(?:nya)?)(?=\s|$)/gu;
 
 const ONLY_A_VERB = /^(?:please |tolong |coba )?(?:open|show|go|create|make|add|check|set|write|search|find|change|move|link|record|buka(?:kan)?|tampilkan|lihat|buat(?:kan)?|bikin(?:kan)?|tambah(?:kan)?|cek|periksa|isi(?:kan)?|tulis(?:kan)?|cari(?:kan)?|ubah|ganti|catat)$/;
-const HAS_PARTICLES = new Set(['ja', 'ko', 'zh']);
+const HAS_PARTICLES = new Set(['ja', 'zh']);
 const PAUSES = { clear: 2000, usual: 3000, unfinished: 5000 };
 
 function endsOpen(text, lang) {
@@ -51,7 +51,7 @@ export const normalize = text => text.normalize('NFKC').toLowerCase().replace(/\
 
 const AROUND_NUMBERS = /(?:^|\s)(?:number|button|press|click|tap|pick|choose|select|please|the|nomor|angka|tombol|tekan|klik|pencet|pilih|yang|tolong|dong)(?=\s|$)/g;
 
-const COUNTED = /^(?:第|番号|編號|编号|號碼|号码|數字|数字|번호)?(\d{1,3})(?:番|号|號|个|個|번)?$/;
+const COUNTED = /^(?:第|番号|編號|编号|號碼|号码|數字|数字)?(\d{1,3})(?:番|号|號|个|個)?$/;
 
 function besideNumber(rest, lang) {
   if (!rest) return true;
@@ -66,7 +66,7 @@ function numberFrom(word, lang) {
 
 export function numberIn(spoken, lang = 'en-US') {
   const text = normalize(spoken);
-  if (joinsWords(lang) || wordLanguage(lang) === 'ko') {
+  if (joinsWords(lang)) {
     const digits = wordsFor(lang, 'digits').reduce((left, word, index) => left.split(word).join(String(index + 1)), text.replace(/ /g, ''));
     const counted = digits.match(COUNTED);
     if (counted) return Number(counted[1]);

@@ -18,8 +18,7 @@ const controls = [
   { id: 9, kind: 'choice', names: ['Issue type'], enabled: true, options: ['Story', 'Task', 'Bug'] },
 ];
 const screen = { controls, requirements: ['PAY-104', 'PAY-10'], tasks: ['PAY-201'], lang: 'id-ID' };
-const jiraLocales = ['zh-CN', 'zh-TW', 'cs-CZ', 'da-DK', 'nl-NL', 'en-US', 'en-GB', 'et-EE', 'fi-FI', 'fr-FR', 'de-DE', 'hu-HU', 'is-IS', 'it-IT', 'ja-JP', 'ko-KR', 'no-NO',
-  'pl-PL', 'pt-BR', 'pt-PT', 'ro-RO', 'ru-RU', 'sk-SK', 'tr-TR', 'es-ES', 'sv-SE'];
+const voiceLocales = ['en-US', 'en-GB', 'zh-CN', 'zh-TW', 'es-ES', 'fr-FR', 'ja-JP', 'id-ID'];
 
 test('simple commands are understood without the AI, in English and Indonesian', () => {
   const cases = {
@@ -55,12 +54,12 @@ test('anything less clear is left to the AI', () => {
   assert.equal(understand('requirements', { controls: [], inDialog: true }), null);
 });
 
-const special = { 'sí': 'es-ES', 'はい': 'ja-JP', 'いいえ': 'ja-JP', 'हाँ': 'hi-IN', 'ใช่': 'th-TH', nein: 'de-DE' };
+const special = { 'sí': 'es-ES', 'はい': 'ja-JP', 'いいえ': 'ja-JP', non: 'fr-FR' };
 const langOf = spoken => special[spoken] ?? 'id-ID';
 
 test('only a short clear yes confirms, and any no wins', () => {
-  for (const spoken of ['yes', 'Yes, please.', 'ya', 'iya simpan aja', 'oke lanjut', 'sí', 'はい', 'approve it', 'do it', 'go ahead', 'हाँ', 'ใช่']) assert.equal(decisionIn(spoken, langOf(spoken)), 'yes', spoken);
-  for (const spoken of ['no', "don't", 'jangan', 'yes no wait', 'ya jangan dulu', 'tidak', 'batal', 'いいえ', 'nein', "I can't approve this", "that isn't correct", 'belum benar', 'belum oke', 'kurang betul', 'lanjut nanti', 'kita bahas nanti', 'tanya si Budi dulu']) assert.equal(decisionIn(spoken, langOf(spoken)), 'no', spoken);
+  for (const spoken of ['yes', 'Yes, please.', 'ya', 'iya simpan aja', 'oke lanjut', 'sí', 'はい', 'approve it', 'do it', 'go ahead']) assert.equal(decisionIn(spoken, langOf(spoken)), 'yes', spoken);
+  for (const spoken of ['no', "don't", 'jangan', 'yes no wait', 'ya jangan dulu', 'tidak', 'batal', 'いいえ', 'non', "I can't approve this", "that isn't correct", 'belum benar', 'belum oke', 'kurang betul', 'lanjut nanti', 'kita bahas nanti', 'tanya si Budi dulu']) assert.equal(decisionIn(spoken, langOf(spoken)), 'no', spoken);
   for (const spoken of ['', 'maybe', 'yesterday', 'are you sure', 'is that correct', 'apa ini benar', 'si', 'he said yes to the plan', 'yes and then we talked about the other thing', 'we are not sure yet if the other team agrees']) assert.equal(decisionIn(spoken, langOf(spoken)), null, spoken);
 });
 
@@ -74,15 +73,15 @@ test('NEXUS waits longer when a sentence sounds unfinished', () => {
 });
 
 test('spoken numbers pick a numbered button', () => {
-  assert.deepEqual([['número 5', 'es-ES'], ['číslo 7', 'cs-CZ'], ['5번', 'ko-KR'], ['番号3', 'ja-JP'], ['nummer 9', 'de-DE'], ['pay 12', 'de-DE']].map(([words, lang]) => numberIn(words, lang)), [5, 7, 5, 3, 9, null]);
+  assert.deepEqual([['número 5', 'es-ES'], ['番号3', 'ja-JP'], ['numéro 9', 'fr-FR'], ['pay 12', 'fr-FR']].map(([words, lang]) => numberIn(words, lang)), [5, 3, 9, null]);
   assert.deepEqual(['5', 'number 12', 'five', 'yang kedua', 'nomor tiga', 'press 7 please', 'for', 'hello'].map(words => numberIn(words)), [5, 12, 5, 2, 3, 7, 4, null]);
-  for (const locale of jiraLocales.filter(locale => !locale.startsWith('en'))) {
+  for (const locale of voiceLocales.filter(locale => !/^(?:en|id)/.test(locale))) {
     const lang = likelyLanguages([], locale)[0];
     const digits = wordsFor(lang, 'digits');
     assert.deepEqual(digits.map(word => numberIn(word, lang)), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], locale);
   }
-  assert.deepEqual([['Nummer drei', 'de-DE'], ['第三个', 'cmn-Hans-CN'], ['3番', 'ja-JP'], ['번호 5', 'ko-KR']].map(([words, lang]) => numberIn(words, lang)), [3, 3, 3, 5]);
-  for (const [spoken, lang] of [['不是5', 'cmn-Hans-CN'], ['别按5', 'cmn-Hans-CN'], ['5はだめ', 'ja-JP'], ['5 말고', 'ko-KR'], ['nicht 5', 'de-DE']]) assert.equal(numberIn(spoken, lang), null, spoken);
+  assert.deepEqual([['numéro trois', 'fr-FR'], ['第三个', 'cmn-Hans-CN'], ['3番', 'ja-JP'], ['número cinco', 'es-ES']].map(([words, lang]) => numberIn(words, lang)), [3, 3, 3, 5]);
+  for (const [spoken, lang] of [['不是5', 'cmn-Hans-CN'], ['别按5', 'cmn-Hans-CN'], ['5はだめ', 'ja-JP'], ['pas 5', 'fr-FR'], ['no 5', 'es-ES']]) assert.equal(numberIn(spoken, lang), null, spoken);
   for (const spoken of ['scroll to the bottom', 'go to requirements', 'search for login', 'open PAY-12', 'add one more criterion']) assert.equal(numberIn(spoken), null, spoken);
 });
 
@@ -97,9 +96,9 @@ test('Jira text is only read by a voice on this device', () => {
   assert.equal(spokenPart(long), 'First sentence that is long enough to matter here.');
 });
 
-test('every Jira language can be chosen, answered and asked in', () => {
+test('every voice language can be chosen, answered and asked in', () => {
   const chosen = new Set(languages.map(language => language.value));
-  for (const locale of jiraLocales) {
+  for (const locale of voiceLocales) {
     const lang = likelyLanguages([], locale)[0];
     assert.ok(chosen.has(lang), locale);
     assert.equal(decisionIn(wordsFor(lang, 'yes')[0], lang), 'yes', locale);
@@ -116,28 +115,26 @@ test('every Jira language can be chosen, answered and asked in', () => {
 });
 
 test('the same word can mean yes in one language and no in another', () => {
-  assert.equal(decisionIn('tak', 'pl-PL'), 'yes');
-  assert.equal(decisionIn('tak', 'ms-MY'), 'no');
-  assert.equal(decisionIn('ne', 'cs-CZ'), 'no');
-  for (const [spoken, lang] of [['nicht jetzt', 'de-DE'], ['pas encore', 'fr-FR'], ['好不好', 'cmn-Hans-CN'], ['保存しない', 'ja-JP'], ['Hayır, iptal', 'tr-TR'], ['İptal', 'tr-TR'], ['не надо', 'ru-RU']]) {
+  assert.equal(decisionIn('claro', 'es-ES'), 'yes');
+  assert.equal(decisionIn('claro', 'fr-FR'), null);
+  for (const [spoken, lang] of [['pas encore', 'fr-FR'], ['好不好', 'cmn-Hans-CN'], ['保存しない', 'ja-JP']]) {
     assert.equal(decisionIn(spoken, lang), 'no', spoken);
   }
-  for (const [spoken, lang] of [['Ja, bitte speichern', 'de-DE'], ['Oui, enregistre', 'fr-FR'], ['はい、保存して', 'ja-JP'], ['네, 저장해 주세요', 'ko-KR'], ['好的，保存', 'cmn-Hans-CN'], ['Sí, por favor', 'es-ES']]) {
+  for (const [spoken, lang] of [['Oui, enregistre', 'fr-FR'], ['はい、保存して', 'ja-JP'], ['好的，保存', 'cmn-Hans-CN'], ['Sí, por favor', 'es-ES']]) {
     assert.equal(decisionIn(spoken, lang), 'yes', spoken);
   }
-  for (const [spoken, lang] of [['correct it', 'en-US'], ['correct that', 'en-US'], ['okay that', 'en-US'], ['ja maar', 'nl-NL'], ['hej nexus', 'sk-SK'], ['oké nexus', 'nl-NL'], ['ok le', 'fr-FR'], ['ja das', 'de-DE'], ['tak to', 'pl-PL']]) {
+  for (const [spoken, lang] of [['correct it', 'en-US'], ['correct that', 'en-US'], ['okay that', 'en-US'], ['ok le', 'fr-FR'], ['sí pero', 'es-ES'], ['ok nexus', 'en-US']]) {
     assert.equal(decisionIn(spoken, lang), null, spoken);
   }
-  assert.equal(decisionIn('да ладно', 'ru-RU'), 'no');
-  for (const [spoken, lang] of [['ist das richtig', 'de-DE'], ['c est quoi', 'fr-FR'], ['それは何ですか', 'ja-JP']]) assert.equal(decisionIn(spoken, lang), null, spoken);
+  for (const [spoken, lang] of [['c est quoi', 'fr-FR'], ['それは何ですか', 'ja-JP']]) assert.equal(decisionIn(spoken, lang), null, spoken);
 });
 
 test('fixed phrases exist in the spoken language or in English', () => {
   assert.equal(phrase('id-ID', 'confirm', 'Save decision'), 'Save decision? Bilang ya atau tidak.');
   assert.equal(phrase('fr-FR', 'done'), 'Terminé.');
   assert.equal(phrase('cmn-Hant-TW', 'numbers'), '請說出要按的按鈕編號。');
-  assert.equal(phrase('th-TH', 'done'), 'Done.');
-  assert.deepEqual(['id-ID', 'fr-FR', 'th-TH', 'constructor-x'].map(phraseLanguage), ['id-ID', 'fr-FR', 'en-US', 'en-US']);
+  assert.equal(phrase('de-DE', 'done'), 'Done.');
+  assert.deepEqual(['id-ID', 'fr-FR', 'de-DE', 'constructor-x'].map(phraseLanguage), ['id-ID', 'fr-FR', 'en-US', 'en-US']);
 });
 
 const payload = {
