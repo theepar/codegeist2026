@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { callAi } from './ai.js';
 import { useDictation } from './useDictation.js';
-import { canDictate, savedStyle, savedVoice } from './speech.js';
+import { canDictate, savedVoice } from './speech.js';
 import { decisionIn, normalize, numberIn, pauseAfter, understand } from './voiceCommands.js';
 import {
   choose, current, detailsFor, evidenceResult, isInView, isUsable, missingField, noticeText, press, problemText, readControls, scroll, titleOfScreen, topDialog, until, write,
@@ -54,7 +54,7 @@ export function useVoiceControl({ first, finish, openKey, requirements, act, ask
   const waiting = dictation.listening && phase === (asked ? 'confirming' : 'listening') && heard.length > 0;
 
   const playback = (aloud, lang, options) => sayAloud(aloud, lang, {
-    ...options, preferred: savedVoice(language), style: savedStyle(),
+    ...options, preferred: savedVoice(language),
     onBeat: () => { beat.current = performance.now(); },
   });
   const speak = async (words, lang, options, aloud = words) => {

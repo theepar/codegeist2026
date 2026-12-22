@@ -7,7 +7,7 @@ import { Icon } from './ui.jsx';
 import { VoiceConfirm } from './VoiceConfirm.jsx';
 import { VoicePause, VoiceTrace } from './VoiceTrace.jsx';
 import { afterExit } from './lib/motion.js';
-import { languageName, savedReplies, saveReplies, savedStyle, saveStyle, savedVoice, saveVoice, speechUnavailableReason } from './lib/speech.js';
+import { languageName, savedReplies, saveReplies, savedVoice, saveVoice, speechUnavailableReason } from './lib/speech.js';
 import { deviceVoices, pickVoice, voiceId } from './lib/voiceOut.js';
 import { useVoiceControl } from './lib/useVoiceControl.js';
 import { topDialog } from './lib/voiceControls.js';
@@ -62,12 +62,6 @@ function Setting({ checked, change, title, note }) {
   );
 }
 
-const styles = [
-  { value: 'warm', label: 'Warm' },
-  { value: 'bright', label: 'Bright' },
-  { value: 'steady', label: 'Steady' },
-];
-
 function voiceName(voice) {
   const name = voice.name?.replace(/^(Microsoft .+?) - .+$/, '$1');
   return name ? name + ' (' + voice.lang + ')' : voice.lang;
@@ -77,7 +71,6 @@ function ReplyVoice({ lang, preview, busy }) {
   const synth = globalThis.speechSynthesis;
   const [voices, setVoices] = useState(() => synth?.getVoices() ?? []);
   const [selected, setSelected] = useState(() => savedVoice(lang));
-  const [style, setStyle] = useState(savedStyle);
   useEffect(() => {
     const update = () => setVoices(synth.getVoices());
     synth?.addEventListener?.('voiceschanged', update);
@@ -91,10 +84,6 @@ function ReplyVoice({ lang, preview, busy }) {
     saveVoice(lang, id);
     setSelected(id);
   };
-  const changeStyle = value => {
-    saveStyle(value);
-    setStyle(value);
-  };
   return (
     <>
       <div className="voice-language">
@@ -102,11 +91,6 @@ function ReplyVoice({ lang, preview, busy }) {
         <Dropdown className="lang-select" labelledBy="voice-device-label" disabled={busy}
           value={options.some(option => option.value === selected) ? selected : ''}
           options={[{ value: '', label: 'Auto · ' + voiceName(automatic) }, ...options]} onChange={choose} />
-      </div>
-      <div className="voice-language">
-        <span id="voice-style-label">Speaking style</span>
-        <Dropdown className="lang-select" labelledBy="voice-style-label" disabled={busy}
-          value={styles.some(item => item.value === style) ? style : 'warm'} options={styles} onChange={changeStyle} />
       </div>
       <button type="button" className="btn btn-sm voice-preview" disabled={busy} onClick={preview}>Preview voice</button>
     </>

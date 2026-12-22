@@ -110,12 +110,11 @@ test('voice preferences respect language, device boundaries and missing voices',
   assert.equal(pickVoice(voices, 'id-ID', { preferred: 'Alex' }), null);
 });
 
-test('voice delivery slows confirmations and keeps steady mode neutral', () => {
-  const normal = delivery('Here it is.', 'warm');
-  const question = delivery('Save?', 'warm', 'confirm');
+test('voice delivery slows confirmations and brightens good news', () => {
+  const normal = delivery('Here it is.');
+  const question = delivery('Save?', 'confirm');
   assert.ok(question.rate < normal.rate && question.pitch > normal.pitch);
-  assert.ok(delivery('Done.', 'bright', 'done').pitch > normal.pitch);
-  assert.deepEqual(delivery('Save?', 'steady', 'confirm'), { rate: 1, pitch: 1 });
+  assert.ok(delivery('Done.', 'done').pitch > normal.pitch);
 });
 
 test('every voice language can be chosen, answered and asked in', () => {

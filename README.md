@@ -61,7 +61,7 @@ Select **Speak** and use the whole app by voice: open a requirement or task, che
 - **It lets you finish.** NEXUS acts about two seconds after you stop talking, and waits longer when a sentence sounds unfinished.
 - **It asks first.** Before it saves a form, deletes something or posts to a shared chat, it lists what will happen. Answer with a click or a spoken yes or no.
 - **It speaks six languages:** English, Mandarin, Spanish, French, Japanese and Indonesian. It starts with the language of your Jira profile when it is one of these.
-- **Choose a voice.** In **Voice settings**, select a device voice and try **Warm**, **Bright** or **Steady** with **Preview voice**. Available voices and pitch changes depend on the browser and operating system.
+- **Choose a voice.** In **Voice settings**, select a device voice and hear it with **Preview voice**. Available voices depend on the browser and operating system.
 - **Say “numbers”** to see a number on every control, then say the number to press it.
 - **“Hey NEXUS”** opens it hands-free. This is off until you turn it on.
 

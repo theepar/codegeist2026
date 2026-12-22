@@ -47,12 +47,7 @@ export function toneFor(text, intent) {
   return 'calm';
 }
 
-export function delivery(text, style, intent) {
-  if (style === 'steady') return { rate: 1, pitch: 1 };
-  const tone = tones[toneFor(text, intent)];
-  if (style !== 'bright') return tone;
-  return { rate: tone.rate + 0.05, pitch: tone.pitch + 0.07 };
-}
+export const delivery = (text, intent) => tones[toneFor(text, intent)];
 
 export function sentencesOf(spoken, lang) {
   if (!Intl.Segmenter) return spoken.split(/(?<=[.!?])\s+|(?<=[。！？])\s*/u).filter(Boolean);
@@ -82,9 +77,9 @@ export function stopSpeaking() {
   cancelPlayback?.();
 }
 
-function play(spoken, voice, { style, intent, onBeat }) {
+function play(spoken, voice, { intent, onBeat }) {
   return new Promise(resolve => {
-    const tone = delivery(spoken, style, intent);
+    const tone = delivery(spoken, intent);
     const utterance = Object.assign(new SpeechSynthesisUtterance(spoken), { voice, lang: voice.lang, ...tone });
     const pace = SYLLABIC.has(base(voice.lang)) ? MS_PER_SYLLABLE : MS_PER_CHARACTER;
     const finish = done => {

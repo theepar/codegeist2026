@@ -102,8 +102,6 @@ export const savedReplies = () => readSetting(REPLIES_KEY) !== 'off';
 export const saveReplies = on => saveSetting(REPLIES_KEY, on ? 'on' : 'off');
 export const savedVoice = lang => readSetting('nexus.voice.' + lang) ?? '';
 export const saveVoice = (lang, id) => saveSetting('nexus.voice.' + lang, id);
-export const savedStyle = () => readSetting('nexus.voice-style') ?? 'warm';
-export const saveStyle = style => saveSetting('nexus.voice-style', style);
 
 function supported(locale) {
   const tag = locale.replace('_', '-');
