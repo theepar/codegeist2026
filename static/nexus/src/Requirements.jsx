@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ExportDialog } from './ExportDialog.jsx';
 import { ProgressBadge } from './ProgressRing.jsx';
 import { everything, ListHead, RequirementRow } from './RequirementList.jsx';
 import { Avatar, Icon, Pill, toneFor, TraceMini } from './ui.jsx';
@@ -154,6 +155,7 @@ export function Requirements({ rows, more, select, open, openFor, queues, accoun
   const [guide, setGuide] = useState(() => rows.length > 0 && rows.every(row => !row.criteria.length));
 
   const [mode, setMode] = useViewMode();
+  const [exporting, setExporting] = useState(false);
 
   if (!rows.length) return <NoTracked open={open} />;
 
@@ -185,6 +187,9 @@ export function Requirements({ rows, more, select, open, openFor, queues, accoun
               <Icon name="sliders" size={14} />
               Customize queues
             </button>
+            <button type="button" className="btn btn-sm" disabled={!visible.length} onClick={() => setExporting(true)}>
+              Export CSV
+            </button>
           </div>
         </div>
         <div className={'reveal' + (guide ? ' reveal-open' : '')} aria-hidden={!guide}>
@@ -213,6 +218,7 @@ export function Requirements({ rows, more, select, open, openFor, queues, accoun
         </div>
       )}
       {more && <p className="list-foot">Showing the 50 most recently updated. Pick a Jira project to narrow the scope.</p>}
+      {exporting && <ExportDialog rows={visible} more={more} close={() => setExporting(false)} />}
     </div>
   );
 }
