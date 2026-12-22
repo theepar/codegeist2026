@@ -113,6 +113,7 @@ Object.defineProperty(window, 'speechSynthesis', {
 
 if (!query.has('realSpeech')) {
   window.SpeechRecognition = query.has('noSpeech') ? undefined : FakeRecognition;
+  if (query.has('noSpeech')) window.Worker = undefined;
   window.webkitSpeechRecognition = undefined;
 }
 

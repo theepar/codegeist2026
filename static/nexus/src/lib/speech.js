@@ -1,3 +1,5 @@
+import { canRunLocally, LocalRecognition } from './localRecognition.js';
+
 const LANGUAGE_KEY = 'nexus.spoken-language';
 const HANDS_FREE_KEY = 'nexus.hands-free';
 const REPLIES_KEY = 'nexus.voice-replies';
@@ -16,6 +18,7 @@ const problems = {
   'audio-capture': 'No microphone was found.',
   'language-not-supported': 'This speech service cannot recognize that language. Choose another in Voice settings.',
   network: 'The speech service of this browser did not answer. Check your connection, or type or paste your notes.',
+  'local-failed': 'The built-in speech recognition could not start. Type or paste your notes.',
 };
 const quiet = new Set(['no-speech', 'aborted']);
 
@@ -25,14 +28,30 @@ const NO_RECOGNITION = 'This browser has no speech recognition. Type or paste yo
 const NETWORK_RETRIES = 1;
 const ALTERNATIVES = 3;
 
-const recognitionIn = scope => [scope.SpeechRecognition, scope.webkitSpeechRecognition].find(api => typeof api === 'function');
+let serviceMissing = false;
+
+const nativeIn = scope => [scope.SpeechRecognition, scope.webkitSpeechRecognition].find(api => typeof api === 'function');
+
+function recognitionIn(scope) {
+  const native = serviceMissing ? undefined : nativeIn(scope);
+  return native ?? (canRunLocally(scope) ? LocalRecognition : nativeIn(scope));
+}
+
+export function switchToLocal(code, scope = globalThis) {
+  if (serviceMissing || !['network', 'service-not-allowed'].includes(code) || !canRunLocally(scope)) return false;
+  serviceMissing = true;
+  return true;
+}
 
 export function speechUnavailableReason(scope = globalThis) {
   return recognitionIn(scope) ? '' : NO_RECOGNITION;
 }
 
 export const canDictate = () => !speechUnavailableReason();
-export const hearsTracks = (scope = globalThis) => 'processLocally' in (recognitionIn(scope)?.prototype ?? {});
+export const hearsTracks = (scope = globalThis) => {
+  const prototype = recognitionIn(scope)?.prototype ?? {};
+  return 'processLocally' in prototype || 'isLocal' in prototype;
+};
 
 export function retryPlan(code, { attempts = 0, onDevice = false } = {}) {
   if (code === 'not-allowed') return { retry: false, onDevice };
