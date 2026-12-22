@@ -87,7 +87,7 @@ export function App() {
   const [voice, setVoice] = useState(null);
   const [asked, setAsked] = useState(0);
   const command = useRef(null);
-  const [chatState, chatStore] = useChats(actor?.accountId, view === 'assistant' && !key, suggestion => command.current(suggestion));
+  const [chatState, chatStore] = useChats(actor?.accountId, view === 'assistant' && !key, (suggestion, aloud) => command.current(suggestion, aloud));
 
   const rows = board?.rows ?? [];
   const ready = Boolean(board);
@@ -212,7 +212,10 @@ export function App() {
     });
   };
   const askInNewChat = question => send(question, { fresh: true });
-  const askAloud = question => new Promise(resolve => { send(question, { replied: resolve }); });
+  const askAloud = question => new Promise(resolve => {
+    setAsked(count => count + 1);
+    chatStore.send(question, project, { replied: resolve });
+  });
 
   const openFor = (target, nextAction) => {
     setPending({ key: target, action: nextAction });
@@ -251,8 +254,8 @@ export function App() {
     choose_role: () => setChoosingRole(true),
   };
   const run = suggestion => runners[suggestion.type]?.(suggestion);
-  command.current = suggestion => {
-    if (view === 'assistant' && !key && !action) run(suggestion);
+  command.current = (suggestion, aloud) => {
+    if (!action && (aloud || (view === 'assistant' && !key))) run(suggestion);
   };
 
   const showOnly = change => {

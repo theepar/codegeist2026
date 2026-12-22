@@ -140,7 +140,7 @@ function Settings({ control, handsFree, setHandsFree, replies, setReplies }) {
 
 function Transcript({ text, interim, message, hint }) {
   const box = useRef(null);
-  useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }); }, [text, interim, message]);
+  useEffect(() => { box.current?.scrollTo({ top: text || interim ? box.current.scrollHeight : 0 }); }, [text, interim, message]);
   return (
     <div ref={box} className="voice-transcript" aria-label="Transcript" aria-live="polite">
       {text || interim

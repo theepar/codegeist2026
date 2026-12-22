@@ -60,10 +60,14 @@ export function sentencesOf(spoken, lang) {
   return Array.from(parts, part => part.segment.trim()).filter(Boolean);
 }
 
-export function spokenPart(text) {
-  const plain = text.replace(/^#{1,6}\s+(.+)$/gm, (_, title) => /[.!?。！？]$/.test(title) ? title : title + '.')
+export function plainText(text) {
+  return text.replace(/^#{1,6}\s+(.+)$/gm, (_, title) => /[.!?。！？]$/.test(title) ? title : title + '.')
     .replace(/\[([^\]\n]+)\]\(https?:\/\/[^)\n]+\)/g, '$1')
     .replace(/\*\*|`/g, '').replace(/^[-*] /gm, '').replace(/\s+/g, ' ').trim();
+}
+
+export function spokenPart(text) {
+  const plain = plainText(text);
   if (plain.length <= LONGEST) return plain;
   const cut = plain.slice(0, LONGEST);
   const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! '));

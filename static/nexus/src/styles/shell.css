@@ -203,12 +203,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 12px 24px;
   width: 100%;
   padding: 20px 24px 16px;
 }
 
-.heading { min-width: 0; }
+.heading { flex: 1 0 auto; max-width: 100%; min-width: 0; }
 .heading h1 { font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -0.01em; }
 .crumbs { display: flex; align-items: center; gap: 6px; min-height: 20px; color: var(--text-subtle); font-size: 13px; white-space: nowrap; }
 .crumb-link { padding: 0; border: 0; background: transparent; color: var(--text-subtle); }
@@ -217,12 +218,12 @@
 .pager .icon-btn { width: 24px; height: 24px; }
 .pager-count { margin-left: 4px; color: var(--text-subtlest); font-size: 12px; }
 
-.toolbar { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.toolbar { display: flex; flex: 1 1 560px; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .icon-btn-solid { width: 40px; height: 40px; background: var(--bg-raised); color: var(--text); }
 .toolbar .btn { min-height: 40px; }
 .mobile-picker { display: none; }
 
-.search-box { position: relative; flex: 0 1 320px; min-width: 0; }
+.search-box { position: relative; flex: 1 1 128px; max-width: 320px; min-width: 128px; }
 .search-box > .icon { position: absolute; top: 12px; left: 16px; color: var(--text-subtlest); pointer-events: none; }
 .search-box input[type="search"] { padding: 8px 40px; border-color: transparent; border-radius: var(--radius-full); background: var(--bg-raised); }
 .search-box input[type="search"]:focus-visible { border-color: var(--border-focus); }
@@ -288,8 +289,8 @@
   .nav-section.nav-filters { display: none; }
   .topbar { flex-wrap: wrap; gap: 12px; padding: 16px; }
   .mobile-brand { display: flex; flex: 1 0 100%; align-items: center; gap: 10px; min-height: 28px; }
-  .toolbar { flex: 1 1 100%; flex-wrap: wrap; }
+  .toolbar { flex: 1 1 100%; }
   .mobile-picker { display: block; flex: 1; min-width: 120px; }
-  .search-box { order: 9; flex: 1 1 100%; }
+  .search-box { order: 9; flex: 1 1 100%; max-width: none; }
   .page { padding: 0 12px 40px; }
 }
