@@ -73,7 +73,7 @@ export function Topbar({ title, scope, issueKey, rows, picker, loading, query, s
             id="req-search"
             type="search"
             value={query}
-            placeholder="Search requirements"
+            placeholder="Search"
             onChange={event => setQuery(event.target.value)}
           />
           {query && (
