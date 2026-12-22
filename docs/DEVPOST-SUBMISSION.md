@@ -8,15 +8,15 @@ When Jira requirements change, NEXUS flags stale evidence and shows teams exactl
 
 Apps for Software Teams
 
-## Bonus prizes
+## Bonus prize
 
-A project can enter several bonus prizes and win one. Select these three:
+The form accepts one bonus prize. Choose **Best Agents**, because it needs the least setup on a judge's site. NEXUS also meets the rules of two others, and the story shows them:
 
 - **Best Agents.** NEXUS includes the `rovo:agent` module **NEXUS Release Reviewer**. It also includes the reusable `rovo:skill` `release-readiness` and two read-only actions, `list-requirements` and `check-requirement`, that other agents can use as tools. The agent uses the same rules as the app to say what is ready for sign-off, what blocks the rest and which evidence is out of date.
 - **Best app with Atlassian MCP.** The `rovo:mcp` module exposes both actions through the Atlassian MCP server. The open source [skill file](../skills/release-readiness/SKILL.md) teaches another agent how to use them.
 - **Best apps with Teamwork Graph integration.** NEXUS reads the pull requests linked to each delivery task through the curated query `jiraWorkItemLinkedExternalPullRequests`, as the signed-in user. They appear under **Delivery work** and in the **Map**, a graph that leads from each requirement through its criteria and tasks to the pull requests. The AI task review, the assistant and the Rovo agent use them, so a task marked Done with an open pull request gets flagged before sign-off.
 
-NEXUS has no Marketplace listing, so do not select that one.
+NEXUS has no Marketplace listing, so leave the Marketplace link empty.
 
 ## Project story
 
@@ -77,7 +77,7 @@ We want to add test results from Bitbucket to the pull requests NEXUS already re
 
 ## Built with
 
-Atlassian Forge, Jira Cloud, Forge Custom UI, Forge Bridge, Forge Resolver, Forge LLM (`@forge/llm`, Claude), Rovo agent, Rovo skill, Rovo MCP, Teamwork Graph, Forge storage, Web Speech API, Jira REST API, React, Vite, JavaScript
+atlassian-forge, jira-cloud, forge-custom-ui, forge-bridge, forge-resolver, forge-llm, forge-storage, claude, rovo, rovo-agent, model-context-protocol, teamwork-graph, jira-rest-api, web-speech-api, react, vite, javascript, node.js
 
 ## Demo video
 
@@ -118,7 +118,6 @@ The contest asks for a video that also shows the bonus prize features. A plan fo
 
 - Add a payment method to the Atlassian developer account. Without one, Atlassian can deactivate the app from January 1, 2027, before judging starts.
 - Do not select **Generate new link** for the app in the developer console. It turns off the installation link above.
-- If the form accepts only one bonus prize, choose **Best Agents**. It needs the least setup on a judge's site.
 
 - Check the production installation on a test site against the [judge walkthrough](JUDGE-GUIDE.md).
 - Confirm that the public video plays while signed out and shows the same workflow as the installed build.
