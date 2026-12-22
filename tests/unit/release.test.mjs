@@ -71,3 +71,13 @@ test('the chat knows who is asking and what they have open', async () => {
   assert.match(system, /<asker>[\s\S]*Ana Putri[\s\S]*APP-2[\s\S]*<\/asker>/);
   assert.deepEqual(detailed, ['APP-2']);
 });
+
+test('the chat gets the totals and a record for every requirement', async () => {
+  let system;
+  await answerPrivately(as('ana', { question: 'How far is the release?' }), async request => {
+    system = request.system;
+    return '{"reply":"Ok","actions":[]}';
+  });
+  assert.match(system, /<progress>[\s\S]*"total":3,"done":0,"notDone":3/);
+  for (const key of ['APP-1', 'APP-2', 'APP-3']) assert.match(system, new RegExp('<records>[\\s\\S]*"key":"' + key + '","assignee":"Unassigned"'));
+});
