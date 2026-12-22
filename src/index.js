@@ -7,11 +7,13 @@ import { chooseRole, createRole, deleteRole, getRoles, listMembers } from './rol
 import { askSharedChat, listSharedChats, readSharedChat, setChatAudience, shareChat, stopSharing } from './sharedChats.js';
 import { reviewTasks } from './taskReview.js';
 import { limited } from './usage.js';
+import { voiceCommand } from './voiceCommand.js';
 
 export { checkRequirement, listRequirements } from './agent.js';
 
 export const handler = makeResolver({
   assistant: limited(request => answerPrivately(request)),
+  voiceCommand: limited(({ payload }) => voiceCommand(payload)),
   breakDown: limited(request => breakDown(request)),
   checkEvidence: limited(({ payload }) => checkEvidence(payload)),
   reviewTasks: limited(async ({ payload, context }) => {

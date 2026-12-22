@@ -12,6 +12,9 @@ const isPosition = value => Number.isInteger(value) && value >= 1 && value <= MA
 
 const kinds = {
   open: (action, known) => known.requirement(action.key) && { key: action.key, label: 'Open ' + action.key },
+  open_task: (action, known) => known.issue(action.key) && { key: action.key, label: 'Show ' + action.key },
+  open_in_jira: (action, known) => known.issue(action.key) && { key: action.key, label: 'Open ' + action.key + ' in Jira' },
+  check_evidence: (action, known) => known.requirement(action.key) && { key: action.key, label: 'Check the evidence of ' + action.key },
   go: action => Object.hasOwn(VIEWS, String(action.view)) && { view: action.view, label: VIEWS[action.view] },
   suggest_criteria: (action, known) => known.requirement(action.key) && texts(action.criteria).length > 0 &&
     { key: action.key, criteria: texts(action.criteria), label: 'Review criteria' },
@@ -26,6 +29,8 @@ const kinds = {
   change_status: (action, known) => known.issue(action.key) && { key: action.key, label: 'Change status of ' + action.key },
   link_work: (action, known) => known.requirement(action.key) &&
     { key: action.key, ...(validKey(action.work) && { work: action.work }), label: 'Link work to ' + action.key },
+  create_task: (action, known) => known.requirement(action.key) && text(action.summary, 240) &&
+    { key: action.key, summary: text(action.summary, 240), label: 'Create a task for ' + action.key },
   track_issue: action => validKey(action.key) && { key: action.key, label: 'Track ' + action.key },
   choose_role: () => ({ label: 'Choose a role' }),
 };

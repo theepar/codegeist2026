@@ -1,5 +1,6 @@
 const LANGUAGE_KEY = 'nexus.spoken-language';
 const HANDS_FREE_KEY = 'nexus.hands-free';
+const REPLIES_KEY = 'nexus.voice-replies';
 export const AUTOMATIC = 'auto';
 
 const codes = [
@@ -18,17 +19,52 @@ const problems = {
   'service-not-allowed': 'This browser does not allow speech recognition here. Type or paste your notes.',
   'audio-capture': 'No microphone was found.',
   'language-not-supported': 'This browser cannot recognize that language.',
-  network: 'The speech service of this browser did not answer. Type or paste your notes.',
+  network: 'The speech service of this browser did not answer. Check your connection, or type or paste your notes.',
 };
 const quiet = new Set(['no-speech', 'aborted']);
 
 export const speechProblem = code => (quiet.has(code) ? '' : problems[code] ?? 'Speech recognition stopped. Try again.');
 
-const Recognition = () => window.SpeechRecognition ?? window.webkitSpeechRecognition;
-export const canDictate = () => Boolean(Recognition());
+const NO_RECOGNITION = 'This browser has no speech recognition. Type or paste your notes in any language.';
+const BRAVE_BLOCKS = 'Brave blocks the speech service. Use Chrome, Edge or Safari for voice, or type your notes.';
+const NETWORK_RETRIES = 1;
+const ALTERNATIVES = 3;
 
-export const createRecognition = lang =>
-  Object.assign(new (Recognition())(), { lang, continuous: true, interimResults: true });
+const recognitionIn = scope => scope.SpeechRecognition ?? scope.webkitSpeechRecognition;
+
+export function speechUnavailableReason(scope = globalThis) {
+  if (!recognitionIn(scope)) return NO_RECOGNITION;
+  return scope.navigator?.brave ? BRAVE_BLOCKS : '';
+}
+
+export const canDictate = () => !speechUnavailableReason();
+export const hearsTracks = (scope = globalThis) => 'processLocally' in (recognitionIn(scope)?.prototype ?? {});
+
+export function retryPlan(code, { attempts = 0, onDevice = false } = {}) {
+  if (onDevice && !quiet.has(code)) return { retry: true, onDevice: false };
+  return { retry: code === 'network' && attempts < NETWORK_RETRIES, onDevice };
+}
+
+const onDevice = new Map();
+
+export function checkOnDevice(lang, scope = globalThis) {
+  const Recognition = recognitionIn(scope);
+  if (onDevice.has(lang) || typeof Recognition?.available !== 'function') return;
+  onDevice.set(lang, 'checking');
+  Promise.resolve(Recognition.available({ langs: [lang], processLocally: true }))
+    .then(status => onDevice.set(lang, status))
+    .catch(() => onDevice.set(lang, 'unavailable'));
+}
+
+export const onDeviceStatus = lang => onDevice.get(lang) ?? 'unknown';
+export const onDeviceFailed = lang => onDevice.set(lang, 'unavailable');
+
+export function createRecognition(lang, { local = true } = {}) {
+  checkOnDevice(lang);
+  const recognition = Object.assign(new (recognitionIn(globalThis))(), { lang, continuous: true, interimResults: true, maxAlternatives: ALTERNATIVES });
+  if (local && onDevice.get(lang) === 'available') recognition.processLocally = true;
+  return recognition;
+}
 
 function readSetting(key) {
   try {
@@ -53,6 +89,8 @@ export function savedLanguage() {
 export const saveLanguage = value => saveSetting(LANGUAGE_KEY, value);
 export const savedHandsFree = () => readSetting(HANDS_FREE_KEY) === 'on';
 export const saveHandsFree = on => saveSetting(HANDS_FREE_KEY, on ? 'on' : 'off');
+export const savedReplies = () => readSetting(REPLIES_KEY) !== 'off';
+export const saveReplies = on => saveSetting(REPLIES_KEY, on ? 'on' : 'off');
 
 function supported(tag) {
   const base = tag.split('-')[0];

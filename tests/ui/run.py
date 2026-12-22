@@ -32,6 +32,7 @@ class App:
         self.context = context or browser.new_context(viewport={'width': width, 'height': height}, reduced_motion=motion)
         self.page = self.context.new_page()
         self.page.set_default_timeout(6000)
+        self.page.set_default_navigation_timeout(30000)
         self.errors = []
         self.page.on('pageerror', lambda error: self.errors.append(str(error)))
         self.page.add_init_script(CHECKS)
@@ -62,6 +63,18 @@ STEPS = ['Ready for review', 'Recheck evidence', 'Needs follow-up', 'Finish work
          'Set criteria', 'Verified', 'Check access', 'Check saved data']
 
 
+def check_confirmation(page, check):
+    page.evaluate("say('verifikasi pay satu kosong empat karena semua tes lulus lalu simpan')")
+    page.wait_for_selector('.voice-trace-confirming', timeout=12000)
+    check('voice confirmation')
+    page.click('.voice-confirm button:has-text("No, go back")')
+    page.wait_for_selector('.voice-trace-listening')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('.voice-panel', state='detached')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('dialog', state='detached')
+
+
 def layout(browser, base, widths):
     failures, total = [], 0
     for width in widths:
@@ -78,7 +91,7 @@ def layout(browser, base, widths):
             page.wait_for_timeout(60)
             problems = page.evaluate('checkLayout()')
             marks = page.locator('.brand-mark:visible').all()
-            if len(marks) != (2 if name == 'voice' else 1) or any(mark.locator('path').count() != 3 for mark in marks):
+            if len(marks) != 1 or any(mark.locator('path').count() != 3 for mark in marks):
                 problems.append('NEXUS brand mark missing or malformed')
             if problems:
                 failures.append(f'layout {width}px {name}: {problems}')
@@ -127,8 +140,11 @@ def layout(browser, base, widths):
         page.keyboard.press('Escape')
         page.wait_for_selector('dialog', state='detached')
         page.locator('.toolbar-speak:visible, button[aria-label="Speak to NEXUS"]:visible').first.click()
-        page.wait_for_selector('.voice-body')
+        page.wait_for_selector('.voice-trace-on')
+        page.click('button[aria-label="Voice settings"]')
         check('voice')
+        check_confirmation(page, check)
+        page.locator('.toolbar-speak:visible, button[aria-label="Speak to NEXUS"]:visible').first.click()
         page.click('button:has-text("Write or paste notes")')
         page.wait_for_selector('#plan-notes')
         check('voice notes')
@@ -215,8 +231,11 @@ def theme_and_access(browser, base):
         page.click('.toolbar-speak')
         page.wait_for_selector('.voice-trace-on')
         page.evaluate("say('hello there', { isFinal: false })")
+        page.click('button[aria-label="Voice settings"]')
         check('voice')
         page.evaluate("say('')")
+        check_confirmation(page, check)
+        page.click('.toolbar-speak')
         page.click('.voice-actions button:has-text("Turn into requirements"), .voice-actions button:has-text("Write or paste notes")')
         page.click('.plan-mic')
         check('voice notes')
@@ -517,24 +536,21 @@ def flow_overview_paging(browser, base):
     app.close()
 
 
-def flow_chat_limit(browser, base):
+def flow_many_chats(browser, base):
     app = App(browser, base, slowAi=1)
     page = app.page
     page.wait_for_selector('.hero')
     app.nav('Assistant')
-    for index, question in enumerate(['First slow question', 'Second slow question', 'Third slow question']):
+    for index, question in enumerate(['First slow question', 'Second slow question', 'Third slow question', 'Fourth slow question', 'Fifth slow question']):
         if index:
             page.click('.history .btn-primary')
             page.wait_for_selector('.welcome')
         page.fill('#assistant-input', question)
         page.keyboard.press('Enter')
         page.wait_for_function('count => document.querySelectorAll(".chat-item").length === count', arg=index + 1)
-    statuses = page.locator('.chat-open small').all_inner_texts()
-    expect(statuses.count('Answering') == 2 and statuses.count('Waiting') == 1, f'only 2 chats should answer at once, got {statuses}')
-    expect(page.locator('.msg-wait').is_visible(), 'the waiting chat should say it is waiting')
-    page.wait_for_function('![...document.querySelectorAll(".chat-open small")].some(item => /Answering|Waiting/.test(item.textContent))', timeout=12000)
-    expect(page.evaluate('window.mostAnswering') == 2, f'at most 2 answers should run at once, got {page.evaluate("window.mostAnswering")}')
-    expect(page.inner_text('.safety-waited dd') == '1', 'the wait should be counted')
+    page.wait_for_function('[...document.querySelectorAll(".chat-open small")].filter(item => item.textContent === "Answering").length === 5')
+    page.wait_for_function('![...document.querySelectorAll(".chat-open small")].some(item => item.textContent === "Answering")', timeout=12000)
+    expect(page.evaluate('window.mostAnswering') == 5, f'all 5 answers should run at once, got {page.evaluate("window.mostAnswering")}')
     app.close()
 
 
@@ -628,6 +644,28 @@ def flow_roles(browser, base):
     page = app.page
     page.click('.actor-card:has-text("retry")')
     page.wait_for_selector('.actor-card:has-text("Reviewer")')
+    app.close()
+
+
+def flow_windows_without_network(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    page.wait_for_function("performance.getEntriesByType('resource').some(entry => entry.name.includes('RoleDialog'))")
+    page.wait_for_load_state('networkidle')
+    app.context.set_offline(True)
+    open_roles(page)
+    page.keyboard.press('Escape')
+    page.wait_for_selector('dialog', state='detached')
+    page.click('.toolbar button:has-text("New requirement")')
+    page.wait_for_selector('dialog[open] #summary')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('dialog', state='detached')
+    page.click('.toolbar-speak')
+    page.wait_for_selector('.voice-trace-listening')
+    app.nav('Assistant')
+    page.wait_for_selector('.composer')
+    expect(not app.errors, app.errors)
     app.close()
 
 
@@ -762,10 +800,22 @@ def flow_shared_chat(browser, base):
     ask(other, 'Question from Jonas')
     expect('Jonas Lindqvist' in other.locator('.turn-mine .msg-meta').last.inner_text(), 'the asker should be named')
 
+    other.evaluate('window.holdAnswers()')
+    for question in ['Jonas asks one', 'Jonas asks two']:
+        other.fill('#assistant-input', question)
+        other.keyboard.press('Enter')
+        other.wait_for_selector(f'.msg-user p:text-is("{question}")')
+    expect(other.locator('.msg-busy').count() == 2, 'both questions should be answered at the same time')
     page.evaluate("window.dispatchEvent(new Event('focus'))")
+    page.wait_for_selector('.msg-busy:has-text("Jonas Lindqvist is asking the assistant")')
+    ask(page, 'Question from Amira meanwhile')
+    other.evaluate('window.releaseAnswers()')
+    other.wait_for_selector('.msg-assistant:has-text("Shared answer to: Jonas asks two")')
+    page.wait_for_selector('.turn-peer:has-text("Jonas asks two")', timeout=8000)
+    page.wait_for_selector('.msg-busy', state='detached')
     page.wait_for_selector('.turn-peer .msg-meta:has-text("Jonas Lindqvist")')
     expect('Today, ' in page.locator('.turn-peer .msg-meta').last.inner_text(), 'a teammate question should show its time')
-    expect(page.locator('.turn-mine').count() == 1, 'own and other questions should be told apart')
+    expect(page.locator('.turn-mine').count() == 2 and page.locator('.turn-peer').count() == 3, 'own and other questions should be told apart')
 
     page.click('.chat-head button:text-is("Access")')
     page.click('.chip:text-is("Product owner")')
@@ -806,7 +856,7 @@ def flow_shared_failure(browser, base):
     expect(page.locator('.turn-mine:has-text("First")').is_visible(), 'a chat should stay open while storage catches up')
     page.fill('#assistant-input', 'please fail')
     page.keyboard.press('Enter')
-    page.wait_for_selector('.msg-error:has-text("usage limit")')
+    page.wait_for_selector('.msg-error:has-text("Too many AI requests")')
     page.click('.msg-error button')
     page.wait_for_selector('.msg-assistant:has-text("Shared answer to: please fail")')
     expect(page.locator('.msg-error').count() == 0, 'a retry should replace the error')
@@ -872,7 +922,9 @@ def flow_voice_to_jira(browser, base):
     page.wait_for_selector('.hero')
     page.click('.toolbar-speak')
     page.click('button:has-text("Write or paste notes")')
-    page.select_option('#plan-language', 'id-ID')
+    page.click('#plan-language')
+    page.keyboard.type('indo')
+    page.click('.plan-voice .dropdown-option-active:has-text("Indonesian (Indonesia)")')
     page.click('.plan-mic')
     page.evaluate("say('pelanggan ingin mengunduh faktur')")
     page.evaluate("say('satu berkas untuk setiap bulan')")
@@ -904,7 +956,7 @@ def flow_voice_limits(browser, base):
     page = app.page
     page.wait_for_selector('.hero')
     page.click('.toolbar-speak')
-    page.wait_for_selector('.voice-body:has-text("no speech recognition")')
+    page.wait_for_selector('.voice-panel:has-text("no speech recognition")')
     page.click('button:has-text("Write or paste notes")')
     page.wait_for_selector('.plan-part:has-text("no speech recognition")')
     expect(page.locator('.mic').count() == 0, 'no microphone should be offered without support')
@@ -916,14 +968,15 @@ def flow_voice_limits(browser, base):
     page = app.page
     page.wait_for_selector('.hero')
     page.click('.toolbar-speak')
-    page.wait_for_selector('.voice-body [role="alert"]:has-text("microphone is blocked")')
+    page.wait_for_selector('.voice-panel [role="alert"]:has-text("microphone is blocked")')
     expect(page.locator('.voice-trace-on').count() == 0, 'listening should stop when the microphone is blocked')
     app.close()
     app = App(browser, base)
     page = app.page
     page.wait_for_selector('.hero')
     app.nav('Assistant')
-    page.select_option('.composer .mic-language', 'en-US')
+    page.click('.composer .lang-select .dropdown-trigger')
+    page.click('.composer .dropdown-option:has-text("American English")')
     page.click('.composer .mic')
     page.evaluate("say('what blocks the release')")
     page.wait_for_function("document.querySelector('#assistant-input').value === 'what blocks the release'")
@@ -931,7 +984,7 @@ def flow_voice_limits(browser, base):
     page.reload()
     page.wait_for_selector('.hero')
     app.nav('Assistant')
-    expect(page.locator('.composer .mic-language').input_value() == 'en-US', 'the language should be remembered')
+    expect(page.inner_text('.composer .lang-select .dropdown-label') == 'American English', 'the language should be remembered')
     app.close()
 
 
@@ -943,27 +996,39 @@ def flow_hey_nexus(browser, base):
     expect(page.evaluate('!window.recognition'), 'nothing should listen before the user turns it on')
     page.click('.toolbar-speak')
     page.wait_for_selector('.voice-trace-on')
-    page.click('.voice-switch input')
+    page.click('button[aria-label="Voice settings"]')
+    page.click('.voice-switch:has-text("Hey NEXUS") input')
     page.keyboard.press('Escape')
-    page.wait_for_selector('dialog', state='detached')
+    page.wait_for_selector('.voice-panel', state='detached')
     page.wait_for_selector('.toolbar-speak:has-text("Hey NEXUS")')
     page.evaluate("say('we talked about the next release')")
     page.wait_for_timeout(150)
-    expect(page.locator('dialog').count() == 0, 'ordinary talk should not open NEXUS')
+    expect(page.locator('.voice-panel').count() == 0, 'ordinary talk should not open NEXUS')
     page.evaluate("say('hey nexus', { isFinal: false })")
     page.evaluate("say('hey nexus what blocks', { isFinal: false })")
     page.wait_for_timeout(700)
-    expect(page.locator('dialog').count() == 0, 'an unfinished sentence should not be cut off')
+    expect(page.locator('.voice-panel').count() == 0, 'an unfinished sentence should not be cut off')
     page.evaluate("say('hey nexus what blocks the release')")
-    page.wait_for_selector('.voice-transcript:has-text("what blocks the release")')
     page.wait_for_selector('.msg-user p:text-is("what blocks the release")')
+    page.wait_for_selector('.voice-transcript:has-text("Two things block the release")')
+    expect(page.evaluate('window.spokenAloud[0][1]').startswith('Two things block the release') or 'Two things' in page.evaluate('window.spokenAloud[0][1]'), 'the answer should be read aloud')
+    page.wait_for_selector('.voice-head h2:text-is("Listening")')
+    page.evaluate("say('stop listening')")
+    page.wait_for_selector('.voice-panel', state='detached')
     page.wait_for_selector('.toolbar-speak:has-text("Hey NEXUS")')
     page.evaluate("Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange'))")
     page.wait_for_function('!window.recognition')
     page.evaluate("Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange'))")
     page.wait_for_function('Boolean(window.recognition)')
+    page.click('.composer .mic')
+    page.wait_for_selector('.toolbar-speak:text-is("Speak")')
+    page.evaluate("say('typed by voice')")
+    page.wait_for_function("document.querySelector('#assistant-input').value === 'typed by voice'")
+    page.click('.composer .mic')
+    page.wait_for_selector('.toolbar-speak:has-text("Hey NEXUS")')
     page.click('.toolbar-speak')
-    page.click('.voice-switch input')
+    page.click('button[aria-label="Voice settings"]')
+    page.click('.voice-switch:has-text("Hey NEXUS") input')
     page.keyboard.press('Escape')
     page.wait_for_selector('.toolbar-speak:has-text("Speak")')
     page.wait_for_timeout(500)
@@ -980,38 +1045,151 @@ def flow_hey_nexus(browser, base):
     app.close()
 
 
+def start_voice(app, lang='en-US'):
+    app.page.wait_for_selector('.hero')
+    app.page.evaluate("lang => localStorage.setItem('nexus.spoken-language', lang)", lang)
+    app.page.click('.toolbar-speak')
+    app.page.wait_for_selector('.voice-trace-listening')
+
+
 def speak(page, words):
-    page.click('.toolbar-speak')
-    page.wait_for_selector('.voice-trace-on')
+    page.wait_for_function("document.querySelector('.voice-trace-listening, .voice-trace-confirming') && window.recognition")
     page.evaluate('words => say(words)', words)
+
+
+def flow_voice_one_microphone(browser, base):
+    app = App(browser, base)
+    page = app.page
+    start_voice(app)
+    speak(page, 'open the assistant')
+    page.wait_for_selector('.composer .mic')
+    page.click('.composer .mic')
+    page.wait_for_selector('.voice-head h2:text-is("Not listening")')
+    page.evaluate("say('typed by voice')")
+    page.wait_for_function("document.querySelector('#assistant-input').value === 'typed by voice'")
+    page.click('button[aria-label="Listen again"]')
+    page.wait_for_selector('.voice-trace-listening')
+    expect(page.locator('.composer .mic-on').count() == 0, 'only one microphone should listen at a time')
+    speak(page, 'open requirements')
+    page.wait_for_selector('.req-card')
+    expect(not app.errors, app.errors)
+    app.close()
 
 
 def flow_voice_commands(browser, base):
     app = App(browser, base)
     page = app.page
-    page.wait_for_selector('.hero')
-    speak(page, 'buka persyaratan')
+    start_voice(app)
+    speak(page, 'open requirements')
     page.wait_for_selector('.req-card')
+    speak(page, 'open pay 104')
+    page.wait_for_selector('.profile .hero-tag:text-is("PAY-104")')
+    speak(page, 'sign off history')
+    page.wait_for_selector('.tab-on:has-text("Sign-off history")')
+    speak(page, 'next requirement')
+    page.wait_for_function("!document.querySelector('.crumb-current').textContent.includes('PAY-104')")
+    speak(page, 'back')
+    page.wait_for_selector('.req-card')
+    speak(page, 'scroll down')
+    page.wait_for_function('document.scrollingElement.scrollTop > 0')
+    expect(page.evaluate('!window.voiceRequests'), 'simple commands should not need the AI')
     speak(page, 'add evidence for pay one oh four')
-    page.wait_for_selector('dialog[open] #note')
+    page.wait_for_selector('dialog[open] #note', timeout=9000)
     expect(page.input_value('#note') == 'Cancelled on two phones, the cart stayed.', 'the spoken result should be filled in')
     expect('PAY-104' in page.inner_text('.crumbs'), 'the right requirement should be open')
-    page.keyboard.press('Escape')
+    expect(page.locator('dialog .voice-panel').is_visible(), 'voice should keep working inside a dialog')
+    request = page.evaluate('window.voiceRequests[0]')
+    expect('"key":"PAY-104"' in request and '"name":"New requirement"' in request and 'Close voice' not in request, 'the AI should get the requirements and the visible controls')
+    speak(page, 'observed verification result cancelled on three phones and the cart stayed')
+    page.wait_for_function("document.querySelector('#note').value === 'cancelled on three phones and the cart stayed'")
+    speak(page, 'cancel')
     page.wait_for_selector('dialog', state='detached')
-    speak(page, 'verify pay one oh four')
-    page.wait_for_selector('dialog[open] textarea')
-    expect(page.locator('dialog input[value="verified"]').is_checked(), 'the spoken decision should be selected')
-    page.wait_for_timeout(300)
-    expect(page.locator('dialog[open]').count() == 1 and page.locator('.callout-ok').count() == 0, 'a decision should never be saved without a click')
-    page.keyboard.press('Escape')
+    expect(page.locator('.voice-panel').is_visible(), 'voice should stay open after a dialog closes')
+    speak(page, 'numbers')
+    page.wait_for_selector('.voice-number')
+    numbers = page.locator('.voice-number').count()
+    expect(numbers > 15, f'every visible control should get a number, got {numbers}')
+    index = page.evaluate("""() => {
+      const target = [...document.querySelectorAll('button')].find(item => item.textContent === 'Edit criteria').getBoundingClientRect();
+      return 1 + [...document.querySelectorAll('.voice-number')].findIndex(item => Math.abs(item.getBoundingClientRect().left - target.left + 6) < 2 && Math.abs(item.getBoundingClientRect().top - target.top + 8) < 2);
+    }""")
+    speak(page, f'number {index}')
+    page.wait_for_selector('dialog[open] #criteria')
+    expect(page.locator('.voice-number').count() == 0, 'the numbers should go away after a choice')
+    speak(page, 'close')
     page.wait_for_selector('dialog', state='detached')
-    app.nav('Assistant')
-    page.click('.history .btn-primary')
-    page.fill('#assistant-input', 'verify PAY-112')
-    page.keyboard.press('Enter')
-    page.wait_for_selector('dialog[open] textarea')
-    expect(page.locator('dialog input[value="verified"]:checked').count() == 0, 'an unfinished requirement cannot be prepared as verified')
+    speak(page, 'hapus semuanya')
+    page.wait_for_selector('.voice-transcript:has-text("I did not find that")', timeout=9000)
+    speak(page, 'new requirement')
+    page.wait_for_selector('dialog[open] #summary')
+    speak(page, 'save')
+    page.wait_for_selector('.voice-transcript:has-text("Fill in Summary first.")', timeout=12000)
+    speak(page, 'jira project payments')
+    page.wait_for_selector('dialog .dropdown-label:has-text("Payments")')
     expect(not app.errors, app.errors)
+    app.close()
+
+
+def flow_voice_confirm(browser, base):
+    app = App(browser, base)
+    page = app.page
+    start_voice(app, 'id-ID')
+    speak(page, 'verifikasi pay satu kosong empat karena semua tes lulus lalu simpan')
+    page.wait_for_selector('.voice-confirm h2:text-is("Save decision?")', timeout=12000)
+    details = page.inner_text('.voice-details')
+    expect('Verify requirement' in details and 'Semua tes lulus di staging.' in details, f'the confirmation should show what will be saved, got {details}')
+    page.wait_for_selector('.voice-trace-confirming')
+    expect(['id-ID', 'Save decision? Bilang ya atau tidak.'] in page.evaluate('window.spokenAloud'), 'the confirmation should be read aloud in the spoken language')
+    speak(page, 'kita lihat dulu ya hasil dari tim yang lain sebelum lanjut')
+    page.wait_for_timeout(200)
+    expect(page.locator('.voice-confirm').count() == 1 and page.locator('.callout-ok').count() == 0, 'a longer sentence should not confirm')
+    speak(page, 'jangan')
+    page.wait_for_selector('.voice-confirm', state='detached')
+    page.wait_for_selector('.voice-transcript:has-text("Dibatalkan")')
+    expect(page.locator('dialog[open] textarea').count() == 1 and page.locator('.callout-ok').count() == 0, 'no should keep the form and save nothing')
+    speak(page, 'simpan')
+    page.wait_for_selector('.voice-confirm')
+    speak(page, 'ya')
+    page.wait_for_selector('.callout-ok:has-text("Reviewer decision saved")')
+    page.wait_for_selector('.voice-transcript:has-text("Selesai")')
+    speak(page, 'buatkan tugas uji beban untuk pay seratus dua belas')
+    page.wait_for_selector('dialog[open] #summary', timeout=9000)
+    expect(page.input_value('#summary') == 'Uji beban pengembalian dana', 'the task should be filled in')
+    speak(page, 'ganti ringkasannya jadi uji beban besar')
+    page.wait_for_function("document.querySelector('#summary').value === 'Uji beban besar'", timeout=9000)
+    page.wait_for_selector('.dropdown-label:text-is("Story")')
+    speak(page, 'simpan')
+    page.wait_for_selector('.voice-confirm h2:text-is("Create and link?")')
+    page.click('.voice-confirm button:has-text("Yes, create and link")')
+    page.wait_for_selector('.callout-ok:has-text("Delivery work linked")')
+    expect(app.calls('create')[-1]['summary'] == 'Uji beban besar', 'a click should confirm as well')
+    expect(not app.errors, app.errors)
+    app.close()
+
+
+def flow_voice_evidence(browser, base):
+    app = App(browser, base)
+    page = app.page
+    start_voice(app)
+    page.evaluate("say('check the evidence')")
+    page.wait_for_selector('.voice-transcript:has-text("I did not find that")', timeout=9000)
+    app.close()
+    app = App(browser, base)
+    page = app.page
+    start_voice(app)
+    speak(page, 'check the evidence of pay 104')
+    page.wait_for_selector('.voice-transcript:has-text("The AI found no problem in 3 of 3.")')
+    expect(any('found no problem' in words for _, words in page.evaluate('window.spokenAloud')), 'the evidence result should be read aloud')
+    expect('PAY-104' in page.inner_text('.crumbs'), 'the requirement should be open')
+    page.click('button[aria-label="Voice settings"]')
+    page.click('.voice-switch:has-text("Read replies aloud") input')
+    before = page.evaluate('window.spokenAloud.length')
+    speak(page, 'show numbers')
+    page.wait_for_selector('.voice-number')
+    expect(page.evaluate('window.spokenAloud.length') == before, 'replies should stay silent when turned off')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('.voice-number', state='detached')
+    expect(page.locator('.voice-panel').is_visible(), 'Escape should first clear the numbers')
     app.close()
 
 
@@ -1023,30 +1201,44 @@ def flow_spoken_language(browser, base):
     page.wait_for_selector('.hero')
     page.click('.toolbar-speak')
     page.wait_for_function("window.spokenLanguage === 'id-ID'")
-    expect('Automatic (Indonesian)' in page.locator('.voice-language option').first.inner_text(), 'the guessed language should be shown')
+    page.click('button[aria-label="Voice settings"]')
+    expect(page.inner_text('.voice-language .dropdown-label') == 'Automatic (Indonesian)', 'the guessed language should be shown')
     page.evaluate("say('wat bloks de rilis', { confidence: 0.2 })")
     page.wait_for_function("window.spokenLanguage === 'en-US'")
-    page.wait_for_selector('.voice-body:has-text("Say it again, now in English")')
+    page.wait_for_selector('.voice-panel:has-text("Say it again, now in English")')
     expect('bloks' not in page.inner_text('.voice-transcript'), 'unclear words should not be kept')
-    page.select_option('.voice-language select', 'ja-JP')
+    page.click('.voice-language .dropdown-trigger')
+    page.click('.voice-language .dropdown-option:has-text("Japanese (Japan)")')
     page.wait_for_function("window.spokenLanguage === 'ja-JP'")
     expect(not app.errors, app.errors)
     app.close()
 
 
-def flow_tab_title(browser, base):
+def flow_pull_requests(browser, base):
     app = App(browser, base)
     page = app.page
     page.wait_for_selector('.hero')
-    page.wait_for_function('document.title === "Release overview - NEXUS"')
     app.nav('Requirements')
-    page.wait_for_function('document.title === "Requirements - NEXUS"')
+    page.wait_for_selector('.req-card')
+    page.fill('#req-search', page.evaluate('window.linkedTask'))
+    page.wait_for_function("document.querySelectorAll('.req-card').length === 1")
+    page.click('.req-card .row-btn')
+    page.wait_for_selector('.pull-requests li:has-text("#42 Add refund endpoint")')
+    expect(page.locator('.pull-requests .lozenge').all_inner_texts() == ['Open', 'Merged'], 'each pull request should show its status')
+    page.wait_for_selector('.code-note:has-text("2 pull requests found")')
+    page.click('.pull-requests a:has-text("#42")')
+    expect(['open', 'https://github.com/acme/payments/pull/42'] in page.evaluate('window.testCalls'), 'the link should open the pull request')
+    expect(not app.errors, app.errors)
+    app.close()
+    app = App(browser, base, noCode=1)
+    app.page.wait_for_selector('.hero')
     app.open_step('Ready for review')
-    page.wait_for_function('/^PAY-[0-9]+ .+ - NEXUS$/.test(document.title)')
+    app.page.wait_for_selector('.code-note:has-text("No linked pull requests")')
+    expect(app.page.locator('.pull-requests').count() == 0, 'tasks without pull requests should stay clean')
     app.close()
 
 
-FLOWS = [flow_hey_nexus, flow_voice_commands, flow_spoken_language, flow_voice_to_jira, flow_voice_limits, flow_shared_chat, flow_shared_chat_without_access, flow_message_details, flow_shared_failure, flow_agent, flow_smooth_ai_check, flow_welcome, flow_roles, flow_role_edges, flow_card_actions, flow_tab_title, flow_overview_paging, flow_chat_limit, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
+FLOWS = [flow_hey_nexus, flow_voice_commands, flow_voice_confirm, flow_voice_evidence, flow_voice_one_microphone, flow_spoken_language, flow_voice_to_jira, flow_voice_limits, flow_shared_chat, flow_shared_chat_without_access, flow_message_details, flow_shared_failure, flow_agent, flow_smooth_ai_check, flow_welcome, flow_roles, flow_role_edges, flow_windows_without_network, flow_card_actions, flow_pull_requests, flow_overview_paging, flow_many_chats, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
 
 
 def flows(browser, base):

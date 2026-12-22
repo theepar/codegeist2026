@@ -3,15 +3,20 @@ import { reducedMotion } from './lib/motion.js';
 
 const NODES = 9;
 const WIDTH = 360;
-const MIDDLE = 48;
+const MIDDLE = 36;
 const SPACE = WIDTH / (NODES + 1);
 const REST = 3;
-const REACH = 34;
+const REACH = 26;
 const SMOOTHING = 0.14;
 const IDLE_LEVEL = 0.12;
 
 const xOf = index => SPACE * (index + 1);
 const reach = index => Math.sin((Math.PI * (index + 1)) / (NODES + 1));
+
+const ownLevel = {
+  speaking: time => 0.45 + 0.3 * Math.sin(time / 190) * Math.sin(time / 70),
+  working: time => 0.2 + 0.12 * Math.sin(time / 320),
+};
 
 function curve(points) {
   return points.slice(1).reduce((path, [x, y], index) => {
@@ -21,69 +26,44 @@ function curve(points) {
   }, 'M' + points[0].join(' '));
 }
 
-async function openMeter() {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  const context = new AudioContext();
-  const analyser = Object.assign(context.createAnalyser(), { fftSize: 512 });
-  context.createMediaStreamSource(stream).connect(analyser);
-  const samples = new Float32Array(analyser.fftSize);
-  return {
-    read: () => {
-      analyser.getFloatTimeDomainData(samples);
-      return Math.min(1, Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length) * 7);
-    },
-    close: () => {
-      stream.getTracks().forEach(track => track.stop());
-      context.close();
-    },
-  };
-}
-
-export function VoiceTrace({ listening, heard }) {
+export function VoiceTrace({ phase, heard, level }) {
   const line = useRef(null);
   const nodes = useRef([]);
   const nudge = useRef(0);
+  const current = useRef({});
+  current.current = { phase, level };
+  const on = phase !== 'off';
 
   useEffect(() => {
     if (heard) nudge.current = 0.7;
   }, [heard]);
 
   useEffect(() => {
-    if (!listening || reducedMotion()) return undefined;
-    let meter = null;
-    let closed = false;
-    let level = 0;
+    if (!on || reducedMotion()) return undefined;
+    let shown = 0;
     let frame = 0;
-    openMeter().then(opened => {
-      if (closed) opened.close();
-      else meter = opened;
-    }).catch(error => console.warn('The voice line follows the transcript instead of the volume.', error));
-
     const draw = time => {
       nudge.current *= 0.94;
-      const target = Math.max(meter ? meter.read() : nudge.current, IDLE_LEVEL);
-      level += (target - level) * SMOOTHING;
+      const heardLevel = () => current.current.level() ?? nudge.current;
+      const target = Math.max((ownLevel[current.current.phase] ?? heardLevel)(time), IDLE_LEVEL);
+      shown += (target - shown) * SMOOTHING;
       const points = Array.from({ length: NODES }, (_, index) => [
         xOf(index),
-        MIDDLE + Math.sin(time / 260 + index * 1.1) * (REST + level * REACH) * reach(index),
+        MIDDLE + Math.sin(time / 260 + index * 1.1) * (REST + shown * REACH) * reach(index),
       ]);
       line.current.setAttribute('d', curve([[0, MIDDLE], ...points, [WIDTH, MIDDLE]]));
       nodes.current.forEach((node, index) => {
         node.setAttribute('cy', points[index][1]);
-        node.setAttribute('r', 5 + level * 5 * reach(index));
+        node.setAttribute('r', 5 + shown * 5 * reach(index));
       });
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
-    return () => {
-      closed = true;
-      cancelAnimationFrame(frame);
-      meter?.close();
-    };
-  }, [listening]);
+    return () => cancelAnimationFrame(frame);
+  }, [on]);
 
   return (
-    <svg className={'voice-trace' + (listening ? ' voice-trace-on' : '')} viewBox={'0 0 ' + WIDTH + ' ' + MIDDLE * 2} aria-hidden="true">
+    <svg className={'voice-trace' + (on ? ' voice-trace-on voice-trace-' + phase : '')} viewBox={'0 0 ' + WIDTH + ' ' + MIDDLE * 2} aria-hidden="true">
       <path ref={line} d={'M0 ' + MIDDLE + ' H' + WIDTH} />
       {Array.from({ length: NODES }, (_, index) => (
         <circle

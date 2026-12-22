@@ -1,8 +1,10 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { router } from '@forge/bridge';
 import { Overview } from './Overview.jsx';
 import { Sidebar, views } from './Sidebar.jsx';
 import { ProjectPicker, Topbar } from './Topbar.jsx';
 import { Icon } from './ui.jsx';
+import { cleanAction } from './lib/actions.js';
 import { smoothly } from './lib/motion.js';
 import { plural } from './lib/format.js';
 import { defaultQueues } from './lib/queues.js';
@@ -10,7 +12,7 @@ import { useChats } from './lib/useChats.js';
 import { useRoles } from './lib/useRoles.js';
 import { savedHandsFree, saveHandsFree } from './lib/speech.js';
 import { useWakeWord } from './lib/useWakeWord.js';
-import { setWindowTitle } from './lib/windowTitle.js';
+import { spotlight } from './lib/voiceControls.js';
 import { currentUser, dashboard, detail, loadQueues, projects } from './lib/jira.js';
 
 const notices = {
@@ -29,14 +31,28 @@ function mergeBoard(board, result, project) {
   return { ...board, rows: board.rows.map(row => (row.issue.key === result.row.issue.key ? result.row : row)) };
 }
 
-const Assistant = lazy(() => import('./Assistant.jsx').then(module => ({ default: module.Assistant })));
-const Detail = lazy(() => import('./Detail.jsx').then(module => ({ default: module.Detail })));
-const Dialog = lazy(() => import('./Dialog.jsx').then(module => ({ default: module.Dialog })));
-const Requirements = lazy(() => import('./Requirements.jsx').then(module => ({ default: module.Requirements })));
-const PlanDialog = lazy(() => import('./PlanDialog.jsx').then(module => ({ default: module.PlanDialog })));
-const VoiceDialog = lazy(() => import('./VoiceDialog.jsx').then(module => ({ default: module.VoiceDialog })));
-const RoleDialog = lazy(() => import('./RoleDialog.jsx').then(module => ({ default: module.RoleDialog })));
-const QueueEditor = lazy(() => import('./QueueEditor.jsx').then(module => ({ default: module.QueueEditor })));
+const parts = {
+  Assistant: () => import('./Assistant.jsx'),
+  Detail: () => import('./Detail.jsx'),
+  Dialog: () => import('./Dialog.jsx'),
+  Requirements: () => import('./Requirements.jsx'),
+  PlanDialog: () => import('./PlanDialog.jsx'),
+  VoicePanel: () => import('./VoicePanel.jsx'),
+  RoleDialog: () => import('./RoleDialog.jsx'),
+  QueueEditor: () => import('./QueueEditor.jsx'),
+};
+const part = name => lazy(() => parts[name]().then(module => ({ default: module[name] })));
+const Assistant = part('Assistant');
+const Detail = part('Detail');
+const Dialog = part('Dialog');
+const Requirements = part('Requirements');
+const PlanDialog = part('PlanDialog');
+const VoicePanel = part('VoicePanel');
+const RoleDialog = part('RoleDialog');
+const QueueEditor = part('QueueEditor');
+
+const loadParts = () => Promise.all(Object.values(parts).map(load => load()))
+  .catch(error => console.warn('Part of NEXUS will load when it is opened.', error));
 
 function Loading() {
   return (
@@ -68,10 +84,17 @@ export function App() {
   const [roles, setRoles, retryRoles] = useRoles();
   const [choosingRole, setChoosingRole] = useState(false);
   const [handsFree, setHandsFree] = useState(savedHandsFree);
+  const [voice, setVoice] = useState(null);
+  const [asked, setAsked] = useState(0);
   const command = useRef(null);
   const [chatState, chatStore] = useChats(actor?.accountId, view === 'assistant' && !key, suggestion => command.current(suggestion));
 
   const rows = board?.rows ?? [];
+  const ready = Boolean(board);
+
+  useEffect(() => {
+    if (ready) loadParts();
+  }, [ready]);
 
   useEffect(() => {
     let active = true;
@@ -171,6 +194,7 @@ export function App() {
   });
 
   const send = (question, options) => {
+    setAsked(count => count + 1);
     const begin = () => { chatStore.send(question, project, options); };
     if (view === 'assistant' && !key) {
       begin();
@@ -183,20 +207,36 @@ export function App() {
     });
   };
   const askInNewChat = question => send(question, { fresh: true });
+  const askAloud = question => new Promise(resolve => {
+    send(question, { fresh: chatState.busy.includes(chatState.activeId), replied: resolve });
+  });
 
   const openFor = (target, nextAction) => {
     setPending({ key: target, action: nextAction });
     select(target);
   };
 
+  const parentOf = target => rows.find(item => item.issue.key === target) ?? rows.find(item => item.work.some(work => work.key === target));
+
   const changeStatus = target => {
-    const parent = rows.find(item => item.issue.key === target) ?? rows.find(item => item.work.some(work => work.key === target));
+    const parent = parentOf(target);
     if (!parent) return;
     openFor(parent.issue.key, { kind: 'transition', issue: parent.issue.key === target ? parent.issue : parent.work.find(work => work.key === target) });
   };
 
+  const showTask = target => {
+    const parent = parentOf(target);
+    if (!parent) return;
+    select(parent.issue.key);
+    spotlight('[data-work="' + target + '"]');
+  };
+
   const runners = {
     open: ({ key: target }) => select(target),
+    open_task: ({ key: target }) => showTask(target),
+    open_in_jira: ({ key: target }) => { router.open('/browse/' + target).catch(error => console.warn('Jira did not open.', error)); },
+    check_evidence: ({ key: target }) => select(target),
+    create_task: ({ key: target, summary }) => openFor(target, { kind: 'work', prefill: { mode: 'new', summary } }),
     go: ({ view: next }) => goto(next, next === 'requirements' ? 'all' : undefined),
     create_requirement: ({ summary, criteria }) => open({ kind: 'new', prefill: { summary, criteria } }),
     suggest_criteria: ({ key: target, criteria }) => openFor(target, { kind: 'criteria', prefill: { criteria } }),
@@ -212,6 +252,30 @@ export function App() {
     if (view === 'assistant' && !key && !action) run(suggestion);
   };
 
+  const showOnly = change => {
+    open(null);
+    setEditingQueues(false);
+    setChoosingRole(false);
+    change();
+  };
+  const act = step => {
+    if (step.type === 'back') {
+      showOnly(() => goto(key ? 'requirements' : 'overview'));
+      return 'Back';
+    }
+    if (step.type === 'search') {
+      showOnly(() => {
+        goto('requirements', 'all');
+        setQuery(step.text);
+      });
+      return 'Search: ' + step.text;
+    }
+    const suggestion = cleanAction(step, { requirement: target => rows.some(item => item.issue.key === target), issue: target => Boolean(parentOf(target)) });
+    if (!suggestion) return null;
+    showOnly(() => run(suggestion));
+    return suggestion.label;
+  };
+
   const row = key ? state.row ?? board?.rows.find(item => item.issue.key === key) : undefined;
   const data = key ? undefined : state.data ?? board;
   const choices = board?.choices ?? [];
@@ -220,17 +284,13 @@ export function App() {
   const stale = Boolean(data) && board?.project !== project;
   const loading = !state.row && !state.data && !state.error;
   const title = key ? 'Requirement detail' : views.find(item => item.id === view).label;
-  const tabTitle = key ? [key, row?.issue.fields.summary].filter(Boolean).join(' ') : title;
   const openRoles = () => (roles?.error ? retryRoles() : setChoosingRole(true));
   const needsRole = Boolean(roles?.roles) && !roles.mine;
-  const canListen = Boolean(board) && !action && !needsRole && !choosingRole && !editingQueues;
-  const awake = useWakeWord(handsFree && canListen, spoken => open({ kind: 'voice', first: spoken }));
+  const awake = useWakeWord(handsFree && ready && !voice, spoken => setVoice({ first: spoken }));
   const changeHandsFree = on => {
     saveHandsFree(on);
     setHandsFree(on);
   };
-
-  useEffect(() => { setWindowTitle(tabTitle); }, [tabTitle]);
 
   return (
     <div className={'shell' + (collapsed ? ' shell-collapsed' : '') + (collapsed === null ? '' : ' shell-toggled')}>
@@ -239,7 +299,7 @@ export function App() {
         filter={filter}
         queues={queues}
         rows={rows}
-        ready={Boolean(board)}
+        ready={ready}
         actor={actor}
         collapsed={collapsed}
         toggle={() => setCollapsed(value => !value)}
@@ -269,6 +329,7 @@ export function App() {
           leave={() => goto('requirements')}
           refresh={refresh}
           open={open}
+          speak={() => setVoice({ first: '' })}
           awake={awake}
         />
 
@@ -287,7 +348,7 @@ export function App() {
 
           <Suspense fallback={<Loading />}>
           {view === 'assistant' && !key ? (
-            <Assistant state={chatState} store={chatStore} rows={rows} project={project} send={send} run={run} select={select} actor={actor} roles={roles} />
+            <Assistant state={chatState} store={chatStore} rows={rows} project={project} send={send} run={run} select={select} actor={actor} roles={roles} asked={asked} />
           ) : state.error ? (
             <div className="callout callout-warn" role="alert">
               <div className="callout-body">
@@ -368,23 +429,10 @@ export function App() {
           close={() => setChoosingRole(false)}
         />
       )}
-      {action?.kind === 'voice' && (
-        <VoiceDialog
-          first={action.first ?? ''}
-          ask={spoken => {
-            open(null);
-            send(spoken);
-          }}
-          plan={notes => open({ kind: 'plan', notes })}
-          close={() => open(null)}
-          handsFree={handsFree}
-          setHandsFree={changeHandsFree}
-        />
-      )}
       {action?.kind === 'plan' && (
         <PlanDialog first={action.notes ?? ''} project={project} projects={choices} close={() => open(null)} saved={planned} />
       )}
-      {action && !['plan', 'voice'].includes(action.kind) && (
+      {action && action.kind !== 'plan' && (
         <Dialog
           key={action.kind + (action.index ?? '') + (action.issue?.key ?? '') + (action.prefill ? 'p' : '')}
           action={action}
@@ -394,6 +442,22 @@ export function App() {
           close={() => open(null)}
           saved={saved}
           actor={actor}
+        />
+      )}
+      {voice && (
+        <VoicePanel
+          first={voice.first}
+          openKey={key}
+          requirements={rows.map(item => ({
+            key: item.issue.key, summary: item.issue.fields.summary, stage: item.stage,
+            tasks: item.work.map(work => ({ key: work.key, summary: work.fields.summary })),
+          }))}
+          act={act}
+          ask={askAloud}
+          plan={notes => open({ kind: 'plan', notes })}
+          close={() => setVoice(null)}
+          handsFree={handsFree}
+          setHandsFree={changeHandsFree}
         />
       )}
       </Suspense>

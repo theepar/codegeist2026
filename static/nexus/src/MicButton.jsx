@@ -1,14 +1,21 @@
 import React from 'react';
+import { Dropdown } from './Dropdown.jsx';
 import { Icon } from './ui.jsx';
 import { AUTOMATIC, canDictate, languageName, languages } from './lib/speech.js';
 import { useDictation } from './lib/useDictation.js';
 
-export function LanguageSelect({ dictation, id }) {
+export function LanguageSelect({ dictation, id, labelledBy, compact = false }) {
+  const automatic = { value: AUTOMATIC, label: 'Automatic (' + languageName(dictation.spoken.split('-')[0]) + ')' };
   return (
-    <select id={id} className="mic-language" aria-label="Spoken language" value={dictation.language} onChange={event => dictation.choose(event.target.value)}>
-      <option value={AUTOMATIC}>Automatic ({languageName(dictation.spoken.split('-')[0])})</option>
-      {languages.map(language => <option key={language.value} value={language.value}>{language.label}</option>)}
-    </select>
+    <Dropdown
+      id={id}
+      className={'lang-select' + (compact ? ' lang-compact' : '')}
+      value={dictation.language}
+      options={[automatic, ...languages]}
+      onChange={dictation.choose}
+      labelledBy={labelledBy}
+      label="Spoken language"
+    />
   );
 }
 
@@ -33,7 +40,7 @@ export function QuestionMic({ add }) {
   if (!canDictate()) return null;
   return (
     <>
-      <LanguageSelect dictation={dictation} />
+      <LanguageSelect dictation={dictation} compact />
       <MicToggle dictation={dictation} />
       <span className="sr" role="status">{dictation.error || dictation.notice || dictation.interim}</span>
     </>

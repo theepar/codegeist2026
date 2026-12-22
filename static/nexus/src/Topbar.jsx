@@ -35,7 +35,7 @@ export function ProjectPicker({ id, project, choices, change }) {
   );
 }
 
-export function Topbar({ title, scope, issueKey, rows, picker, loading, query, setQuery, search, select, leave, refresh, open, awake, roles, openRoles }) {
+export function Topbar({ title, scope, issueKey, rows, picker, loading, query, setQuery, search, select, leave, refresh, open, speak, awake, roles, openRoles }) {
   const submit = event => {
     event.preventDefault();
     search();
@@ -47,7 +47,7 @@ export function Topbar({ title, scope, issueKey, rows, picker, loading, query, s
         <button type="button" className="btn btn-sm role-switch" disabled={!roles} aria-label={'Your role: ' + roleLabel(roles)} onClick={openRoles}>
           <span>{roleLabel(roles)}</span>
         </button>
-        <button type="button" className={'icon-btn icon-btn-solid' + (awake ? ' mic-awake' : '')} aria-label="Speak to NEXUS" onClick={() => open({ kind: 'voice' })}>
+        <button type="button" className={'icon-btn icon-btn-solid' + (awake ? ' mic-awake' : '')} aria-label="Speak to NEXUS" onClick={speak}>
           <Icon name="mic" size={18} />
         </button>
       </div>
@@ -91,7 +91,7 @@ export function Topbar({ title, scope, issueKey, rows, picker, loading, query, s
         >
           <Icon name="refresh" size={16} />
         </button>
-        <button type="button" className={'btn toolbar-speak' + (awake ? ' mic-awake' : '')} title={awake ? 'Listening for “Hey NEXUS”' : 'Speak to NEXUS'} onClick={() => open({ kind: 'voice' })}>
+        <button type="button" className={'btn toolbar-speak' + (awake ? ' mic-awake' : '')} title={awake ? 'Listening for “Hey NEXUS”' : 'Speak to NEXUS'} onClick={speak}>
           <Icon name="mic" size={16} />
           {awake ? 'Say “Hey NEXUS”' : 'Speak'}
         </button>

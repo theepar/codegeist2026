@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Checkbox } from './Checkbox.jsx';
 import { Dropdown } from './Dropdown.jsx';
 import { LanguageSelect, MicToggle } from './MicButton.jsx';
 import { Swap } from './Swap.jsx';
@@ -6,7 +7,7 @@ import { Icon } from './ui.jsx';
 import { plural } from './lib/format.js';
 import { issueTypes, linkTypes } from './lib/jira.js';
 import { breakDown, createDraft, editable, newProgress, problemWith } from './lib/plan.js';
-import { canDictate } from './lib/speech.js';
+import { speechUnavailableReason } from './lib/speech.js';
 import { useDictation } from './lib/useDictation.js';
 import { useModal } from './lib/useModal.js';
 
@@ -24,9 +25,10 @@ function Problem({ text }) {
 }
 
 function Capture({ notes, setNotes, dictation, busy }) {
+  const reason = speechUnavailableReason();
   return (
     <div className="plan-part">
-      {canDictate() ? (
+      {!reason ? (
         <div className="plan-voice">
           <MicToggle dictation={dictation} className="btn btn-primary plan-mic" />
           <div className="field">
@@ -38,7 +40,7 @@ function Capture({ notes, setNotes, dictation, busy }) {
           </p>
         </div>
       ) : (
-        <p className="muted">This browser has no speech recognition. Type or paste your notes in any language.</p>
+        <p className="muted">{reason}</p>
       )}
       <label className="field" htmlFor="plan-notes">
         <span className="field-label">Your notes</span>
@@ -52,7 +54,7 @@ function Capture({ notes, setNotes, dictation, busy }) {
           onChange={event => setNotes(event.target.value)}
         />
       </label>
-      {canDictate() && (
+      {!reason && (
         <p className="muted small">
           Your browser turns speech into text and may send the audio to its maker, for example Google for Chrome. NEXUS never receives or stores audio.
         </p>
@@ -69,7 +71,7 @@ function Draft({ draft, index, change, disabled }) {
   return (
     <li className={'plan-draft' + (draft.included ? '' : ' plan-draft-off')}>
       <label className="plan-include">
-        <input type="checkbox" checked={draft.included} disabled={disabled} onChange={event => change({ included: event.target.checked })} />
+        <Checkbox checked={draft.included} disabled={disabled} onChange={included => change({ included })} />
         <span>Create requirement {index + 1}</span>
       </label>
       {draft.duplicateOf && <p className="ledger-note text-warn">This looks like {draft.duplicateOf}, which already exists.</p>}
@@ -237,7 +239,7 @@ export function PlanDialog({ first, project: current, projects, close, saved }) 
             <button type="button" className="btn btn-subtle modal-foot-start" disabled={Boolean(busy)} onClick={() => setDrafts(null)}>Back to notes</button>
           )}
           <button type="button" className="btn btn-subtle" disabled={Boolean(busy)} onClick={() => leave(close)}>{started ? 'Close' : 'Cancel'}</button>
-          <button type="submit" className="btn btn-primary" disabled={Boolean(busy) || !ready}>
+          <button type="submit" className="btn btn-primary" data-voice={drafts ? undefined : 'direct'} disabled={Boolean(busy) || !ready}>
             {busy || (drafts ? 'Create ' + plural(chosen.length, 'requirement', 'requirements') : 'Break it down')}
           </button>
         </footer>

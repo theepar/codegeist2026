@@ -1,69 +1,68 @@
-import { useEffect, useRef, useState } from 'react';
-import { AUTOMATIC, canDictate, createRecognition, likelyLanguages, microphoneAllowed, savedLanguage, speechProblem } from './speech.js';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { listen, microphoneUse } from './listener.js';
+import { AUTOMATIC, canDictate, likelyLanguages, microphoneAllowed, savedLanguage } from './speech.js';
 import { textAfterWake } from './wakeWord.js';
 
-const RESTART_MS = 400;
 const SETTLE_MS = 600;
+
+const visible = () => document.visibilityState === 'visible';
+
+function commandIn({ text, alternatives }) {
+  return [text, ...alternatives].map(textAfterWake).find(rest => rest !== null) ?? null;
+}
 
 export function useWakeWord(enabled, wake) {
   const [active, setActive] = useState(false);
+  const inUse = useSyncExternalStore(microphoneUse.subscribe, microphoneUse.get);
   const respond = useRef(wake);
   respond.current = wake;
 
   useEffect(() => {
-    if (!enabled || !canDictate()) return undefined;
-    let recognition = null;
+    if (!enabled || inUse || !canDictate()) return undefined;
+    let session = null;
     let timer = null;
-    let stopped = false;
+    let closed = false;
 
     const stop = () => {
       clearTimeout(timer);
-      const running = recognition;
-      recognition = null;
-      running?.abort();
+      session?.stop();
+      session = null;
       setActive(false);
     };
 
-    const start = async () => {
-      if (recognition || document.visibilityState !== 'visible' || !(await microphoneAllowed())) return;
-      if (stopped || recognition || document.visibilityState !== 'visible') return;
-      const saved = savedLanguage();
-      const current = createRecognition(saved === AUTOMATIC ? likelyLanguages()[0] : saved);
-      current.onresult = event => {
-        if (recognition !== current) return;
-        const heard = [...event.results].slice(event.resultIndex).map(result => result[0].transcript).join(' ');
-        const rest = textAfterWake(heard);
-        clearTimeout(timer);
-        if (rest === null) return;
-        const answer = () => {
-          stop();
-          respond.current(rest);
-        };
-        if (event.results[event.results.length - 1].isFinal) answer();
-        else if (!rest) timer = setTimeout(answer, SETTLE_MS);
-      };
-      current.onerror = event => {
-        if (speechProblem(event.error)) stop();
-      };
-      current.onend = () => {
-        if (recognition !== current) return;
-        recognition = null;
-        timer = setTimeout(start, RESTART_MS);
-      };
-      recognition = current;
-      current.start();
-      setActive(true);
+    const answer = command => {
+      stop();
+      respond.current(command);
     };
 
-    const follow = () => (document.visibilityState === 'visible' ? start() : stop());
+    const start = async () => {
+      if (session || !visible() || !(await microphoneAllowed())) return;
+      if (closed || session || !visible()) return;
+      const saved = savedLanguage();
+      session = listen({
+        lang: saved === AUTOMATIC ? likelyLanguages()[0] : saved,
+        background: true,
+        started: () => setActive(true),
+        failed: stop,
+        heard: reading => {
+          const command = commandIn(reading);
+          clearTimeout(timer);
+          if (command === null) return;
+          if (reading.complete) answer(command);
+          else if (!command) timer = setTimeout(() => answer(''), SETTLE_MS);
+        },
+      });
+    };
+
+    const follow = () => (visible() ? start() : stop());
     document.addEventListener('visibilitychange', follow);
     start();
     return () => {
-      stopped = true;
+      closed = true;
       document.removeEventListener('visibilitychange', follow);
       stop();
     };
-  }, [enabled]);
+  }, [enabled, inUse]);
 
   return active;
 }

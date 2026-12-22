@@ -1,0 +1,288 @@
+import { useEffect, useRef, useState } from 'react';
+import { callAi } from './ai.js';
+import { useDictation } from './useDictation.js';
+import { canDictate } from './speech.js';
+import { decisionIn, normalize, numberIn, understand } from './voiceCommands.js';
+import {
+  choose, detailsFor, evidenceResult, isInView, isUsable, missingField, noticeText, press, problemText, readControls, scroll, titleOfScreen, topDialog, until, write,
+} from './voiceControls.js';
+import { sayAloud, spokenPart, stopSpeaking } from './voiceOut.js';
+import { phrase, phraseLanguage } from './voicePhrases.js';
+import { textAfterWake } from './wakeWord.js';
+
+const PAUSE_MS = 1800;
+const IDLE_MS = 30000;
+const SETTLE_MS = 400;
+const SAVE_MS = 20000;
+const MAX_TEXT = 6000;
+const MAX_NUMBERS = 99;
+
+const settle = () => new Promise(resolve => { setTimeout(resolve, SETTLE_MS); });
+const screenOf = (controls, key) => ({
+  key,
+  title: titleOfScreen(),
+  controls: controls.map(({ id, kind, names, context, value, options, enabled }) => ({ id, kind, name: names[0], context, value, options, enabled })),
+});
+
+export function useVoiceControl({ first, finish, openKey, requirements, act, ask, plan, replies }) {
+  const [text, setText] = useState('');
+  const [phase, setPhase] = useState('listening');
+  const [message, setMessage] = useState('');
+  const [picks, setPicks] = useState([]);
+  const [asked, setAsked] = useState(null);
+  const working = useRef(false);
+  const closed = useRef(false);
+  const opened = useRef(false);
+  const latest = useRef(act);
+  latest.current = act;
+
+  const dictation = useDictation((spoken, alternatives) => {
+    if (asked) {
+      const answer = decisionIn(spoken);
+      if (answer) asked.answer(answer === 'yes');
+      else setMessage(phrase(dictation.spoken, 'yesOrNo'));
+      return;
+    }
+    if (working.current) return;
+    const command = text ? null : quickCommand([spoken, ...alternatives]);
+    if (command) run(() => follow(command, spoken));
+    else setText(old => (old ? old + ' ' + spoken : spoken).slice(0, MAX_TEXT));
+  });
+  const language = dictation.spoken;
+  const waiting = dictation.listening && phase === 'listening' && !asked && text.length > 0 && !dictation.interim;
+
+  const speak = async (words, lang, options) => {
+    if (closed.current) return;
+    setMessage(words);
+    if (!replies || !words) return;
+    setPhase('speaking');
+    await sayAloud(words, lang, options);
+  };
+  const tell = (name, value) => speak(phrase(language, name, value), phraseLanguage(language), { mayUseService: true });
+  const tellPrivately = words => speak(spokenPart(words), language);
+
+  const run = async work => {
+    if (working.current) return;
+    working.current = true;
+    dictation.hold(true);
+    setText('');
+    setMessage('');
+    setPicks([]);
+    setPhase('working');
+    try {
+      await work();
+    } catch (error) {
+      console.warn('A voice command failed.', error);
+      await (error.message ? tellPrivately(error.message) : tell('failed'));
+    }
+    working.current = false;
+    if (closed.current) return;
+    setPhase('listening');
+    dictation.hold(false);
+  };
+
+  const context = () => ({
+    controls: readControls(),
+    requirements: requirements.map(item => item.key),
+    tasks: requirements.flatMap(item => item.tasks.map(task => task.key)),
+    openKey,
+    inDialog: Boolean(topDialog()),
+  });
+
+  const quickCommand = heard => {
+    const ways = heard.map(words => textAfterWake(words) || words);
+    const picked = picks.length ? picks[ways.map(numberIn).find(Boolean) - 1] : null;
+    if (picked) return { type: 'pick', control: picked };
+    const screen = context();
+    const command = ways.map(words => understand(words, screen)).find(found => found && found.type !== 'question');
+    return command ? { ...command, controls: screen.controls } : null;
+  };
+
+  const confirmed = async control => {
+    let answered = false;
+    const answer = new Promise(resolve => {
+      setAsked({
+        name: control.names[0],
+        details: detailsFor(control),
+        danger: control.element.classList.contains('btn-danger'),
+        answer: approved => {
+          answered = true;
+          stopSpeaking();
+          setAsked(null);
+          resolve(approved);
+        },
+      });
+    });
+    tell('confirm', control.names[0]).then(() => {
+      if (answered || closed.current) return;
+      setPhase('confirming');
+      dictation.hold(false);
+    });
+    const approved = await answer;
+    dictation.hold(true);
+    setPhase('working');
+    await settle();
+    return approved;
+  };
+
+  const reportSaving = async (control, dialog, before) => {
+    if (dialog) await until(() => !control.element.isConnected || problemText() || noticeText() !== before, SAVE_MS);
+    const problem = problemText();
+    await (problem ? tellPrivately(problem) : tell('done'));
+    return !problem;
+  };
+
+  const pressControl = async control => {
+    if (!isUsable(control)) {
+      const missing = missingField(control);
+      if (!control.element.isConnected) await tell('gone');
+      else await (missing ? tell('missing', missing) : tell('notReady', control.names[0]));
+      return false;
+    }
+    if (!control.major) {
+      press(control);
+      setMessage(control.names[0]);
+      return true;
+    }
+    if (!await confirmed(control)) {
+      await tell('cancelled');
+      return false;
+    }
+    if (!isUsable(control)) {
+      await tell('gone');
+      return false;
+    }
+    const before = noticeText();
+    const dialog = topDialog();
+    press(control);
+    return reportSaving(control, dialog, before);
+  };
+
+  const find = (step, kind, shown) => {
+    const matches = control => control.kind === kind && control.names.some(name => normalize(name) === normalize(step.name));
+    const known = shown.find(control => control.id === step.id && control.kind === kind && isUsable(control));
+    if (known && (!step.name || matches(known))) return known;
+    return until(() => readControls().find(control => matches(control) && control.enabled)).then(found => found ?? known);
+  };
+
+  const submitButton = async () => {
+    await until(() => topDialog()?.querySelector('[type="submit"]:not(:disabled)'), 8000);
+    return readControls().find(control => control.element.type === 'submit' && control.element.closest('dialog'));
+  };
+
+  const perform = async step => {
+    const label = latest.current(step);
+    if (label === null) {
+      await tell('unknown');
+      return false;
+    }
+    setMessage(label);
+    return true;
+  };
+
+  const steps = {
+    press: async (step, shown) => {
+      const control = step.control ?? await find(step, 'button', shown);
+      return control ? pressControl(control) : tell('unknown').then(() => false);
+    },
+    write: async (step, shown) => {
+      const control = await find(step, 'text', shown);
+      if (!control) return tell('unknown').then(() => false);
+      write(control, step.text);
+      setMessage(control.names[0] + ': ' + step.text);
+      return true;
+    },
+    choose: async (step, shown) => {
+      const control = await find(step, 'choice', shown);
+      if (!control || !choose(control, step.option)) return tell('unknown').then(() => false);
+      setMessage(control.names[0] + ': ' + step.option);
+      return true;
+    },
+    save: async () => {
+      const control = await submitButton();
+      return control ? pressControl(control) : tell('unknown').then(() => false);
+    },
+    scroll: async step => {
+      scroll(step.to);
+      return true;
+    },
+    check_evidence: async step => {
+      if (!await perform(step)) return false;
+      await settle();
+      await tellPrivately(await evidenceResult());
+      return true;
+    },
+  };
+
+  const follow = async (command, spoken) => {
+    const shown = command.controls ?? [];
+    const { type } = command;
+    if (type === 'stop') return finish();
+    if (type === 'pick') return pressControl(command.control);
+    if (type === 'numbers' || type === 'which') {
+      const choices = type === 'which' ? shown.filter(control => command.ids.includes(control.id)) : shown.filter(control => control.enabled && isInView(control));
+      choices[0]?.element.scrollIntoView({ block: 'nearest' });
+      setPicks(choices.slice(0, MAX_NUMBERS));
+      return tell(type);
+    }
+    if (type === 'close' && !topDialog()) return finish();
+    if (type === 'close' || (type === 'back' && topDialog())) {
+      const control = shown.find(item => item.names.some(name => /^(?:close dialog|cancel|keep)$/i.test(name)));
+      return control ? pressControl(control) : tell('unknown');
+    }
+    if (type === 'question') return answer(spoken);
+    return (steps[type] ?? perform)(command, shown);
+  };
+
+  const answer = async spoken => {
+    const reply = await ask(spoken);
+    await tellPrivately(reply.text);
+  };
+
+  const interpret = async spoken => {
+    const screen = context();
+    const known = understand(spoken, screen);
+    if (known) return follow({ ...known, controls: screen.controls }, spoken);
+    const result = await callAi('voiceCommand', { spoken, screen: screenOf(screen.controls, openKey), requirements });
+    if (result.kind === 'question') return answer(spoken);
+    if (result.kind === 'notes') return plan(spoken);
+    if (result.kind === 'unclear') return result.say ? tellPrivately(result.say) : tell('unknown');
+    for (const step of result.steps) {
+      if (!await (steps[step.type] ?? perform)(step, screen.controls)) return undefined;
+      await settle();
+    }
+    return result.say ? tellPrivately(result.say) : undefined;
+  };
+
+  const submit = spoken => run(() => interpret(textAfterWake(spoken) || spoken));
+
+  useEffect(() => {
+    if (!canDictate()) return undefined;
+    dictation.start();
+    return () => {
+      closed.current = true;
+      stopSpeaking();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!dictation.listening || opened.current) return;
+    opened.current = true;
+    if (first) submit(first);
+  }, [dictation.listening]);
+
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const timer = setTimeout(() => submit(text), PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [waiting, text]);
+
+  const idle = phase === 'listening' && !asked && !text && !dictation.interim;
+  useEffect(() => {
+    if (!idle) return undefined;
+    const timer = setTimeout(finish, IDLE_MS);
+    return () => clearTimeout(timer);
+  }, [idle, message]);
+
+  return { dictation, text, phase, message, picks, asked, waiting, submit, clearPicks: () => setPicks([]) };
+}

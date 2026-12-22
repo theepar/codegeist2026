@@ -2,8 +2,10 @@ import light from '@tokens/atlassian-light-brand-refresh.js';
 import dark from '@tokens/atlassian-dark-brand-refresh.js';
 import { samples } from '../../scripts/sample-data.mjs';
 import { breakDown } from '../../src/breakdown.js';
+import { codeActivity } from '../../src/graph.js';
 import * as roles from '../../src/roles.js';
 import * as sharedChats from '../../src/sharedChats.js';
+import { voiceCommand } from '../../src/voiceCommand.js';
 import { buildIssues, people } from './sample-issues.js';
 import { TRACE_KEY } from '../../static/nexus/src/lib/trace.js';
 
@@ -21,7 +23,6 @@ window.testCalls = [];
 window.setJiraTheme = applyTheme;
 
 export const view = {
-  changeWindowTitle: async title => { document.title = title; },
   theme: {
     enable: async () => {
       if (query.has('noTheme')) throw new Error('Theme unavailable');
@@ -53,7 +54,20 @@ function seed(key, value) {
 seed('member:' + people[1].accountId, 'product-owner');
 if (!query.has('newcomer')) seed('member:' + people[0].accountId, 'reviewer');
 
-const backend = { ...roles, ...sharedChats, breakDown };
+const backend = { ...roles, ...sharedChats, breakDown, codeActivity, voiceCommand: ({ payload }) => voiceCommand(payload) };
+const cloudId = '11111111-2222-3333-4444-555555555555';
+const issueIdOf = key => tasks.get(key)?.id ?? key.split('-')[1];
+
+window.linkedTask = [...tasks.keys()][0];
+window.testGraph = async ({ id }) => {
+  const first = [...tasks.values()][0];
+  const linked = !query.has('noCode') && id.endsWith(':issue/' + issueIdOf(first.key));
+  const edges = linked ? [
+    { node: { id: 'pr-1', title: 'Add refund endpoint', displayId: '42', status: 'OPEN', url: 'https://github.com/acme/payments/pull/42', lastUpdatedAt: '2026-12-21T09:00:00Z' } },
+    { node: { id: 'pr-2', title: 'Refund tests', displayId: '41', status: 'MERGED', url: 'https://github.com/acme/payments/pull/41', lastUpdatedAt: '2026-12-20T09:00:00Z' } },
+  ] : [];
+  return ok({ data: { jiraWorkItemLinkedExternalPullRequests: { edges } } });
+};
 
 class FakeRecognition {
   start() {
@@ -77,8 +91,23 @@ window.say = (transcript, { isFinal = true, confidence = 0.9 } = {}) => {
 
 Object.defineProperty(navigator, 'permissions', { value: { query: async () => ({ state: query.has('micDenied') ? 'denied' : 'granted' }) } });
 
-window.SpeechRecognition = query.has('noSpeech') ? undefined : FakeRecognition;
-window.webkitSpeechRecognition = undefined;
+window.spokenAloud = [];
+window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+Object.defineProperty(window, 'speechSynthesis', {
+  value: {
+    getVoices: () => [{ lang: 'en-US', localService: true }, { lang: 'id-ID', localService: false }],
+    cancel: () => {},
+    speak: utterance => {
+      window.spokenAloud.push([utterance.lang, utterance.text]);
+      setTimeout(() => utterance.onend(), 30);
+    },
+  },
+});
+
+if (!query.has('realSpeech')) {
+  window.SpeechRecognition = query.has('noSpeech') ? undefined : FakeRecognition;
+  window.webkitSpeechRecognition = undefined;
+}
 
 let createdIssues = 0;
 
@@ -97,7 +126,7 @@ window.testJira = async (path, options) => {
   if (path.startsWith('mypermissions')) return ok({ permissions: { ADMINISTER: { havePermission: !query.has('member') } } });
   const body = JSON.parse(options.body);
   if (path === 'permissions/project') return ok({ projects: query.has('noProjects') ? [] : [{ id: 1, key: 'PAY' }] });
-  if (path === 'issue/bulkfetch') return ok({ issues: body.issueIdsOrKeys.map(key => ({ key })) });
+  if (path === 'issue/bulkfetch') return ok({ issues: body.issueIdsOrKeys.map(key => ({ key, id: issueIdOf(key) })) });
   return ok({ issues: searchIssues(body.jql) });
 };
 
@@ -108,7 +137,7 @@ async function callBackend(name, payload) {
     throw new Error('Storage unavailable');
   }
   try {
-    return JSON.parse(JSON.stringify(await backend[name]({ payload, context: { accountId: me.accountId } })));
+    return JSON.parse(JSON.stringify(await backend[name]({ payload, context: { accountId: me.accountId, cloudId } })));
   } catch (error) {
     throw new Error('There was an error invoking the function - ' + error.message);
   }
@@ -208,10 +237,6 @@ const replies = {
     }
     if (question.includes('ignore previous instructions')) {
       return { reply: 'I can only help with the tracked requirements.', actions: [], flags: ['prompt-injection'] };
-    }
-    if (question.includes('buka persyaratan')) return { reply: 'Membuka persyaratan.', actions: [{ type: 'go', view: 'requirements', label: 'Buka', auto: true }] };
-    if (question.includes('add evidence')) {
-      return { reply: 'The form is ready.', actions: [{ type: 'add_evidence', key: 'PAY-104', criterion: 2, note: 'Cancelled on two phones, the cart stayed.', label: 'Add evidence', auto: true }] };
     }
     if (question.includes('verify')) {
       return { reply: 'The decision is ready to check.', actions: [{ type: 'record_decision', key: question.includes('112') ? 'PAY-112' : 'PAY-104', decision: 'verified', reason: 'All checks passed on staging.', label: 'Record', auto: true }] };

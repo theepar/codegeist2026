@@ -93,7 +93,7 @@ function initialForm(action, row, project) {
     key: prefill.key ?? '',
     criteria: merged.join('\n'),
     relation: '',
-    mode: 'existing',
+    mode: prefill.mode ?? 'existing',
     transition: '',
     source: chosen?.key ?? '',
     note: prefill.note || (item?.status === 'Current' ? item.proof.note : ''),

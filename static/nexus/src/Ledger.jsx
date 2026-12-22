@@ -200,11 +200,11 @@ function CheckSummary({ items, checks, busy, error, retry }) {
     <Swap id={error ? 'error' : 'summary'} className="check-summary">
       {error ? (
         <div className="review-status review-status-error" role="alert">
-          <span>{error}</span>
+          <span data-voice-result="">{error}</span>
           <button type="button" className="btn btn-sm" onClick={retry}>Try again</button>
         </div>
       ) : (
-        <p className="section-note" role="status"><span key={summary} className="fade">{summary}</span></p>
+        <p className="section-note" role="status" data-voice-result="" aria-busy={busy.length > 0}><span key={summary} className="fade">{summary}</span></p>
       )}
     </Swap>
   );
