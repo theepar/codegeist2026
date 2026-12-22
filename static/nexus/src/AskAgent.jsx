@@ -19,8 +19,8 @@ export function AskAgent({ prompt, className }) {
     setFailed(true);
   });
   return (
-    <button type="button" className={className} title={'Opens Rovo chat with: ' + prompt} onClick={ask}>
-      {failed ? 'Rovo did not open, retry' : 'Ask Rovo agent'}
+    <button type="button" className={className} title={'Asks the NEXUS agent in Rovo chat: ' + prompt} onClick={ask}>
+      {failed ? 'Rovo did not open, retry' : 'Open in Rovo'}
     </button>
   );
 }

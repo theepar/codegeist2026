@@ -871,21 +871,24 @@ def flow_agent(browser, base):
     page = app.page
     page.wait_for_selector('.hero')
     app.open_step('Ready for review')
-    page.click('.profile button:has-text("Ask Rovo agent")')
+    page.click('.profile button:has-text("Open in Rovo")')
     call = app.calls('rovo')[0]
     manifest = (ROOT / 'manifest.yml').read_text(encoding='utf8')
     expect(f"- key: {call['agentKey']}\n      name: {call['agentName']}" in manifest, 'the button should open the agent in the manifest')
     expect('PAY-' in call['prompt'], 'the agent should get the issue key')
     app.nav('Assistant')
     ask(page, 'Send this one along')
-    page.click('.chat-head button:has-text("Ask Rovo agent")')
+    page.click('.chat-head button:has-text("Open in Rovo")')
     expect(app.calls('rovo')[1]['prompt'] == 'Send this one along', 'the last question should be handed over')
     app.close()
     app = App(browser, base, noRovo=1)
     app.page.wait_for_selector('.hero')
     app.open_step('Ready for review')
     app.page.wait_for_timeout(200)
-    expect(app.page.locator('text=Ask Rovo agent').count() == 0, 'the button should be hidden without Rovo')
+    expect(app.page.locator('text=Open in Rovo').count() == 0, 'the button should be hidden without Rovo')
+    app.page.click('.profile button:has-text("Ask the assistant")')
+    app.page.wait_for_selector('.msg-user p:has-text("ready for sign-off? If not, what blocks it?")')
+    app.page.wait_for_selector('.msg-assistant')
     app.close()
 
 

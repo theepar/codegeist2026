@@ -373,6 +373,7 @@ export function App() {
               accountId={actor?.accountId}
               open={open}
               select={select}
+              ask={askInNewChat}
             />
           ) : data ? (
             view === 'overview' ? (

@@ -94,7 +94,7 @@ function PrivateChat({ chat, messages, activeId, author, rows, links, answering,
         <h2 className="section-title">{chat?.title ?? 'New chat'}</h2>
         <span className="lozenge" title="Only you can see this chat">Only you</span>
         {share && shareable && <button type="button" className="btn btn-sm" onClick={share}>Share</button>}
-        <AskAgent className="btn btn-sm" prompt={lastQuestion ?? 'What blocks the release right now?'} />
+        <AskAgent className="btn btn-sm btn-subtle" prompt={lastQuestion ?? 'What blocks the release right now?'} />
       </header>
       {notice && <p className="callout callout-warn" role="status">{notice}</p>}
       <div className="thread" role="log" aria-live="polite">

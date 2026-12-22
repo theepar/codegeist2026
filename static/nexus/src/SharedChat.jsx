@@ -51,7 +51,7 @@ export function SharedChat({ shared, accountId, actorName, roles, project, links
           <span>{audience}</span>
         </span>
         {chat.mine && <button type="button" className="btn btn-sm" onClick={edit}>Access</button>}
-        {lastQuestion && <AskAgent className="btn btn-sm" prompt={lastQuestion} />}
+        {lastQuestion && <AskAgent className="btn btn-sm btn-subtle" prompt={lastQuestion} />}
       </header>
       <div className="thread" role="log" aria-live="polite">
         {!turns && <OpeningChat />}

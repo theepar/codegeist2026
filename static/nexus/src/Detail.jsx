@@ -22,7 +22,8 @@ function Fact({ label, children }) {
   );
 }
 
-function Profile({ row, open }) {
+function Profile({ row, open, ask }) {
+  const question = 'Is ' + row.issue.key + ' ready for sign-off? If not, what blocks it?';
   const { issue, latest } = row;
   const owner = person(issue);
   return (
@@ -48,12 +49,12 @@ function Profile({ row, open }) {
         {!row.invalid && (
           <button type="button" className="btn btn-ink" onClick={() => open({ kind: 'review' })}>Record decision</button>
         )}
-        <Ext href={'/browse/' + issue.key} className="btn btn-glass">
-          Open in Jira
-          <Icon name="arrow" size={14} weight="bold" />
-        </Ext>
-        <AskAgent className="btn btn-glass" prompt={'Is ' + issue.key + ' ready for sign-off? If not, what blocks it?'} />
+        <button type="button" className="btn btn-glass" onClick={() => ask(question)}>Ask the assistant</button>
       </div>
+      <p className="profile-links">
+        <Ext href={'/browse/' + issue.key} className="profile-link">Open in Jira</Ext>
+        <AskAgent className="profile-link" prompt={question} />
+      </p>
     </section>
   );
 }
@@ -153,12 +154,12 @@ function RecordTabs({ row, code, fresh, accountId, open }) {
   );
 }
 
-export function Detail({ row, fresh, accountId, open, select }) {
+export function Detail({ row, fresh, accountId, open, select, ask }) {
   const code = useCode([row], fresh && Boolean(accountId));
   return (
     <div className="detail">
       <div className="detail-rail">
-        <Profile row={row} open={open} />
+        <Profile row={row} open={open} ask={ask} />
         {!row.invalid && <NextStep row={row} open={open} />}
       </div>
       {row.invalid ? (

@@ -54,7 +54,7 @@ AI advice cannot change coverage or approve a requirement. The model cannot insp
 
 Rovo must be turned on for the site.
 
-1. Open a requirement in NEXUS and select **Ask Rovo agent**. Rovo chat opens **NEXUS Release Reviewer** with a question about that requirement. You can also choose the agent in Rovo chat and ask “Which evidence do we need to check again?”
+1. Open a requirement in NEXUS and select **Open in Rovo**. Rovo chat opens **NEXUS Release Reviewer** with a question about that requirement. You can also choose the agent in Rovo chat and ask “Which evidence do we need to check again?”
 2. To use the tools in your own agent, open Rovo chat, create an agent, select **Add tools**, find NEXUS under **Connected apps** and add **List requirements** and **Check one requirement**. Ask your agent “What blocks the release?”
 3. A site admin can also connect an MCP client. In Atlassian Administration open **Apps > Sites**, choose the site, open **Connected apps > NEXUS** and turn on the tools. The address is `https://mcp.atlassian.com/forge/45fc02eb-9f48-45e9-9847-2920dae717b1`.
 
@@ -71,7 +71,7 @@ This needs a code tool connected to Jira, for example GitHub for Atlassian. With
 
 ## Speak instead of typing
 
-Voice needs a browser with speech recognition, such as Chrome. Brave blocks the speech service. Allow the microphone when the browser asks. NEXUS starts with the language of your Jira profile. To use another one, select **Speak**, open **Voice settings** and choose it under **Spoken language**.
+Voice needs a browser with speech recognition, such as Chrome. Brave blocks the speech service. Allow the microphone when the browser asks. NEXUS understands English, Mandarin, Spanish, French, Japanese and Indonesian. It starts with the language of your Jira profile when it is one of these. To use another one, select **Speak**, open **Voice settings** and choose it under **Spoken language**.
 
 1. Select **Speak** and say “Open requirements”, then “Open” and an issue key, for example “Open PAY 104”. NEXUS waits about two seconds after you stop, so finish the sentence at your own pace. The panel stays open, so you can keep talking.
 2. Say “Check the evidence”. NEXUS reads the result of the AI evidence check aloud.
