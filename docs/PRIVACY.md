@@ -42,7 +42,7 @@ NEXUS adds a Rovo agent and two read-only tools. They read tracked requirements,
 
 ## Voice
 
-Voice input is optional. The browser turns speech into text and may send the audio to its maker, for example Google for Chrome. NEXUS never receives, stores or sends audio. It only uses the text, which is treated like typed text. The browser removes echo and background noise before it recognizes speech. The movement in the voice panel uses the microphone volume inside the browser.
+Voice input is optional. The browser turns speech into text and may send the audio to its maker, for example Google for Chrome. When the browser has no speech service, NEXUS turns speech into text on the device with a model that ships with the app, and the audio stays on the device. NEXUS never receives, stores or sends audio. It only uses the text, which is treated like typed text. The browser removes echo and background noise before it recognizes speech. The movement in the voice panel uses the microphone volume inside the browser.
 
 NEXUS can read replies aloud. Replies that contain Jira text are read only by a voice installed on the device. Fixed sentences such as “Save decision? Say yes or no.” may use a voice service of the browser. The browser stores your device voice choice for each language and one speaking style in local storage. Preview uses a fixed sample on the device and pauses recognition until playback ends. Turn off **Read replies aloud** to disable spoken replies.
 
