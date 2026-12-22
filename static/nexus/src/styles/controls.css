@@ -118,6 +118,8 @@ input:disabled, textarea:disabled {
   transform: translateY(-2px) rotate(45deg);
 }
 
+.dropdown-up .dropdown-menu { inset: auto 0 calc(100% + 4px); transform-origin: bottom; }
+
 .dropdown-menu {
   position: absolute;
   z-index: 40;
@@ -154,6 +156,27 @@ input:disabled, textarea:disabled {
 .dropdown-option-active { background: var(--bg-subtle-hover); }
 .dropdown-option[aria-selected="true"] { background: var(--bg-selected); color: var(--text-selected); }
 .dropdown-check { flex: none; }
+
+.checkbox { position: relative; display: inline-grid; flex: none; width: 18px; height: 18px; }
+.checkbox-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.checkbox-input:disabled { cursor: not-allowed; }
+.checkbox-box {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--border-input);
+  border-radius: 5px;
+  background: var(--bg-input);
+  color: transparent;
+  pointer-events: none;
+  transition: background-color 0.16s var(--ease), border-color 0.16s var(--ease), color 0.16s var(--ease);
+}
+.checkbox-input:hover:not(:disabled) + .checkbox-box { border-color: var(--border-focus); }
+.checkbox-input:checked + .checkbox-box { border-color: var(--brand); background: var(--brand); color: var(--text-inverse); }
+.checkbox-input:focus-visible + .checkbox-box { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+.checkbox-input:disabled + .checkbox-box { border-color: transparent; background: var(--bg-disabled); }
+.checkbox-input:disabled:checked + .checkbox-box { color: var(--text-disabled); }
 
 .lozenge {
   display: inline-flex;
