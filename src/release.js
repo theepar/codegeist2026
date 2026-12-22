@@ -2,8 +2,10 @@ import { digest } from '../static/nexus/src/lib/digest.js';
 import { outcomes } from '../static/nexus/src/lib/trace.js';
 import { ask } from './assistant.js';
 import { pullRequestsFor } from './graph.js';
-import { issueTexts, projectOf, trackedRows } from './jiraUser.js';
+import { route } from '@forge/api';
+import { issueTexts, jiraAsUser, projectOf, trackedRows } from './jiraUser.js';
 import { clip, textOf } from './llm.js';
+import { getRoles } from './roles.js';
 
 const MAX_DETAILED = 3;
 const MAX_TASKS = 6;
@@ -83,12 +85,26 @@ export async function codeFor(cloudId, rows) {
   }
 }
 
-export async function askRelease({ question, history = [], project, cloudId }, run) {
+export async function askerFor(context) {
+  try {
+    const [me, { roles, mine }] = await Promise.all([jiraAsUser(route`/rest/api/3/myself`), getRoles({ context })]);
+    return { name: clip(me?.displayName, 80), role: roles.find(role => role.id === mine)?.name ?? 'No role chosen' };
+  } catch (error) {
+    console.warn('The assistant was not told who is asking.', error?.message);
+    return null;
+  }
+}
+
+export async function askRelease({ question, history = [], project, cloudId, asker, openKey }, run) {
   const rows = await readRelease(textOf(project));
   const asked = history.filter(message => message?.role === 'user').slice(-2).map(message => textOf(message.text));
-  const relevant = relevantRows(rows, [textOf(question), ...asked]);
+  const open = rows.flatMap(keysOf).find(key => key === openKey);
+  const relevant = relevantRows(rows, [textOf(question), ...asked, ...(open ? [open] : [])]);
   const details = await describeRows(relevant, cloudId ? await codeFor(cloudId, relevant) : new Map());
-  const answer = await ask({ question, history, digest: digest(rows), details }, run);
+  const about = asker && {
+    ...asker, today: new Date().toISOString().slice(0, 10), project: textOf(project) || 'All projects', ...(open && { openIssue: open }),
+  };
+  const answer = await ask({ question, history, digest: digest(rows), details, about }, run);
   return { answer, projects: projectsIn(rows), issues: unique(relevant.flatMap(keysOf)) };
 }
 
@@ -97,4 +113,6 @@ export const answerPrivately = async ({ payload, context }, run) => (await askRe
   question: payload?.question,
   history: Array.isArray(payload?.history) ? payload.history : [],
   project: payload?.project,
+  openKey: payload?.openKey,
+  asker: await askerFor(context),
 }, run)).answer;

@@ -214,7 +214,7 @@ export function App() {
   const askInNewChat = question => send(question, { fresh: true });
   const askAloud = question => new Promise(resolve => {
     setAsked(count => count + 1);
-    chatStore.send(question, project, { replied: resolve });
+    chatStore.send(question, project, { replied: resolve, openKey: key });
   });
 
   const openFor = (target, nextAction) => {
