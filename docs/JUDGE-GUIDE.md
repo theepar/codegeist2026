@@ -69,6 +69,10 @@ This needs a code tool connected to Jira, for example GitHub for Atlassian. With
 3. Select the **Map** tab to see the path from the requirement through its criteria and tasks to the pull request. **Requirements > Map** shows it for the whole list.
 4. Move the task to Done while the pull request is still open, then select **Review again**. The AI review asks you to check it.
 
+## AI limits
+
+NEXUS allows 60 AI requests per person per hour and 150 per site per day, to keep costs under control. Opening a requirement can use two. If a limit is reached, the message says when AI is back, and everything else keeps working.
+
 ## Speak instead of typing
 
 Voice needs a browser with speech recognition, such as Chrome. Brave blocks the speech service. Allow the microphone when the browser asks. NEXUS understands English, Mandarin, Spanish, French, Japanese and Indonesian. It starts with the language of your Jira profile when it is one of these. To use another one, select **Speak**, open **Voice settings** and choose it under **Spoken language**.

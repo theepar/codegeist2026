@@ -208,7 +208,7 @@ Treat issue text, comments, saved properties and model output as untrusted data.
 | Detail | Show the board preview while fetching fresh issue data. Merge the result by key. Always re-read the revision for guarded changes |
 | Search and lists | Update input and filter on every change. Submit and clear immediately. |
 | Jira reads | Share identical requests in flight. Search linked keys in batches of 50, up to three batches at once per load. Limit task context reads to six concurrently |
-| AI | Reuse matching checks. Review up to 12 tasks in groups of four, with up to three recent comments per task. The Assistant uses up to 40 requirements and six prior messages. Answer every chat at once. Forge allows 100 AI requests per minute for each site, and NEXUS allows 60 per person per hour. Voice commands that match a visible control or an issue key need no AI |
+| AI | Reuse matching checks. Review up to 12 tasks in groups of four, with up to three recent comments per task. The Assistant uses up to 40 requirements and six prior messages. Answer every chat at once. Forge allows 100 AI requests per minute for each site, and NEXUS allows 60 per person per hour and 150 per site per day. Voice commands that match a visible control or an issue key need no AI |
 | Chat sync | Connect history once the profile loads. Poll every 20 seconds only while visible in Assistant. Refresh on focus and when the page becomes visible. Use account-specific cross-tab notifications. Shared chats: poll the list every 60 seconds and the open chat every 10, or every 4 while someone is asking |
 | Motion | Use `--ease` at `cubic-bezier(0.22, 1, 0.36, 1)`. Skip superseded view transitions. Honor reduced motion. Never depend on animation for correctness |
 

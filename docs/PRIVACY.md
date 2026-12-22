@@ -26,7 +26,7 @@ NEXUS uses Forge LLMs, Atlassian's hosted AI service for Forge apps. AI results 
 - **Voice commands** run when a user speaks and NEXUS cannot match the words to a visible control or an issue key by itself. It sends the words, and the names, nearby text and current values of up to 90 controls on the screen. This can include chat titles, names of teammates, evidence notes and text you typed but did not save. It also sends the keys, summaries and steps of up to 50 requirements with up to eight tasks each. When NEXUS detects text that looks like instructions to the AI, voice cannot type into fields or open filled-in forms.
 - **Notes to requirements** runs when a user selects **Break it down**. It sends the notes and the keys and summaries of existing requirements in the chosen project. Nothing is created in Jira until the user confirms.
 
-To limit cost, NEXUS counts AI requests. It stores the user's Jira account ID and the hour of each request in Forge storage for about two hours.
+To limit cost, NEXUS counts AI requests. It stores the user's Jira account ID and the hour of each request in Forge storage for about two hours. It also counts the requests of the whole site for each day, without names, and keeps that count for about two days.
 
 ## Pull requests from Teamwork Graph
 
