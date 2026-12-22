@@ -6,6 +6,7 @@ import { columns, NODE_HEIGHT, pathThrough, sharedTasks, traceGraph } from './li
 const MIN_COLUMN = 190;
 const GUTTER = 0.3;
 const HEAD = 32;
+const PADDING = 4;
 
 const kindName = { requirement: 'Requirement', criterion: 'Criterion', task: 'Task', hidden: 'Task', 'pull-request': 'Pull request' };
 
@@ -13,7 +14,7 @@ function useWidth() {
   const ref = useRef(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
-    const measure = () => setWidth(ref.current.clientWidth);
+    const measure = () => setWidth(ref.current.clientWidth - 2 * PADDING);
     const observer = new ResizeObserver(measure);
     observer.observe(ref.current);
     measure();
