@@ -17,7 +17,7 @@ const MAX_TEXT = 6000;
 const MAX_NUMBERS = 99;
 const STILL_TALKING = 0.2;
 const CHECK_MS = 300;
-const LONGEST_WAIT_MS = 6000;
+const LONGEST_WAIT_MS = 10000;
 
 const settle = () => new Promise(resolve => { setTimeout(resolve, SETTLE_MS); });
 const screenOf = (controls, key) => ({

@@ -43,7 +43,7 @@ const ISSUE_WORDS = /(?:^|\s)(?:requirements?|issue|task|ticket|details? of|deta
 
 const OPEN_ENDING = /(?:^|\s)(?:and|then|or|but|because|so|to|for|with|of|the|a|an|in|on|at|is|that|which|my|um|uh|er|hmm|dan|lalu|terus|kemudian|atau|tapi|tetapi|karena|soalnya|supaya|agar|untuk|buat|dengan|sama|ke|di|dari|yang|adalah|pada|jadi|kalau|kalo|eh|em|anu)$/;
 const ONLY_A_VERB = /^(?:please |tolong |coba )?(?:open|show|go|create|make|add|check|set|write|search|find|change|move|link|record|buka(?:kan)?|tampilkan|lihat|buat(?:kan)?|bikin(?:kan)?|tambah(?:kan)?|cek|periksa|isi(?:kan)?|tulis(?:kan)?|cari(?:kan)?|ubah|ganti|catat)$/;
-const PAUSES = { clear: 1200, usual: 2200, unfinished: 4500 };
+const PAUSES = { clear: 2000, usual: 3000, unfinished: 5000 };
 
 export function pauseAfter(spoken, clear = false) {
   const text = normalize(spoken);
