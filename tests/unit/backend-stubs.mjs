@@ -39,7 +39,10 @@ const urls = {
     };
     export const kvs = {
       get: async key => structuredClone(store.get(key)),
-      set: async (key, value) => save(key, value),
+      set: async (key, value, options) => {
+        if (options?.keyPolicy === 'FAIL_IF_EXISTS' && store.has(key)) throw new Error('Key exists');
+        save(key, value);
+      },
       delete: async key => { store.delete(key); },
       batchSet: batch(({ key, value }) => save(key, value)),
       batchDelete: batch(({ key }) => { store.delete(key); }),

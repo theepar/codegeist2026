@@ -83,7 +83,7 @@ function pastDate(value, latest) {
   return Number.isFinite(time) && time <= Date.parse(latest) ? new Date(time).toISOString() : null;
 }
 
-function importTurns(list, { author, sharedAt, projects }) {
+function importTurns(list, { author, sharedAt }) {
   return (Array.isArray(list) ? list : []).slice(-MAX_IMPORTED).flatMap(turn => {
     const question = clip(turn?.question, MAX_QUESTION);
     const reply = tidyBlock(turn?.reply, MAX_REPLY);
@@ -92,9 +92,18 @@ function importTurns(list, { author, sharedAt, projects }) {
       author, question, reply, copied: true, actions: [],
       flags: FLAGS.filter(flag => Array.isArray(turn.flags) && turn.flags.includes(flag)),
       askedAt: pastDate(turn.askedAt, sharedAt), answeredAt: pastDate(turn.answeredAt, sharedAt),
-      needs: needsOf(projects, [question, reply]),
     }];
   });
+}
+
+async function withNeeds(turns, tracked) {
+  const named = turns.map(turn => unique([turn.question, turn.reply].flatMap(keysIn)));
+  const real = await openableIssues(unique(named.flat()));
+  const projects = unique([...tracked, ...[...real].map(projectOf)]);
+  return turns.map((turn, index) => ({
+    ...turn,
+    needs: { projects, issues: unique(named.slice(Math.max(0, index - HISTORY_TURNS), index + 1).flat()).filter(key => real.has(key)) },
+  }));
 }
 
 export async function listSharedChats({ context }) {
@@ -117,11 +126,11 @@ export async function shareChat({ payload, context }) {
   const accountId = requireAccount(context);
   const access = await accessFor(payload?.audience, context);
   const sharedAt = new Date().toISOString();
-  const projects = projectsIn(await readRelease());
-  const turns = importTurns(payload?.turns, { author: accountId, sharedAt, projects });
-  if (!turns.length) throw new Error('Ask a question first, then share the chat.');
+  const copied = importTurns(payload?.turns, { author: accountId, sharedAt });
+  if (!copied.length) throw new Error('Ask a question first, then share the chat.');
   const shared = (await readAll(CHAT_PREFIX)).filter(entry => entry.value.owner === accountId);
   if (shared.length >= MAX_SHARED) throw new Error('You already share ' + MAX_SHARED + ' chats. Stop sharing one first.');
+  const turns = await withNeeds(copied, projectsIn(await readRelease()));
   const chat = { id: crypto.randomUUID(), title: clip(payload?.title, MAX_TITLE) || 'Shared chat', owner: accountId, ...access, createdAt: sharedAt };
   const entries = turns.map((turn, index) => ({ id: (turn.askedAt ?? '0') + ':' + String(index).padStart(3, '0'), value: turn }));
   await writeAll(entries.map(({ id, value }) => ({ key: turnPrefix(chat.id) + id, value })));
@@ -139,7 +148,7 @@ async function answerIn(chat, { question, project }, run) {
   const sources = unique([...projects, ...known.flatMap(turn => turn.needs.projects)]);
   return {
     question, ...answer, answeredAt: new Date().toISOString(),
-    needs: needsOf(sources, [question, answer.reply], [...issues, ...known.flatMap(turn => turn.needs.issues)]),
+    needs: needsOf(sources, [question, answer.reply, JSON.stringify(answer.actions)], [...issues, ...known.flatMap(turn => turn.needs.issues)]),
   };
 }
 

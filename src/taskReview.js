@@ -65,6 +65,7 @@ export function validate(payload, code = new Map()) {
 const taskLooksInjected = task => anyInjection([
   task.summary, task.description,
   ...(Array.isArray(task.comments) ? task.comments.map(comment => comment.text) : []),
+  ...(task.pullRequests ?? []).map(item => item.title),
 ]);
 
 export const markSuspicious = (reviews, tasks, requirement = {}) => {

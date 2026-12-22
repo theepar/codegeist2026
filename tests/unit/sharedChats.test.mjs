@@ -18,7 +18,7 @@ const requirement = key => ({
   id: '1', key, fields: { summary: 'Secret plan of ' + key, status: { name: 'To Do' }, updated: '2026-12-01T00:00:00Z', labels: [LABEL], issuelinks: [] },
   properties: { [TRACE_KEY]: newTrace('Works') },
 });
-const site = { projects: ['APP'], closedIssues: [] };
+const site = { projects: ['APP'], closedIssues: [], tracked: null };
 
 async function answerJira(path, options) {
   if (path.includes('mypermissions')) return Response.json({ permissions: { ADMINISTER: { havePermission: true } } });
@@ -26,7 +26,7 @@ async function answerJira(path, options) {
   if (path.includes('permissions/project')) return Response.json({ projects: site.projects.map((key, id) => ({ id, key })) });
   if (path.includes('bulkfetch')) return Response.json({ issues: body.issueIdsOrKeys.filter(key => !site.closedIssues.includes(key)).map(key => ({ key, fields: {} })) });
   const wanted = body.jql.match(/project = "(\w+)"/)?.[1];
-  return Response.json({ issues: site.projects.filter(key => !wanted || key === wanted).map(key => requirement(key + '-1')) });
+  return Response.json({ issues: (site.tracked ?? site.projects).filter(key => !wanted || key === wanted).map(key => requirement(key + '-1')) });
 }
 
 const asReader = (projects, closedIssues = []) => Object.assign(site, { projects, closedIssues });
@@ -35,6 +35,7 @@ beforeEach(async () => {
   reset();
   jira.respond = answerJira;
   asReader(['APP']);
+  site.tracked = null;
   await chooseRole(as('ana', { role: 'reviewer' }));
   await chooseRole(as('budi', { role: 'tester' }));
   await chooseRole(as('citra', { role: 'developer' }));
@@ -109,6 +110,27 @@ test('an answer that names a restricted issue is hidden even inside an open proj
   asReader(['APP'], ['APP-7']);
   const seen = (await readSharedChat(as('budi', { id: chat.id }))).turns;
   assert.deepEqual(seen.map(item => [item.id === turn.id, Boolean(item.hidden)]), [[false, false], [true, true]]);
+});
+
+test('a copied answer about a project outside the recent list is still protected', async () => {
+  const private_ = [{ question: 'How is HR-1 going?', reply: 'HR-1 is the secret plan. UTF-8 is fine.' }, { question: 'And the date?', reply: 'Next week.' }];
+  asReader(['APP', 'HR'], ['UTF-8']);
+  site.tracked = ['APP'];
+  const chat = await share('ana', 'all', { turns: private_ });
+  asReader(['APP'], ['HR-1', 'UTF-8']);
+  const seen = (await readSharedChat(as('budi', { id: chat.id }))).turns;
+  assert.ok(seen.every(turn => turn.hidden));
+  asReader(['APP', 'HR'], ['UTF-8']);
+  assert.ok((await readSharedChat(as('budi', { id: chat.id }))).turns.every(turn => !turn.hidden));
+});
+
+test('an issue that only a button of the answer names is protected too', async () => {
+  const chat = await share('ana', 'all');
+  await askSharedChat(as('ana', { id: chat.id, question: 'What lacks criteria?' }), async () => JSON.stringify({
+    reply: 'One requirement has no criteria.', actions: [{ type: 'suggest_criteria', key: 'APP-1', criteria: ['Secret result'], label: 'Add' }],
+  }));
+  asReader(['APP'], ['APP-1']);
+  assert.equal((await readSharedChat(as('budi', { id: chat.id }))).turns[1].hidden, true);
 });
 
 test('nothing is shown when Jira cannot confirm access', async () => {
