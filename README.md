@@ -54,7 +54,7 @@ Suppose a verified CSV export must now include a UTC timestamp instead of a date
 
 ![Voice confirmation that lists a decision before it is saved](docs/design-system/voice-confirmation.png)
 
-*NEXUS asks before a spoken command saves anything.*
+*NEXUS asks before a spoken command saves a form.*
 
 Select **Speak** and use the whole app by voice: open a requirement or task, check evidence, create tasks, fill in forms, press any button.
 
