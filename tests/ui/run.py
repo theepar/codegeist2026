@@ -595,7 +595,30 @@ def flow_tab_title(browser, base):
     app.close()
 
 
-FLOWS = [flow_welcome, flow_roles, flow_tab_title, flow_overview_paging, flow_chat_limit, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
+def flow_export(browser, base):
+    app = App(browser, base)
+    page = app.page
+    page.wait_for_selector('.hero')
+    app.nav('Requirements')
+    page.wait_for_selector('.req-card')
+    page.click('button:has-text("Export CSV")')
+    page.wait_for_selector('dialog[open] #export-csv')
+    text = page.input_value('#export-csv')
+    expect(text.startswith('Requirement,Summary,'), 'the export should start with the header')
+    expect(not page.evaluate('checkLayout()'), 'the export dialog should have a clean layout')
+    expect(not page.evaluate('checkNames()'), 'the export controls should be named')
+    page.click('button:text-is("Semicolon")')
+    expect(page.input_value('#export-csv').startswith('Requirement;Summary;'), 'the separator should change')
+    with page.expect_download() as download:
+        page.click('button:has-text("Download file")')
+    expect(download.value.suggested_filename.startswith('nexus-traceability-'), 'the file should be named')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('dialog', state='detached')
+    expect(not app.errors, app.errors)
+    app.close()
+
+
+FLOWS = [flow_export, flow_welcome, flow_roles, flow_tab_title, flow_overview_paging, flow_chat_limit, flow_safety_counter, flow_chats, flow_chat_not_saved, flow_view_modes, flow_damaged_storage, flow_not_done, flow_evidence, flow_task_review, flow_decision, flow_queues, flow_assistant, flow_states]
 
 
 def flows(browser, base):

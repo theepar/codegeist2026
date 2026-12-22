@@ -28,6 +28,7 @@ Suppose a verified CSV export must now include a UTC timestamp instead of a date
 | --- | --- |
 | Release overview | See delivery progress, criteria coverage, open work, and recent sign-off decisions within the selected Jira scope. |
 | Status queues | Save personal filters by trace step, Jira status, and assignee. Use them in the sidebar, **Release overview**, or **Requirements**. |
+| CSV export | Download or copy the traceability matrix for the requirements currently listed, one line per criterion. |
 | Team roles | Choose a role and see who is responsible for requirements, delivery, testing, or review. Jira admins can manage roles. Roles describe responsibilities and leave Jira permissions unchanged. |
 | AI task review | Compare up to 12 linked tasks in batches of 4 using task summaries, descriptions, statuses, and up to three recent comments. Results show **Aligned**, **Needs check**, or **Missing coverage**. Select **Review again** to rerun the review. |
 | AI evidence check | Check a saved note against its criterion and linked task. Use **Improve evidence** after **Weak evidence** or **Unclear**, or select **AI is wrong**, add context, and choose **Recheck with this** for any verdict. |
