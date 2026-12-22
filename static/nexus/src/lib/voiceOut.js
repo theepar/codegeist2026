@@ -20,6 +20,8 @@ export function spokenPart(text) {
   return end > 40 ? cut.slice(0, end + 1) : cut.replace(/\s+\S*$/, '');
 }
 
+export const canSay = (lang, options) => Boolean(synthesizer && pickVoice(synthesizer.getVoices(), lang, options));
+
 export function sayAloud(text, lang, options) {
   const voice = text && synthesizer ? pickVoice(synthesizer.getVoices(), lang, options) : null;
   if (!voice) return Promise.resolve(false);

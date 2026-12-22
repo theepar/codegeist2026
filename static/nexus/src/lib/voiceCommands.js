@@ -1,18 +1,12 @@
+import { joinsWords, wordLanguage, wordsFor } from './voiceWords.js';
+
 const NUMBER_WORDS = [
   ['one', 'satu', 'first', 'pertama', 'uno', 'un'], ['two', 'dua', 'second', 'kedua', 'to', 'too', 'dos'], ['three', 'tiga', 'third', 'ketiga', 'tres'],
   ['four', 'empat', 'fourth', 'keempat', 'for'], ['five', 'lima', 'fifth', 'kelima'], ['six', 'enam', 'sixth', 'keenam'],
   ['seven', 'tujuh', 'seventh', 'ketujuh'], ['eight', 'delapan', 'eighth', 'kedelapan'], ['nine', 'sembilan', 'ninth', 'kesembilan'],
   ['ten', 'sepuluh', 'tenth', 'kesepuluh'],
 ];
-const YES = new Set(['yes', 'yeah', 'yep', 'yup', 'sure', 'ok', 'okay', 'oke', 'confirm', 'confirmed', 'approve', 'approved', 'correct', 'proceed', 'ya', 'iya', 'yak',
-  'setuju', 'lanjut', 'lanjutkan', 'lakukan', 'boleh', 'benar', 'betul', 'sí', 'oui', 'ja', 'sim', 'da', 'да', 'ano', 'igen', 'kyllä', 'так', 'ναι', 'evet', 'vâng', 'oo', 'muhun', 'nggih',
-  'はい', '네', '예', '是', '好', '確認', '确认', 'हाँ', 'हां', 'হ্যাঁ', 'ہاں', 'ใช่', 'כן', 'نعم']);
-const WITH_YES = new Set(['please', 'it', 'that', 'now', 'save', 'go', 'ahead', 'do', 'simpan', 'saja', 'aja', 'dong', 'deh', 'sekarang', 'nexus']);
-const LONGEST_ANSWER = 7;
-const YES_PHRASES = new Set(['do it', 'go ahead', 'save it']);
-const NO = new Set(['no', 'nope', 'nah', 'not', 'don', 'dont', 't', 'cannot', 'cancel', 'stop', 'wait', 'never', 'later', 'wrong', 'tidak', 'nggak', 'enggak', 'gak', 'ga', 'engga',
-  'jangan', 'batal', 'batalkan', 'bukan', 'belum', 'kurang', 'salah', 'nanti', 'tunggu', 'dulu', 'non', 'nein', 'nicht', 'nee', 'nej', 'nei', 'não', 'nao', 'nie', 'nem', 'нет', 'ні', 'όχι', 'hayır',
-  'không', 'hindi', 'henteu', 'mboten', 'いいえ', 'だめ', 'キャンセル', '아니요', '아니', '不', '不要', '取消', 'नहीं', 'না', 'نہیں', 'ไม่', 'לא', 'لا']);
+const LONGEST_ANSWER = { words: 7, letters: 14 };
 
 const VERBS = '(?:click|press|tap|push|hit|select|choose|pick|open|show|view|see|go to|go|switch to|turn on|turn off|klik|tekan|pencet|pilih|buka(?:kan)?|tampilkan|lihat|ke|pindah ke|masuk ke|arahkan ke)';
 const POLITE = '(?:please|now|can you|could you|tolong|coba|dong|the|a|an|on|button|link|tab|tombol|menu|halaman|page|me)';
@@ -20,16 +14,12 @@ const LEADING = new RegExp('^(?:' + POLITE + '|' + VERBS + ')\\s+', 'u');
 const TRAILING = new RegExp('\\s+' + POLITE + '$', 'u');
 const OPENING = new RegExp('^(?:' + POLITE + '\\s+)*' + VERBS + '\\s', 'u');
 
-const SIMPLE = [
-  { type: 'stop', words: /^(?:stop(?: listening)?|that's all|thats all|that s all|done|goodbye|bye|thanks?(?: you)?|berhenti(?: mendengarkan)?|selesai|sudah|cukup|terima kasih|makasih)$/ },
-  { type: 'numbers', words: /^(?:(?:show )?(?:the )?(?:numbers?|buttons?)|help|what can i say|(?:tampilkan |lihat )?(?:nomor|angka|tombol)(?:nya)?|bantuan|bisa apa(?: saja)?)$/ },
-  { type: 'save', words: /^(?:save(?: it| this)?|submit(?: it| this)?|simpan(?: ini)?|kirim(?: ini)?)$/ },
-  { type: 'close', words: /^(?:close(?: it| this| the dialog| dialog)?|cancel|tutup(?: ini| dialog)?|batal(?:kan)?)$/ },
-  { type: 'back', words: /^(?:(?:go )?back|kembali|balik|mundur)$/ },
-  { type: 'scroll', to: 'top', words: /^(?:scroll |go )?(?:to )?(?:the )?top$|^(?:scroll |gulir |geser )?(?:ke )?paling atas$/ },
-  { type: 'scroll', to: 'bottom', words: /^(?:scroll |go )?(?:to )?(?:the )?bottom$|^(?:scroll |gulir |geser )?(?:ke )?paling bawah$/ },
-  { type: 'scroll', to: 'down', words: /^(?:scroll|page|gulir|geser)(?: ke)? ?(?:down|bawah|turun)$/ },
-  { type: 'scroll', to: 'up', words: /^(?:scroll|page|gulir|geser)(?: ke)? ?(?:up|atas|naik)$/ },
+const SIMPLE = ['stop', 'numbers', 'save', 'close', 'back'];
+const SCROLLS = [
+  { to: 'top', words: /^(?:scroll |go )?(?:to )?(?:the )?top$|^(?:scroll |gulir |geser )?(?:ke )?paling atas$/ },
+  { to: 'bottom', words: /^(?:scroll |go )?(?:to )?(?:the )?bottom$|^(?:scroll |gulir |geser )?(?:ke )?paling bawah$/ },
+  { to: 'down', words: /^(?:scroll|page|gulir|geser)(?: ke)? ?(?:down|bawah|turun)$/ },
+  { to: 'up', words: /^(?:scroll|page|gulir|geser)(?: ke)? ?(?:up|atas|naik)$/ },
 ];
 const PAGES = [
   { view: 'overview', words: /^(?:release )?overview$|^(?:ringkasan|beranda|home)(?: rilis)?$/ },
@@ -41,33 +31,51 @@ const QUESTION = /^(?:what|which|who|whose|why|how|when|where|is|are|does|do|did
 
 const ISSUE_WORDS = /(?:^|\s)(?:requirements?|issue|task|ticket|details? of|details?|persyaratan|tugas|tiket|detail(?:nya)?)(?=\s|$)/gu;
 
-const OPEN_ENDING = /(?:^|\s)(?:and|then|or|but|because|so|to|for|with|of|the|a|an|in|on|at|is|that|which|my|um|uh|er|hmm|dan|lalu|terus|kemudian|atau|tapi|tetapi|karena|soalnya|supaya|agar|untuk|buat|dengan|sama|ke|di|dari|yang|adalah|pada|jadi|kalau|kalo|eh|em|anu)$/;
 const ONLY_A_VERB = /^(?:please |tolong |coba )?(?:open|show|go|create|make|add|check|set|write|search|find|change|move|link|record|buka(?:kan)?|tampilkan|lihat|buat(?:kan)?|bikin(?:kan)?|tambah(?:kan)?|cek|periksa|isi(?:kan)?|tulis(?:kan)?|cari(?:kan)?|ubah|ganti|catat)$/;
+const HAS_PARTICLES = new Set(['ja', 'ko', 'zh']);
 const PAUSES = { clear: 2000, usual: 3000, unfinished: 5000 };
 
-export function pauseAfter(spoken, clear = false) {
+function endsOpen(text, lang) {
+  const last = text.split(' ').at(-1);
+  const endings = wordsFor(lang, 'open').map(normalize);
+  return endings.some(ending => ending === last || text.endsWith(' ' + ending) || (HAS_PARTICLES.has(wordLanguage(lang)) && last.length > ending.length && last.endsWith(ending)));
+}
+
+export function pauseAfter(spoken, clear = false, lang = 'en-US') {
   const text = normalize(spoken);
-  if (OPEN_ENDING.test(text) || ONLY_A_VERB.test(text)) return PAUSES.unfinished;
+  if (endsOpen(text, lang) || ONLY_A_VERB.test(text)) return PAUSES.unfinished;
   return clear ? PAUSES.clear : PAUSES.usual;
 }
 
-export const normalize = text => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+export const normalize = text => text.normalize('NFKC').toLowerCase().replace(/\u0307/g, '').replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 
 const AROUND_NUMBERS = /(?:^|\s)(?:number|button|press|click|tap|pick|choose|select|please|the|nomor|angka|tombol|tekan|klik|pencet|pilih|yang|tolong|dong)(?=\s|$)/g;
 
-export function numberIn(spoken) {
+function besideNumber(rest, lang) {
+  if (!rest) return true;
+  if (joinsWords(lang) || wordLanguage(lang) === 'ko') return rest.length <= 3;
+  return !rest.includes(' ') && wordsFor(lang, 'numbers').some(word => normalize(word).split(' ').some(part => part.length > 2 && rest.startsWith(part.slice(0, 3))));
+}
+
+export function numberIn(spoken, lang = 'en-US') {
   const word = normalize(spoken).replace(AROUND_NUMBERS, ' ').trim();
-  if (/^\d{1,3}$/.test(word)) return Number(word);
+  const digits = word.match(/\d+/g) ?? [];
+  if (digits.length === 1 && digits[0].length < 4 && besideNumber(word.replace(digits[0], '').trim(), lang)) return Number(digits[0]);
   return NUMBER_WORDS.findIndex(names => names.includes(word)) + 1 || null;
 }
 
-export function decisionIn(spoken) {
-  const text = normalize(spoken);
-  const words = text.split(' ');
-  if (words.length > LONGEST_ANSWER) return null;
-  if (words.some(word => NO.has(word))) return 'no';
-  if (YES_PHRASES.has(text)) return 'yes';
-  return words.some(word => YES.has(word)) && words.every(word => YES.has(word) || WITH_YES.has(word)) ? 'yes' : null;
+export function decisionIn(spoken, lang = 'en-US') {
+  const joined = joinsWords(lang);
+  const text = joined ? normalize(spoken).replace(/ /g, '') : ' ' + normalize(spoken) + ' ';
+  const wordCount = text.trim().split(' ').length;
+  if (joined ? text.length > LONGEST_ANSWER.letters : wordCount > LONGEST_ANSWER.words) return null;
+  const forms = kind => wordsFor(lang, kind).map(normalize).map(word => (joined ? word.replace(/ /g, '') : ' ' + word + ' '));
+  if (forms('no').some(word => text.includes(word))) return 'no';
+  const yes = forms('yes');
+  if (!yes.some(word => text.includes(word))) return null;
+  const known = [...yes, ...forms('extra')].sort((a, b) => b.length - a.length);
+  const rest = known.reduce((left, word) => left.split(word).join(joined ? '' : ' '), known.reduce((left, word) => left.split(word).join(joined ? '' : ' '), text));
+  return rest.trim() ? null : 'yes';
 }
 
 function bare(spoken) {
@@ -120,12 +128,14 @@ function pressing(spoken, controls) {
   return exact.length > 1 ? { type: 'which', ids: exact.map(control => control.id) } : null;
 }
 
-export function understand(spoken, { controls = [], requirements = [], tasks = [], openKey = '', inDialog = false } = {}) {
+export function understand(spoken, { controls = [], requirements = [], tasks = [], openKey = '', inDialog = false, lang = 'en-US' } = {}) {
   const text = normalize(spoken);
   const target = bare(spoken);
   if (!text) return null;
-  const simple = SIMPLE.find(({ words }) => words.test(text));
-  if (simple) return { type: simple.type, ...(simple.to && { to: simple.to }) };
+  const simple = SIMPLE.find(type => wordsFor(lang, type).some(word => normalize(word) === text));
+  if (simple) return { type: simple };
+  const scroll = SCROLLS.find(({ words }) => words.test(text));
+  if (scroll) return { type: 'scroll', to: scroll.to };
   const evidence = text.match(EVIDENCE);
   const checked = evidence && (evidence[1] ? keyIn(evidence[1], requirements) : openKey);
   if (checked) return { type: 'check_evidence', key: checked };

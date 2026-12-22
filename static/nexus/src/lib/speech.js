@@ -4,9 +4,9 @@ const REPLIES_KEY = 'nexus.voice-replies';
 export const AUTOMATIC = 'auto';
 
 const codes = [
-  'ar-SA', 'bn-BD', 'cmn-Hans-CN', 'cmn-Hant-TW', 'cs-CZ', 'da-DK', 'nl-NL', 'en-AU', 'en-GB', 'en-IN', 'en-US', 'fil-PH', 'fi-FI',
-  'fr-FR', 'de-DE', 'el-GR', 'he-IL', 'hi-IN', 'hu-HU', 'id-ID', 'it-IT', 'ja-JP', 'jv-ID', 'ko-KR', 'ms-MY', 'nb-NO', 'pl-PL',
-  'pt-BR', 'pt-PT', 'ro-RO', 'ru-RU', 'es-ES', 'es-MX', 'su-ID', 'sv-SE', 'ta-IN', 'th-TH', 'tr-TR', 'uk-UA', 'ur-PK', 'vi-VN',
+  'ar-SA', 'bn-BD', 'cmn-Hans-CN', 'cmn-Hant-TW', 'cs-CZ', 'da-DK', 'nl-NL', 'et-EE', 'en-AU', 'en-GB', 'en-IN', 'en-US', 'fil-PH', 'fi-FI',
+  'fr-FR', 'de-DE', 'el-GR', 'he-IL', 'hi-IN', 'hu-HU', 'is-IS', 'id-ID', 'it-IT', 'ja-JP', 'jv-ID', 'ko-KR', 'ms-MY', 'nb-NO', 'pl-PL',
+  'pt-BR', 'pt-PT', 'ro-RO', 'ru-RU', 'sk-SK', 'es-ES', 'es-MX', 'su-ID', 'sv-SE', 'ta-IN', 'th-TH', 'tr-TR', 'uk-UA', 'ur-PK', 'vi-VN',
 ];
 const aliases = { zh: 'cmn-Hans-CN', 'zh-TW': 'cmn-Hant-TW', 'zh-HK': 'cmn-Hant-TW', in: 'id-ID', iw: 'he-IL', no: 'nb-NO', tl: 'fil-PH' };
 
@@ -92,13 +92,18 @@ export const saveHandsFree = on => saveSetting(HANDS_FREE_KEY, on ? 'on' : 'off'
 export const savedReplies = () => readSetting(REPLIES_KEY) !== 'off';
 export const saveReplies = on => saveSetting(REPLIES_KEY, on ? 'on' : 'off');
 
-function supported(tag) {
+function supported(locale) {
+  const tag = locale.replace('_', '-');
   const base = tag.split('-')[0];
   return codes.find(code => code === tag) ?? aliases[tag] ?? aliases[base] ?? codes.find(code => code.split('-')[0] === base);
 }
 
-export function likelyLanguages(preferred = navigator.languages ?? [navigator.language ?? 'en-US']) {
-  return [...new Set([...preferred.map(supported).filter(Boolean), 'en-US'])];
+let jiraLanguage = '';
+export const rememberJiraLanguage = locale => { jiraLanguage = String(locale ?? ''); };
+
+export function likelyLanguages(preferred = navigator.languages ?? [navigator.language ?? 'en-US'], jira = jiraLanguage) {
+  const chosen = jira && !jira.startsWith('en') ? [jira, ...preferred] : [...preferred, jira];
+  return [...new Set([...chosen.filter(Boolean).map(supported).filter(Boolean), 'en-US'])];
 }
 
 export async function microphoneAllowed() {

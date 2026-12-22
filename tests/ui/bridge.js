@@ -23,6 +23,7 @@ window.testCalls = [];
 window.setJiraTheme = applyTheme;
 
 export const view = {
+  getContext: async () => ({ locale: query.get('locale') ?? 'en-US' }),
   theme: {
     enable: async () => {
       if (query.has('noTheme')) throw new Error('Theme unavailable');

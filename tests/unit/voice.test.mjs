@@ -28,6 +28,8 @@ test('automatic mode starts with the languages of the browser', () => {
   assert.deepEqual(likelyLanguages(['id', 'en-GB']), ['id-ID', 'en-GB', 'en-US']);
   assert.deepEqual(likelyLanguages(['zh-TW', 'zh', 'in']), ['cmn-Hant-TW', 'cmn-Hans-CN', 'id-ID', 'en-US']);
   assert.deepEqual(likelyLanguages(['tlh']), ['en-US']);
+  assert.deepEqual(likelyLanguages(['en-US'], 'sk_SK'), ['sk-SK', 'en-US']);
+  assert.deepEqual(likelyLanguages(['id'], 'en-US'), ['id-ID', 'en-US']);
   assert.ok(languages.length > 35 && languages.every(language => language.label && language.label !== language.value));
 });
 

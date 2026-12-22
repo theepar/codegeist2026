@@ -6,7 +6,7 @@ import { decisionIn, normalize, numberIn, pauseAfter, understand } from './voice
 import {
   choose, current, detailsFor, evidenceResult, isInView, isUsable, missingField, noticeText, press, problemText, readControls, scroll, titleOfScreen, topDialog, until, write,
 } from './voiceControls.js';
-import { sayAloud, spokenPart, stopSpeaking } from './voiceOut.js';
+import { canSay, sayAloud, spokenPart, stopSpeaking } from './voiceOut.js';
 import { phrase, phraseLanguage } from './voicePhrases.js';
 import { withoutWake } from './wakeWord.js';
 
@@ -48,14 +48,18 @@ export function useVoiceControl({ first, finish, openKey, requirements, act, ask
   const language = dictation.spoken;
   const waiting = dictation.listening && phase === (asked ? 'confirming' : 'listening') && text.length > 0 && !dictation.interim;
 
-  const speak = async (words, lang, options) => {
+  const speak = async (words, lang, options, aloud = words) => {
     if (closed.current) return;
     setMessage(words);
     if (!replies || !words) return;
     setPhase('speaking');
-    await sayAloud(words, lang, options);
+    await sayAloud(aloud, lang, options);
   };
-  const tell = (name, value) => speak(phrase(language, name, value), phraseLanguage(language), { mayUseService: true });
+  const tell = (name, value) => {
+    const service = { mayUseService: true };
+    const lang = canSay(language, service) ? phraseLanguage(language) : 'en-US';
+    return speak(phrase(language, name, value), lang, service, phrase(lang, name, value));
+  };
   const tellPrivately = words => speak(spokenPart(words), language);
 
   const run = async work => {
@@ -84,10 +88,11 @@ export function useVoiceControl({ first, finish, openKey, requirements, act, ask
     tasks: requirements.flatMap(item => item.tasks.map(task => task.key)),
     openKey,
     inDialog: Boolean(topDialog()),
+    lang: language,
   });
 
   const quickCommand = ways => {
-    const picked = picks.length ? picks[ways.map(numberIn).find(Boolean) - 1] : null;
+    const picked = picks.length ? picks[ways.map(words => numberIn(words, language)).find(Boolean) - 1] : null;
     if (picked) return { type: 'pick', control: picked };
     const screen = context();
     const command = ways.map(words => understand(words, screen)).find(found => found && found.type !== 'question');
@@ -265,13 +270,13 @@ export function useVoiceControl({ first, finish, openKey, requirements, act, ask
   };
 
   const decide = () => {
-    const answer = decisionIn(text);
+    const answer = decisionIn(text, language);
     setText('');
     if (answer) asked.answer(answer === 'yes');
     else setMessage(phrase(language, 'yesOrNo'));
   };
 
-  const pause = waiting ? pauseAfter(text, Boolean(asked ? decisionIn(text) : quickCommand([text, ...options.current]))) : 0;
+  const pause = waiting ? pauseAfter(text, Boolean(asked ? decisionIn(text, language) : quickCommand([text, ...options.current])), language) : 0;
 
   useEffect(() => {
     if (!canDictate()) return undefined;

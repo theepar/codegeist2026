@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { router } from '@forge/bridge';
+import { router, view as jiraView } from '@forge/bridge';
 import { Overview } from './Overview.jsx';
 import { Sidebar, views } from './Sidebar.jsx';
 import { ProjectPicker, Topbar } from './Topbar.jsx';
@@ -10,7 +10,7 @@ import { plural } from './lib/format.js';
 import { defaultQueues } from './lib/queues.js';
 import { useChats } from './lib/useChats.js';
 import { useRoles } from './lib/useRoles.js';
-import { savedHandsFree, saveHandsFree } from './lib/speech.js';
+import { rememberJiraLanguage, savedHandsFree, saveHandsFree } from './lib/speech.js';
 import { useWakeWord } from './lib/useWakeWord.js';
 import { spotlight } from './lib/voiceControls.js';
 import { currentUser, dashboard, detail, loadQueues, projects } from './lib/jira.js';
@@ -95,6 +95,11 @@ export function App() {
   useEffect(() => {
     if (ready) loadParts();
   }, [ready]);
+
+  useEffect(() => {
+    jiraView.getContext().then(context => rememberJiraLanguage(context.locale))
+      .catch(error => console.warn('The Jira language is unknown, using the browser languages.', error));
+  }, []);
 
   useEffect(() => {
     let active = true;

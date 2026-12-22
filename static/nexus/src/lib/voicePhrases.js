@@ -1,35 +1,40 @@
+import { wordLanguage } from './voiceWords.js';
+
+const names = ['confirm', 'yesOrNo', 'done', 'cancelled', 'notReady', 'missing', 'unknown', 'which', 'numbers', 'unfinished', 'failed', 'gone', 'quiet'];
+
 const phrases = {
-  en: {
-    confirm: name => name + '? Say yes or no.',
-    yesOrNo: () => 'Say yes or no, or use the buttons.',
-    done: () => 'Done.',
-    cancelled: () => 'Cancelled. Nothing was changed.',
-    notReady: name => name + ' is not ready yet. Fill in the form first.',
-    missing: name => 'Fill in ' + name + ' first.',
-    unknown: () => 'I did not find that. Say “numbers” to see every button.',
-    quiet: () => 'I stopped listening. Use the buttons.',
-    which: () => 'Which one? Say its number.',
-    numbers: () => 'Say a number to press that button.',
-    unfinished: () => 'That is not finished yet. Check the form.',
-    failed: () => 'That did not work. Try again.',
-    gone: () => 'That button is no longer on the screen.',
-  },
-  id: {
-    confirm: name => name + '? Bilang ya atau tidak.',
-    yesOrNo: () => 'Bilang ya atau tidak, atau pakai tombolnya.',
-    done: () => 'Selesai.',
-    cancelled: () => 'Dibatalkan. Tidak ada yang berubah.',
-    notReady: name => name + ' belum siap. Isi formulirnya dulu.',
-    missing: name => 'Isi ' + name + ' dulu.',
-    unknown: () => 'Itu tidak ketemu. Bilang “nomor” untuk melihat semua tombol.',
-    quiet: () => 'Saya berhenti mendengarkan. Pakai tombolnya.',
-    which: () => 'Yang mana? Sebut nomornya.',
-    numbers: () => 'Sebut nomor untuk menekan tombol itu.',
-    unfinished: () => 'Itu belum selesai. Periksa formulirnya.',
-    failed: () => 'Itu tidak berhasil. Coba lagi.',
-    gone: () => 'Tombol itu sudah tidak ada di layar.',
-  },
+  en: ['{}? Say yes or no.', 'Say yes or no, or use the buttons.', 'Done.', 'Cancelled. Nothing was changed.', '{} is not ready yet. Fill in the form first.', 'Fill in {} first.', 'I did not find that. Say “numbers” to see every button.', 'Which one? Say its number.', 'Say a number to press that button.', 'That is not finished yet. Check the form.', 'That did not work. Try again.', 'That button is no longer on the screen.', 'I stopped listening. Use the buttons.'],
+  id: ['{}? Bilang ya atau tidak.', 'Bilang ya atau tidak, atau pakai tombolnya.', 'Selesai.', 'Dibatalkan. Tidak ada yang berubah.', '{} belum siap. Isi formulirnya dulu.', 'Isi {} dulu.', 'Itu tidak ketemu. Bilang “nomor” untuk melihat semua tombol.', 'Yang mana? Sebut nomornya.', 'Sebut nomor untuk menekan tombol itu.', 'Itu belum selesai. Periksa formulirnya.', 'Itu tidak berhasil. Coba lagi.', 'Tombol itu sudah tidak ada di layar.', 'Saya berhenti mendengarkan. Pakai tombolnya.'],
+  cs: ['{}? Řekněte ano nebo ne.', 'Řekněte ano nebo ne, nebo použijte tlačítka.', 'Hotovo.', 'Zrušeno. Nic se nezměnilo.', '{} ještě není připraveno. Nejdřív vyplňte formulář.', 'Nejdřív vyplňte {}.', 'To jsem nenašel. Řekněte „čísla“ a uvidíte všechna tlačítka.', 'Které? Řekněte jeho číslo.', 'Řekněte číslo tlačítka.', 'Ještě to není dokončeno. Zkontrolujte formulář.', 'To se nepovedlo. Zkuste to znovu.', 'Toto tlačítko už není na obrazovce.', 'Přestal jsem poslouchat. Použijte tlačítka.'],
+  da: ['{}? Sig ja eller nej.', 'Sig ja eller nej, eller brug knapperne.', 'Færdig.', 'Annulleret. Intet blev ændret.', '{} er ikke klar endnu. Udfyld formularen først.', 'Udfyld {} først.', 'Det fandt jeg ikke. Sig “numre” for at se alle knapper.', 'Hvilken? Sig nummeret.', 'Sig et nummer for at trykke på knappen.', 'Det er ikke færdigt endnu. Tjek formularen.', 'Det virkede ikke. Prøv igen.', 'Knappen er ikke længere på skærmen.', 'Jeg er holdt op med at lytte. Brug knapperne.'],
+  nl: ['{}? Zeg ja of nee.', 'Zeg ja of nee, of gebruik de knoppen.', 'Klaar.', 'Geannuleerd. Er is niets gewijzigd.', '{} is nog niet klaar. Vul eerst het formulier in.', 'Vul eerst {} in.', 'Dat vond ik niet. Zeg “nummers” om alle knoppen te zien.', 'Welke? Zeg het nummer.', 'Zeg een nummer om op die knop te drukken.', 'Dat is nog niet klaar. Controleer het formulier.', 'Dat werkte niet. Probeer het opnieuw.', 'Die knop staat niet meer op het scherm.', 'Ik luister niet meer. Gebruik de knoppen.'],
+  et: ['{}? Öelge jah või ei.', 'Öelge jah või ei või kasutage nuppe.', 'Valmis.', 'Tühistatud. Midagi ei muudetud.', '{} pole veel valmis. Täitke kõigepealt vorm.', 'Täitke kõigepealt {}.', 'Seda ma ei leidnud. Öelge „numbrid“, et näha kõiki nuppe.', 'Milline? Öelge selle number.', 'Öelge nupu number.', 'See pole veel lõpetatud. Kontrollige vormi.', 'See ei õnnestunud. Proovige uuesti.', 'Seda nuppu pole enam ekraanil.', 'Ma ei kuula enam. Kasutage nuppe.'],
+  fi: ['{}? Sano kyllä tai ei.', 'Sano kyllä tai ei, tai käytä painikkeita.', 'Valmis.', 'Peruutettu. Mitään ei muutettu.', '{} ei ole vielä valmis. Täytä lomake ensin.', 'Täytä ensin {}.', 'En löytänyt sitä. Sano ”numerot”, niin näet kaikki painikkeet.', 'Mikä niistä? Sano sen numero.', 'Sano painikkeen numero.', 'Se ei ole vielä valmis. Tarkista lomake.', 'Se ei onnistunut. Yritä uudelleen.', 'Painike ei ole enää näytöllä.', 'Lopetin kuuntelun. Käytä painikkeita.'],
+  fr: ['{} ? Dites oui ou non.', 'Dites oui ou non, ou utilisez les boutons.', 'Terminé.', 'Annulé. Rien n’a été modifié.', '{} n’est pas encore prêt. Remplissez d’abord le formulaire.', 'Remplissez d’abord {}.', 'Je n’ai pas trouvé. Dites « numéros » pour voir tous les boutons.', 'Lequel ? Dites son numéro.', 'Dites un numéro pour appuyer sur ce bouton.', 'Ce n’est pas encore terminé. Vérifiez le formulaire.', 'Cela n’a pas fonctionné. Réessayez.', 'Ce bouton n’est plus à l’écran.', 'J’ai arrêté d’écouter. Utilisez les boutons.'],
+  de: ['{}? Sagen Sie Ja oder Nein.', 'Sagen Sie Ja oder Nein, oder nutzen Sie die Schaltflächen.', 'Fertig.', 'Abgebrochen. Nichts wurde geändert.', '{} ist noch nicht bereit. Füllen Sie zuerst das Formular aus.', 'Füllen Sie zuerst {} aus.', 'Das habe ich nicht gefunden. Sagen Sie „Nummern“, um alle Schaltflächen zu sehen.', 'Welche? Sagen Sie die Nummer.', 'Sagen Sie eine Nummer, um die Schaltfläche zu drücken.', 'Das ist noch nicht fertig. Prüfen Sie das Formular.', 'Das hat nicht funktioniert. Versuchen Sie es noch einmal.', 'Diese Schaltfläche ist nicht mehr auf dem Bildschirm.', 'Ich höre nicht mehr zu. Nutzen Sie die Schaltflächen.'],
+  hu: ['{}? Mondja, hogy igen vagy nem.', 'Mondja, hogy igen vagy nem, vagy használja a gombokat.', 'Kész.', 'Megszakítva. Semmi sem változott.', '{} még nem elérhető. Előbb töltse ki az űrlapot.', 'Előbb töltse ki ezt: {}.', 'Ezt nem találtam. Mondja, hogy „számok”, és minden gombot lát.', 'Melyik? Mondja a számát.', 'Mondja a gomb számát.', 'Ez még nincs kész. Ellenőrizze az űrlapot.', 'Ez nem sikerült. Próbálja újra.', 'Ez a gomb már nincs a képernyőn.', 'Már nem figyelek. Használja a gombokat.'],
+  is: ['{}? Segðu já eða nei.', 'Segðu já eða nei, eða notaðu hnappana.', 'Búið.', 'Hætt við. Engu var breytt.', '{} er ekki tilbúið. Fylltu fyrst út eyðublaðið.', 'Fylltu fyrst út {}.', 'Ég fann þetta ekki. Segðu „númer“ til að sjá alla hnappa.', 'Hvaða? Segðu númerið.', 'Segðu númer hnappsins.', 'Þessu er ekki lokið. Athugaðu eyðublaðið.', 'Þetta tókst ekki. Reyndu aftur.', 'Hnappurinn er ekki lengur á skjánum.', 'Ég er hætt að hlusta. Notaðu hnappana.'],
+  it: ['{}? Dì sì o no.', 'Dì sì o no, oppure usa i pulsanti.', 'Fatto.', 'Annullato. Non è cambiato nulla.', '{} non è ancora pronto. Compila prima il modulo.', 'Compila prima {}.', 'Non l’ho trovato. Dì “numeri” per vedere tutti i pulsanti.', 'Quale? Dì il suo numero.', 'Dì un numero per premere quel pulsante.', 'Non è ancora finito. Controlla il modulo.', 'Non ha funzionato. Riprova.', 'Quel pulsante non è più sullo schermo.', 'Ho smesso di ascoltare. Usa i pulsanti.'],
+  ja: ['{}しますか？「はい」か「いいえ」と言ってください。', '「はい」か「いいえ」と言うか、ボタンを使ってください。', '完了しました。', 'キャンセルしました。何も変更していません。', '{}はまだ使えません。先にフォームに入力してください。', '先に{}を入力してください。', '見つかりませんでした。「番号」と言うと、すべてのボタンを確認できます。', 'どれですか？番号を言ってください。', 'ボタンの番号を言ってください。', 'まだ終わっていません。フォームを確認してください。', 'うまくいきませんでした。もう一度お試しください。', 'そのボタンはもう画面にありません。', '聞き取りを停止しました。ボタンを使ってください。'],
+  ko: ['{} 할까요? 네 또는 아니요라고 말하세요.', '네 또는 아니요라고 말하거나 버튼을 사용하세요.', '완료했습니다.', '취소했습니다. 변경된 내용이 없습니다.', '{} 버튼은 아직 사용할 수 없습니다. 먼저 양식을 작성하세요.', '먼저 {} 항목을 입력하세요.', '찾지 못했습니다. “번호”라고 말하면 모든 버튼이 보입니다.', '어느 것인가요? 번호를 말하세요.', '누를 버튼의 번호를 말하세요.', '아직 끝나지 않았습니다. 양식을 확인하세요.', '잘되지 않았습니다. 다시 시도하세요.', '그 버튼은 더 이상 화면에 없습니다.', '듣기를 멈췄습니다. 버튼을 사용하세요.'],
+  nb: ['{}? Si ja eller nei.', 'Si ja eller nei, eller bruk knappene.', 'Ferdig.', 'Avbrutt. Ingenting ble endret.', '{} er ikke klar ennå. Fyll ut skjemaet først.', 'Fyll ut {} først.', 'Det fant jeg ikke. Si «numre» for å se alle knappene.', 'Hvilken? Si nummeret.', 'Si et nummer for å trykke på knappen.', 'Det er ikke ferdig ennå. Sjekk skjemaet.', 'Det virket ikke. Prøv igjen.', 'Knappen er ikke lenger på skjermen.', 'Jeg har sluttet å lytte. Bruk knappene.'],
+  pl: ['{}? Powiedz tak lub nie.', 'Powiedz tak lub nie albo użyj przycisków.', 'Gotowe.', 'Anulowano. Nic nie zostało zmienione.', '{} nie jest jeszcze gotowe. Najpierw wypełnij formularz.', 'Najpierw wypełnij {}.', 'Nie udało się tego znaleźć. Powiedz „numery”, aby zobaczyć wszystkie przyciski.', 'Który? Podaj jego numer.', 'Podaj numer, aby nacisnąć przycisk.', 'To jeszcze nie jest skończone. Sprawdź formularz.', 'To się nie udało. Spróbuj ponownie.', 'Tego przycisku nie ma już na ekranie.', 'Słuchanie zostało zatrzymane. Użyj przycisków.'],
+  pt: ['{}? Diga sim ou não.', 'Diga sim ou não, ou use os botões.', 'Pronto.', 'Cancelado. Nada foi alterado.', '{} ainda não está disponível. Preencha primeiro o formulário.', 'Preencha primeiro {}.', 'Não encontrei. Diga “números” para ver todos os botões.', 'Qual deles? Diga o número.', 'Diga um número para pressionar esse botão.', 'Ainda não terminou. Verifique o formulário.', 'Não funcionou. Tente de novo.', 'Esse botão já não está na tela.', 'Parei de ouvir. Use os botões.'],
+  ro: ['{}? Spuneți da sau nu.', 'Spuneți da sau nu ori folosiți butoanele.', 'Gata.', 'Anulat. Nu s-a schimbat nimic.', '{} nu este încă disponibil. Completați mai întâi formularul.', 'Completați mai întâi {}.', 'Nu am găsit. Spuneți „numere” pentru a vedea toate butoanele.', 'Care? Spuneți numărul.', 'Spuneți un număr pentru a apăsa butonul.', 'Nu este încă terminat. Verificați formularul.', 'Nu a funcționat. Încercați din nou.', 'Butonul nu mai este pe ecran.', 'Nu mai ascult. Folosiți butoanele.'],
+  ru: ['{}? Скажите «да» или «нет».', 'Скажите «да» или «нет» либо используйте кнопки.', 'Готово.', 'Отменено. Ничего не изменилось.', 'Кнопка «{}» пока недоступна. Сначала заполните форму.', 'Сначала заполните поле «{}».', 'Не удалось найти. Скажите «номера», чтобы увидеть все кнопки.', 'Какая из них? Назовите номер.', 'Назовите номер кнопки.', 'Ещё не завершено. Проверьте форму.', 'Не получилось. Попробуйте ещё раз.', 'Этой кнопки больше нет на экране.', 'Прослушивание остановлено. Используйте кнопки.'],
+  sk: ['{}? Povedzte áno alebo nie.', 'Povedzte áno alebo nie, alebo použite tlačidlá.', 'Hotovo.', 'Zrušené. Nič sa nezmenilo.', '{} ešte nie je pripravené. Najprv vyplňte formulár.', 'Najprv vyplňte {}.', 'Nenašlo sa to. Povedzte „čísla“ a uvidíte všetky tlačidlá.', 'Ktoré? Povedzte jeho číslo.', 'Povedzte číslo tlačidla.', 'Ešte to nie je dokončené. Skontrolujte formulár.', 'Nepodarilo sa. Skúste to znova.', 'Toto tlačidlo už nie je na obrazovke.', 'Už nepočúvam. Použite tlačidlá.'],
+  tr: ['{}? Evet veya hayır deyin.', 'Evet veya hayır deyin ya da düğmeleri kullanın.', 'Tamamlandı.', 'İptal edildi. Hiçbir şey değişmedi.', '{} henüz hazır değil. Önce formu doldurun.', 'Önce {} alanını doldurun.', 'Bunu bulamadım. Tüm düğmeleri görmek için “numaralar” deyin.', 'Hangisi? Numarasını söyleyin.', 'Basmak istediğiniz düğmenin numarasını söyleyin.', 'Henüz bitmedi. Formu kontrol edin.', 'Olmadı. Tekrar deneyin.', 'Bu düğme artık ekranda değil.', 'Dinlemeyi bıraktım. Düğmeleri kullanın.'],
+  es: ['¿{}? Di sí o no.', 'Di sí o no, o usa los botones.', 'Listo.', 'Cancelado. No se cambió nada.', '{} aún no está disponible. Rellena primero el formulario.', 'Rellena primero {}.', 'No lo encontré. Di «números» para ver todos los botones.', '¿Cuál? Di su número.', 'Di un número para pulsar ese botón.', 'Aún no ha terminado. Revisa el formulario.', 'No funcionó. Inténtalo de nuevo.', 'Ese botón ya no está en la pantalla.', 'Dejé de escuchar. Usa los botones.'],
+  sv: ['{}? Säg ja eller nej.', 'Säg ja eller nej, eller använd knapparna.', 'Klart.', 'Avbrutet. Inget ändrades.', '{} är inte redo än. Fyll i formuläret först.', 'Fyll i {} först.', 'Det hittade jag inte. Säg ”nummer” för att se alla knappar.', 'Vilken? Säg numret.', 'Säg ett nummer för att trycka på knappen.', 'Det är inte klart än. Kontrollera formuläret.', 'Det fungerade inte. Försök igen.', 'Knappen finns inte längre på skärmen.', 'Jag har slutat lyssna. Använd knapparna.'],
+  zh: ['{}？请说“是”或“不”。', '请说“是”或“不”，或使用按钮。', '完成。', '已取消，没有任何更改。', '{}还不能用，请先填写表单。', '请先填写{}。', '没有找到。说“编号”可以看到所有按钮。', '哪一个？请说编号。', '请说出要按的按钮编号。', '还没有完成，请检查表单。', '没有成功，请再试一次。', '这个按钮已经不在屏幕上了。', '我已停止聆听，请使用按钮。'],
+  'zh-tw': ['{}？請說「是」或「不」。', '請說「是」或「不」，或使用按鈕。', '完成。', '已取消，沒有任何變更。', '{}還不能用，請先填寫表單。', '請先填寫{}。', '沒有找到。說「編號」可以看到所有按鈕。', '哪一個？請說編號。', '請說出要按的按鈕編號。', '還沒有完成，請檢查表單。', '沒有成功，請再試一次。', '這個按鈕已經不在畫面上了。', '我已停止聆聽，請使用按鈕。'],
 };
 
-export const phraseLanguage = lang => (Object.hasOwn(phrases, lang.split('-')[0]) ? lang : 'en-US');
-export const phrase = (lang, name, value = '') => phrases[phraseLanguage(lang).split('-')[0]][name](value);
+const keyOf = lang => {
+  if (/hant|tw|hk/i.test(lang)) return 'zh-tw';
+  const base = wordLanguage(lang);
+  return Object.hasOwn(phrases, base) ? base : 'en';
+};
+
+export const phraseLanguage = lang => (keyOf(lang) === 'en' ? 'en-US' : lang);
+export const phrase = (lang, name, value = '') => phrases[keyOf(lang)][names.indexOf(name)].replace('{}', value);
