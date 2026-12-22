@@ -1,6 +1,8 @@
 const LONGEST = 240;
 const START_MS = 1500;
 const MS_PER_CHARACTER = 95;
+const MS_PER_SYLLABLE = 320;
+const SYLLABIC = new Set(['zh', 'ja', 'ko']);
 
 const synthesizer = globalThis.speechSynthesis;
 synthesizer?.getVoices();
@@ -28,7 +30,11 @@ export function sayAloud(text, lang, options) {
   return new Promise(resolve => {
     const spoken = spokenPart(text);
     const utterance = Object.assign(new SpeechSynthesisUtterance(spoken), { voice, lang: voice.lang });
-    const timer = setTimeout(() => finish(false), START_MS + spoken.length * MS_PER_CHARACTER);
+    const pace = SYLLABIC.has(base(lang)) ? MS_PER_SYLLABLE : MS_PER_CHARACTER;
+    const timer = setTimeout(() => {
+      synthesizer.cancel();
+      finish(false);
+    }, START_MS + spoken.length * pace);
     const finish = done => {
       clearTimeout(timer);
       resolve(done);

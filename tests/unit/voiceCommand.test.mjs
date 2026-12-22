@@ -75,7 +75,14 @@ test('NEXUS waits longer when a sentence sounds unfinished', () => {
 
 test('spoken numbers pick a numbered button', () => {
   assert.deepEqual([['número 5', 'es-ES'], ['číslo 7', 'cs-CZ'], ['5번', 'ko-KR'], ['番号3', 'ja-JP'], ['nummer 9', 'de-DE'], ['pay 12', 'de-DE']].map(([words, lang]) => numberIn(words, lang)), [5, 7, 5, 3, 9, null]);
-  assert.deepEqual(['5', 'number 12', 'five', 'yang kedua', 'nomor tiga', 'press 7 please', 'for', 'hello'].map(numberIn), [5, 12, 5, 2, 3, 7, 4, null]);
+  assert.deepEqual(['5', 'number 12', 'five', 'yang kedua', 'nomor tiga', 'press 7 please', 'for', 'hello'].map(words => numberIn(words)), [5, 12, 5, 2, 3, 7, 4, null]);
+  for (const locale of jiraLocales.filter(locale => !locale.startsWith('en'))) {
+    const lang = likelyLanguages([], locale)[0];
+    const digits = wordsFor(lang, 'digits');
+    assert.deepEqual(digits.map(word => numberIn(word, lang)), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], locale);
+  }
+  assert.deepEqual([['Nummer drei', 'de-DE'], ['第三个', 'cmn-Hans-CN'], ['3番', 'ja-JP'], ['번호 5', 'ko-KR']].map(([words, lang]) => numberIn(words, lang)), [3, 3, 3, 5]);
+  for (const [spoken, lang] of [['不是5', 'cmn-Hans-CN'], ['别按5', 'cmn-Hans-CN'], ['5はだめ', 'ja-JP'], ['5 말고', 'ko-KR'], ['nicht 5', 'de-DE']]) assert.equal(numberIn(spoken, lang), null, spoken);
   for (const spoken of ['scroll to the bottom', 'go to requirements', 'search for login', 'open PAY-12', 'add one more criterion']) assert.equal(numberIn(spoken), null, spoken);
 });
 
@@ -118,6 +125,10 @@ test('the same word can mean yes in one language and no in another', () => {
   for (const [spoken, lang] of [['Ja, bitte speichern', 'de-DE'], ['Oui, enregistre', 'fr-FR'], ['はい、保存して', 'ja-JP'], ['네, 저장해 주세요', 'ko-KR'], ['好的，保存', 'cmn-Hans-CN'], ['Sí, por favor', 'es-ES']]) {
     assert.equal(decisionIn(spoken, lang), 'yes', spoken);
   }
+  for (const [spoken, lang] of [['correct it', 'en-US'], ['correct that', 'en-US'], ['okay that', 'en-US'], ['ja maar', 'nl-NL'], ['hej nexus', 'sk-SK'], ['oké nexus', 'nl-NL'], ['ok le', 'fr-FR'], ['ja das', 'de-DE'], ['tak to', 'pl-PL']]) {
+    assert.equal(decisionIn(spoken, lang), null, spoken);
+  }
+  assert.equal(decisionIn('да ладно', 'ru-RU'), 'no');
   for (const [spoken, lang] of [['ist das richtig', 'de-DE'], ['c est quoi', 'fr-FR'], ['それは何ですか', 'ja-JP']]) assert.equal(decisionIn(spoken, lang), null, spoken);
 });
 
@@ -168,6 +179,12 @@ test('a long field reaches the AI complete, so that a change keeps the rest', as
   await voiceCommand({ ...payload, screen: { controls: [{ id: 1, kind: 'text', name: 'Acceptance criteria', value: criteria }] } }, replying({ kind: 'steps', steps: [{ type: 'write', id: 1, name: 'Acceptance criteria', text: criteria }] }))
     .then(result => assert.equal(result.steps[0].text, criteria));
   assert.ok(replying.request.system.includes(JSON.stringify(criteria).slice(1, -1)));
+});
+
+test('a field too long for the AI can be added to but never rewritten', async () => {
+  const screen = { controls: [{ id: 1, kind: 'text', name: 'Your notes', value: 'word '.repeat(700) }] };
+  const steps = [{ type: 'write', id: 1, name: 'Your notes', text: 'short' }, { type: 'write', name: 'Your notes', text: 'short' }, { type: 'append', id: 1, name: 'Your notes', text: 'Add refunds.' }];
+  assert.deepEqual((await voiceCommand({ ...payload, screen }, replying({ kind: 'steps', steps }))).steps, [{ type: 'append', name: 'Your notes', id: 1, text: 'Add refunds.' }]);
 });
 
 test('questions, notes and unclear speech do not run steps', async () => {

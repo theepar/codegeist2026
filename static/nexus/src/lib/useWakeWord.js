@@ -4,6 +4,7 @@ import { AUTOMATIC, canDictate, likelyLanguages, microphoneAllowed, savedLanguag
 import { textAfterWake } from './wakeWord.js';
 
 const SETTLE_MS = 600;
+const UNSETTLED_MS = 3000;
 
 const visible = () => document.visibilityState === 'visible';
 
@@ -49,7 +50,7 @@ export function useWakeWord(enabled, wake) {
           clearTimeout(timer);
           if (command === null) return;
           if (reading.complete) answer(command);
-          else if (!command) timer = setTimeout(() => answer(''), SETTLE_MS);
+          else timer = setTimeout(() => answer(command), command ? UNSETTLED_MS : SETTLE_MS);
         },
       });
     };

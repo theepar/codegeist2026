@@ -28,6 +28,7 @@ Reply with ONE JSON object and nothing else:
 "steps": 1 to ${MAX_STEPS} steps in order. Each Step is one of:
   {"type":"press","id":12,"name":"exact name"} presses a button, link, tab, checkbox or radio on the screen
   {"type":"write","id":7,"name":"exact name","text":"full new text of the field, one criterion per line"}
+  {"type":"append","id":7,"name":"exact name","text":"only the new words"} adds to the end of a field and keeps the rest. Use it when the user adds something
   {"type":"choose","id":9,"name":"exact name","option":"exact option"}
   {"type":"search","text":"words"} searches the requirements
   {"type":"scroll","to":"up" or "down" or "top" or "bottom"}
@@ -72,6 +73,7 @@ function validate(payload) {
   return {
     spoken,
     controls: shown.map(cleanControl),
+    cut: new Set(shown.filter(control => control.kind === 'text' && tidyBlock(control.value, Infinity).length > MAX_TEXT).flatMap(control => [control.id, clip(control.name, 120)])),
     harmless: new Set(shown.filter(control => control.changes === false).map(control => control.id)),
     title: clip(payload?.screen?.title, 160),
     openKey: clip(payload?.screen?.key, 40),
@@ -83,6 +85,7 @@ const textsOf = value => (Array.isArray(value) ? value.flatMap(textsOf) : value 
 
 const screenSteps = {
   press: () => ({}),
+  append: step => typeof step.text === 'string' && { text: tidyBlock(step.text, MAX_TEXT) },
   write: step => typeof step.text === 'string' && { text: tidyBlock(step.text, MAX_TEXT) },
   choose: step => clip(step.option, 80) && { option: clip(step.option, 80) },
 };
@@ -101,7 +104,7 @@ function cleanStep(step, known) {
 }
 
 export async function voiceCommand(payload, run = complete) {
-  const { spoken, controls, harmless, title, openKey, issues } = validate(payload);
+  const { spoken, controls, harmless, cut, title, openKey, issues } = validate(payload);
   if (detectInjection(spoken)) return { kind: 'question', say: '', steps: [] };
   const text = await run({
     model: FAST_MODEL,
@@ -116,9 +119,12 @@ export async function voiceCommand(payload, run = complete) {
   const all = new Set([...requirements, ...issues.flatMap(issue => issue.tasks.map(task => task.key))]);
   const known = { ids: new Set(controls.map(control => control.id)), requirement: key => requirements.has(key), issue: key => all.has(key) };
   const suspicious = anyInjection(textsOf([title, controls, issues]));
-  const steps = kind === 'steps' ? arrayOf(parsed.steps).slice(0, MAX_STEPS).flatMap(step => cleanStep(step, known) ?? []) : [];
+  const steps = kind === 'steps' ? arrayOf(parsed.steps).slice(0, MAX_STEPS)
+    .flatMap(step => cleanStep(step, known) ?? [])
+    .filter(step => step.type !== 'write' || !(cut.has(step.id) || cut.has(step.name))) : [];
   const allowed = suspicious
     ? steps.filter(step => SAFE_STEPS.has(step.type) && (step.type !== 'press' || harmless.has(step.id)))
+      .map(step => (step.type === 'press' ? { ...step, name: controls.find(control => control.id === step.id).name } : step))
     : steps;
   return { kind: kind === 'steps' && !allowed.length ? 'unclear' : kind, say: tidyLine(parsed?.say, MAX_SAY), steps: allowed };
 }

@@ -51,17 +51,30 @@ export const normalize = text => text.normalize('NFKC').toLowerCase().replace(/\
 
 const AROUND_NUMBERS = /(?:^|\s)(?:number|button|press|click|tap|pick|choose|select|please|the|nomor|angka|tombol|tekan|klik|pencet|pilih|yang|tolong|dong)(?=\s|$)/g;
 
+const COUNTED = /^(?:第|番号|編號|编号|號碼|号码|數字|数字|번호)?(\d{1,3})(?:番|号|號|个|個|번)?$/;
+
 function besideNumber(rest, lang) {
   if (!rest) return true;
-  if (joinsWords(lang) || wordLanguage(lang) === 'ko') return rest.length <= 3;
   return !rest.includes(' ') && wordsFor(lang, 'numbers').some(word => normalize(word).split(' ').some(part => part.length > 2 && rest.startsWith(part.slice(0, 3))));
 }
 
+function numberFrom(word, lang) {
+  const spoken = wordsFor(lang, 'digits').map(normalize).indexOf(word) + 1;
+  if (spoken) return spoken;
+  return /^\d{1,3}$/.test(word) ? Number(word) : NUMBER_WORDS.findIndex(names => names.includes(word)) + 1;
+}
+
 export function numberIn(spoken, lang = 'en-US') {
-  const word = normalize(spoken).replace(AROUND_NUMBERS, ' ').trim();
-  const digits = word.match(/\d+/g) ?? [];
-  if (digits.length === 1 && digits[0].length < 4 && besideNumber(word.replace(digits[0], '').trim(), lang)) return Number(digits[0]);
-  return NUMBER_WORDS.findIndex(names => names.includes(word)) + 1 || null;
+  const text = normalize(spoken);
+  if (joinsWords(lang) || wordLanguage(lang) === 'ko') {
+    const digits = wordsFor(lang, 'digits').reduce((left, word, index) => left.split(word).join(String(index + 1)), text.replace(/ /g, ''));
+    const counted = digits.match(COUNTED);
+    if (counted) return Number(counted[1]);
+  }
+  const words = text.replace(AROUND_NUMBERS, ' ').replace(/ +/g, ' ').trim().split(' ');
+  if (words.length > 2) return null;
+  const index = words.findIndex(word => numberFrom(word, lang));
+  return index >= 0 && besideNumber(words.filter((_, at) => at !== index).join(' '), lang) ? numberFrom(words[index], lang) : null;
 }
 
 export function decisionIn(spoken, lang = 'en-US') {
@@ -73,7 +86,7 @@ export function decisionIn(spoken, lang = 'en-US') {
   if (forms('no').some(word => text.includes(word))) return 'no';
   const yes = forms('yes');
   if (!yes.some(word => text.includes(word))) return null;
-  const known = [...yes, ...forms('extra')].sort((a, b) => b.length - a.length);
+  const known = [...yes, ...forms('extra'), ...forms('save')].sort((a, b) => b.length - a.length);
   const rest = known.reduce((left, word) => left.split(word).join(joined ? '' : ' '), known.reduce((left, word) => left.split(word).join(joined ? '' : ' '), text));
   return rest.trim() ? null : 'yes';
 }

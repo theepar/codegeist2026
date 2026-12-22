@@ -16,7 +16,9 @@ const SAVE_MS = 60000;
 const MAX_TEXT = 6000;
 const MAX_NUMBERS = 99;
 const STILL_TALKING = 0.2;
-const CHECK_MS = 300;
+const CHECK_MS = 100;
+const QUIET_MS = 700;
+const SHORT_ANSWER = 3;
 const UNSETTLED_MS = 1000;
 const LONGEST_WAIT_MS = 10000;
 
@@ -200,6 +202,13 @@ export function useVoiceControl({ first, finish, openKey, requirements, act, ask
       setMessage(control.names[0] + ': ' + step.text);
       return true;
     },
+    append: async (step, shown) => {
+      const control = await find(step, 'text', shown);
+      if (!control) return tell('unknown').then(() => false);
+      write(control, [control.element.value.trimEnd(), step.text].filter(Boolean).join(control.element.tagName === 'TEXTAREA' ? '\n' : ' '));
+      setMessage(control.names[0] + ': ' + step.text);
+      return true;
+    },
     choose: async (step, shown) => {
       const control = await find(step, 'choice', shown);
       if (!control || !choose(control, step.option)) return tell('unknown').then(() => false);
@@ -268,6 +277,14 @@ export function useVoiceControl({ first, finish, openKey, requirements, act, ask
     const spoken = withoutWake(words) || words;
     const command = quickCommand([spoken, ...(dictation.interim ? [] : options.current)]);
     options.current = [];
+    if (!command && picks.length && normalize(spoken).split(' ').length <= SHORT_ANSWER) {
+      const shown = picks;
+      run(() => {
+        setPicks(shown);
+        return tell('which');
+      });
+      return;
+    }
     run(() => (command ? follow(command, spoken) : interpret(spoken)));
   };
 
@@ -303,15 +320,17 @@ export function useVoiceControl({ first, finish, openKey, requirements, act, ask
 
   useEffect(() => {
     if (!waiting) return undefined;
-    const latestStart = Date.now() + LONGEST_WAIT_MS;
-    let timer = null;
-    const finishSentence = () => {
-      if (dictation.level() > STILL_TALKING && Date.now() < latestStart) timer = setTimeout(finishSentence, CHECK_MS);
-      else if (asked) decide();
+    const start = Date.now();
+    let lastSound = 0;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      if (dictation.level() > STILL_TALKING) lastSound = now;
+      if (now - start < pause || (now - lastSound < QUIET_MS && now - start < LONGEST_WAIT_MS)) return;
+      clearInterval(timer);
+      if (asked) decide();
       else submit(heard);
-    };
-    timer = setTimeout(finishSentence, pause);
-    return () => clearTimeout(timer);
+    }, CHECK_MS);
+    return () => clearInterval(timer);
   }, [waiting, heard, dictation.interim]);
 
   useEffect(() => {

@@ -9,6 +9,10 @@ const spokenCommands = {
     kind: 'steps',
     steps: [{ type: 'record_decision', key: 'PAY-104', decision: 'verified', reason: 'Semua tes lulus di staging.' }, { type: 'save' }],
   },
+  'verify pay 104 because every check passed on staging and save it': {
+    kind: 'steps',
+    steps: [{ type: 'record_decision', key: 'PAY-104', decision: 'verified', reason: 'Every check passed on staging.' }, { type: 'save' }],
+  },
   'buatkan tugas uji beban untuk pay seratus dua belas': { kind: 'steps', steps: [{ type: 'create_task', key: 'PAY-112', summary: 'Uji beban pengembalian dana' }] },
   'ganti ringkasannya jadi uji beban besar': { kind: 'steps', steps: [{ type: 'write', name: 'Summary', text: 'Uji beban besar' }, { type: 'choose', name: 'Issue type', option: 'Story' }] },
   'hapus semuanya': { kind: 'steps', steps: [{ type: 'delete_all' }, { type: 'open', key: 'HR-1' }] },
